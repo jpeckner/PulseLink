@@ -15,7 +15,7 @@ import 'package:pigeon/pigeon.dart';
   PigeonOptions(
     dartOut: 'lib/data/app_settings/app_settings_api.pigeon.dart',
     dartPackageName: 'pulselink',
-    swiftOut: 'ios/Runner/AppSettingsApi.pigeon.swift',
+    swiftOut: 'ios/Runner/Pigeon/AppSettingsApi.pigeon.swift',
     // ble_api.dart's generated code already declares the error class, and
     // both files are compiled into the same module.
     swiftOptions: SwiftOptions(includeErrorClass: false),

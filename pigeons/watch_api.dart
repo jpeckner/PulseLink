@@ -19,7 +19,7 @@ import 'package:pigeon/pigeon.dart';
   PigeonOptions(
     dartOut: 'lib/data/watch/watch_api.pigeon.dart',
     dartPackageName: 'pulselink',
-    swiftOut: 'ios/Runner/WatchApi.pigeon.swift',
+    swiftOut: 'ios/Runner/Pigeon/WatchApi.pigeon.swift',
     swiftOptions: SwiftOptions(
       // Both Pigeon files compile into Runner. These keep this one's
       // generated helpers apart from ble_api.dart's, and leave out the

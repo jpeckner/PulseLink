@@ -15,7 +15,7 @@ import 'package:pigeon/pigeon.dart';
   PigeonOptions(
     dartOut: 'lib/data/ble/ble_api.pigeon.dart',
     dartPackageName: 'pulselink',
-    swiftOut: 'ios/Runner/BleApi.pigeon.swift',
+    swiftOut: 'ios/Runner/Pigeon/BleApi.pigeon.swift',
     kotlinOut:
         'android/app/src/main/kotlin/com/jpeckner/pulselink/pigeon/BleApi.pigeon.kt',
     kotlinOptions: KotlinOptions(package: 'com.jpeckner.pulselink.pigeon'),
