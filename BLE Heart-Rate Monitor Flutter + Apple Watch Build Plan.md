@@ -64,6 +64,7 @@ Flutter can't build watchOS apps, so the watch app is native SwiftUI. It talks t
 | BLE | CoreBluetooth (iOS) and Android's BLE APIs, through Pigeon platform channels | Scan, connect, subscribe to notifications; written by hand for learning, with Dart, Swift and Kotlin generated from one contract in `pigeons/` |
 | Storage | `drift` (SQLite) | Sessions and samples |
 | Charts | `fl_chart` | Session history graphs |
+| Navigation | `Navigator` for now; `go_router` with `go_router_builder` in Milestone 9 | Two screens and one typed push don't need a router; tabs and session links do (see the navigation plan under Milestones) |
 | Watch app | SwiftUI, watchOS | Embedded in the iOS Runner project |
 | Phone-watch bridge | WatchConnectivity in Swift, called from Dart through Pigeon (`pigeons/watch_api.dart`) | Written by hand for learning, rather than the `watch_connectivity` package |
 | Text | gen-l10n (`flutter_localizations`, `intl`) | Every string in `lib/l10n/app_en.arb`, read through the generated, typed `AppLocalizations` |
@@ -140,12 +141,25 @@ Each milestone ends with something I can run on a device and a commit. Each one 
    - Done when: on an iPhone, I can walk out of range and back, toggle Bluetooth, background the app, and kill and reopen it, and it always recovers or explains itself; and on an Android phone, streaming carries on in the background.
 8. **Polish and portfolio** (nice-to-have). Tests filled in, CI building iOS and Android, README with screenshots and a demo GIF, architecture doc, hazard table.
    - Done when: the repo is public and I can walk through it in an interview in 5 minutes.
-9. **Sessions and history** (nice-to-have). drift schema, recording, history list, session detail with chart and stats, and start and stop buttons on the watch that control the phone.
+9. **Sessions and history** (nice-to-have). drift schema, recording, history list, session detail with chart and stats, and start and stop buttons on the watch that control the phone. Navigation moves to `go_router`, following the navigation plan below.
    - Done when: a 20-minute session saves and charts correctly, and the watch can start and stop it.
 
 Milestones 7-9 are nice-to-haves: plan as if the project may be shown in interviews without them, so Milestones 1-6 must stand on their own.
 
 Then pick stretch items, starting with the watch complication.
+
+Navigation plan (Milestone 9):
+
+Until then, `MaterialApp(home:)` and one `Navigator.push` of the strap picker, which returns the picked `DiscoveredStrap`, are enough, and already type-safe. Milestone 9 adds a Live and History tab bar and a session detail screen that's worth linking to, which is where `go_router` pays off.
+
+- Typed routes only: `go_router_builder`'s `@TypedGoRoute` classes, pushed as `const StrapPickerRoute().push<DiscoveredStrap>(context)`. No path strings in app code, and no `state.extra`, which is an `Object?` that would need an unchecked cast.
+- A link is outside input, like a BLE packet: declare path parameters as `String` and parse them with a value type's `tryParse` (such as `SessionId.tryParse`), which returns `null` for a bad value. A bad session ID shows a "session not found" page; it never throws.
+- Route tree: a `StatefulShellRoute` with Live (`/`) and History (`/sessions`) branches, so each tab keeps its own back stack; `/sessions/:id` for the session detail; the strap picker pushed over the Live branch, still returning a `DiscoveredStrap`.
+- `composition.dart` builds the `GoRouter`, with cubits and scanners captured in the route builders, as `buildStrapPicker` is today. `App` switches to `MaterialApp.router`. Screens keep constructor injection and never read the router themselves.
+- Debug-only routes and demo sessions live in `debug_*.dart` files, added only from `debugApp`, so the release-binary check still proves release builds leave them out.
+- `errorBuilder` shows a not-found page with its text in `app_en.arb`. An unknown path is an expected outcome: at most a `logInfo()`, never a reported error.
+- Tests: each route built with a fake ID; a malformed ID reaching the not-found page; the picker still returning a strap through the router; switching tabs keeping each tab's back stack.
+- Order: first move today's two screens behind the router with no change in behavior, on its own branch; then add the History branch on top.
 
 ## BLE details
 
