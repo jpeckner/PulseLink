@@ -35,6 +35,9 @@ import CoreBluetooth
 final class CentralScan: NSObject {
     private let heartRateService = CBUUID(string: "180D")
 
+    /// Where a call that arrives off the main thread is reported.
+    private let tracker: any ErrorTracker
+
     /// Created on the first scan rather than at launch, because creating it
     /// shows the Bluetooth permission prompt.
     private var central: CBCentralManager?
@@ -42,26 +45,30 @@ final class CentralScan: NSObject {
     /// Where events go while Dart is listening; nil otherwise.
     private var sink: PigeonEventSink<BleScanEvent>?
 
-    /// Where a call that arrives off the main thread is reported.
-    private let tracker: any ErrorTracker
-
     /// `nonisolated` so `BleStrapScanner`, which has no actor isolation, can
     /// create one. It only sets up the properties above, which needs no
     /// particular thread.
     nonisolated init(tracker: any ErrorTracker) {
         self.tracker = tracker
+
         super.init()
     }
 
     func start(sendingTo sink: PigeonEventSink<BleScanEvent>) {
         self.sink = sink
         if let central {
-            apply(action: ScanAction(state: central.state))
+            apply(
+                central: central,
+                action: ScanAction(state: central.state)
+            )
         } else {
             // `queue: nil` makes CoreBluetooth call the delegate methods on the
             // main queue, which the main-actor isolation above relies on. Its
             // first state arrives in centralManagerDidUpdateState.
-            central = CBCentralManager(delegate: self, queue: nil)
+            central = CBCentralManager(
+                delegate: self,
+                queue: nil
+            )
         }
     }
 
@@ -102,8 +109,14 @@ extension CentralScan: CBCentralManagerDelegate {
         }
 
         let action = ScanAction(state: central.state)
+        // CoreBluetooth calls this on the main queue (the guard above checked
+        // it), and the central is only used there.
+        nonisolated(unsafe) let mainThreadCentral = central
         MainActor.assumeIsolated {
-            apply(action: action)
+            apply(
+                central: mainThreadCentral,
+                action: action
+            )
         }
     }
 
@@ -137,11 +150,12 @@ extension CentralScan: CBCentralManagerDelegate {
 
 private extension CentralScan {
     /// Acts on a Bluetooth state: starts scanning, or tells Dart why it can't.
-    func apply(action: ScanAction) {
-        guard let sink,
-            let central
-        else {
-            // Dart isn't listening, or there's no central manager yet.
+    func apply(
+        central: CBCentralManager,
+        action: ScanAction
+    ) {
+        guard let sink else {
+            // Dart isn't listening.
             return
         }
 
@@ -157,7 +171,10 @@ private extension CentralScan {
                 sink.success(
                     BleStrapFound(
                         id: strap.identifier.uuidString,
-                        name: Self.strapName(advertised: nil, cached: strap.name),
+                        name: Self.strapName(
+                            advertised: nil,
+                            cached: strap.name
+                        ),
                         isConnected: true
                     )
                 )
