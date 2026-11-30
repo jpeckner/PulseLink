@@ -4,8 +4,8 @@
 
 import CoreBluetooth
 
-/// How a connection attempt ended. `Sendable`, so it can leave the main
-/// actor; `BleStrapLink` turns it into Pigeon's `BleConnectResult`.
+/// How a connection attempt ended. `Sendable`, so it can leave `BleActor`;
+/// `BleStrapLink` turns it into Pigeon's `BleConnectResult`.
 enum StrapConnectOutcome: Equatable, Sendable {
     /// Connected, and subscribed to Heart Rate Measurement notifications.
     case connected
@@ -18,16 +18,17 @@ enum StrapConnectOutcome: Equatable, Sendable {
 /// Connects to one strap at a time, subscribes to its Heart Rate
 /// Measurement characteristic (0x2A37), and sends each notification to Dart.
 ///
-/// `@MainActor` for the same reasons as `CentralScan`: Flutter only accepts
-/// messages on the main thread, and Flutter's calls and CoreBluetooth's
-/// callbacks share this state. CoreBluetooth calls the delegate methods
-/// below on the main queue because the manager is created with
-/// `queue: nil`; each checks that, as `CentralScan` explains.
+/// Runs on `BleActor`, off the main thread, like `CentralScan`: Flutter's
+/// calls and CoreBluetooth's callbacks share this state, and the actor
+/// keeps them from racing. CoreBluetooth calls the delegate methods below
+/// on `BleActor.queue` because the manager is created with it, and each
+/// runs on the actor with `BleActor.runOnQueue`. Events reach Dart through `DartEvents`, which hops to the
+/// main thread only to send them.
 ///
 /// It has its own `CBCentralManager`, separate from `CentralScan`'s, which
 /// Apple allows. Milestone 7's reliability work (reconnecting, staying
 /// connected in the background) is the time to share one.
-@MainActor
+@BleActor
 final class StrapConnection: NSObject {
     /// How long to wait for a strap before calling it unreachable.
     /// CoreBluetooth never gives up on a connection attempt by itself.
@@ -52,22 +53,27 @@ final class StrapConnection: NSObject {
     /// Ends the attempt in progress as unreachable once it's taken too long.
     private var timeout: Task<Void, Never>?
 
-    /// Where strap events go while Dart is listening; nil otherwise.
-    private var sink: PigeonEventSink<BleStrapEvent>?
-
     private struct PendingConnect {
         let strapId: UUID
         let continuation: CheckedContinuation<StrapConnectOutcome, Never>
     }
 
-    /// Where a call that arrives off the main thread is reported.
+    /// Where a delegate call that arrives off `BleActor.queue` is reported.
     private let tracker: any ErrorTracker
+
+    /// Where strap events go, on the main thread.
+    private let events: DartEvents<BleStrapEvent>
 
     /// `nonisolated` so `BleStrapLink`, which has no actor isolation, can
     /// create one. It only sets up the properties above, which needs no
     /// particular thread.
-    nonisolated init(tracker: any ErrorTracker) {
+    nonisolated init(
+        tracker: any ErrorTracker,
+        events: DartEvents<BleStrapEvent>
+    ) {
         self.tracker = tracker
+        self.events = events
+
         super.init()
     }
 
@@ -99,8 +105,13 @@ final class StrapConnection: NSObject {
             if central != nil {
                 bluetoothStateChanged()
             } else {
-                // Its first state arrives in centralManagerDidUpdateState.
-                central = CBCentralManager(delegate: self, queue: nil)
+                // CoreBluetooth calls the delegate methods on the queue it's
+                // given, which BleActor's isolation relies on. Its first state
+                // arrives in centralManagerDidUpdateState.
+                central = CBCentralManager(
+                    delegate: self,
+                    queue: BleActor.queue
+                )
             }
         }
     }
@@ -125,28 +136,18 @@ final class StrapConnection: NSObject {
     nonisolated static func discoveryFailure(hadError: Bool) -> BleConnectFailureReason {
         hadError ? .unreachable : .notAHeartRateStrap
     }
-
-    func startSending(to sink: PigeonEventSink<BleStrapEvent>) {
-        self.sink = sink
-    }
-
-    func stopSending() {
-        sink = nil
-    }
 }
 
 // CBCentralManagerDelegate sets these methods' parameter labels,
 // including `_`.
 // swiftlint:disable no_unnamed_parameters
 /// CoreBluetooth reports Bluetooth state, and connections to the strap,
-/// here. See `StrapConnection` for why each method checks the thread first.
+/// here, on `BleActor.queue`. Each method copies what it needs into
+/// `Sendable` values and runs the rest on the actor with
+/// `BleActor.runOnQueue`; see `CentralScan`'s delegate methods.
 extension StrapConnection: CBCentralManagerDelegate {
     nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        guard isOnMainThread(reportingTo: tracker) else {
-            return
-        }
-
-        MainActor.assumeIsolated {
+        BleActor.runOnQueue(reportingTo: tracker) {
             bluetoothStateChanged()
         }
     }
@@ -155,12 +156,8 @@ extension StrapConnection: CBCentralManagerDelegate {
         _ central: CBCentralManager,
         didConnect peripheral: CBPeripheral
     ) {
-        guard isOnMainThread(reportingTo: tracker) else {
-            return
-        }
-
         let id = peripheral.identifier
-        MainActor.assumeIsolated {
+        BleActor.runOnQueue(reportingTo: tracker) {
             strapConnected(id: id)
         }
     }
@@ -170,12 +167,8 @@ extension StrapConnection: CBCentralManagerDelegate {
         didFailToConnect peripheral: CBPeripheral,
         error: (any Error)?
     ) {
-        guard isOnMainThread(reportingTo: tracker) else {
-            return
-        }
-
         let id = peripheral.identifier
-        MainActor.assumeIsolated {
+        BleActor.runOnQueue(reportingTo: tracker) {
             if isCurrentStrap(id: id) {
                 finish(outcome: .failed(.unreachable))
             }
@@ -187,12 +180,8 @@ extension StrapConnection: CBCentralManagerDelegate {
         didDisconnectPeripheral peripheral: CBPeripheral,
         error: (any Error)?
     ) {
-        guard isOnMainThread(reportingTo: tracker) else {
-            return
-        }
-
         let id = peripheral.identifier
-        MainActor.assumeIsolated {
+        BleActor.runOnQueue(reportingTo: tracker) {
             strapDisconnected(id: id)
         }
     }
@@ -204,19 +193,16 @@ extension StrapConnection: CBCentralManagerDelegate {
 // `_`.
 // swiftlint:disable no_unnamed_parameters
 /// CoreBluetooth reports what it finds on the strap, and its notifications,
-/// here. See `StrapConnection` for why each method checks the thread first.
+/// here, on `BleActor.queue`. Like the methods above, each runs on the
+/// actor with `BleActor.runOnQueue`.
 extension StrapConnection: CBPeripheralDelegate {
     nonisolated func peripheral(
         _ peripheral: CBPeripheral,
         didDiscoverServices error: (any Error)?
     ) {
-        guard isOnMainThread(reportingTo: tracker) else {
-            return
-        }
-
         let id = peripheral.identifier
         let hadError = error != nil
-        MainActor.assumeIsolated {
+        BleActor.runOnQueue(reportingTo: tracker) {
             servicesDiscovered(id: id, hadError: hadError)
         }
     }
@@ -226,14 +212,10 @@ extension StrapConnection: CBPeripheralDelegate {
         didDiscoverCharacteristicsFor service: CBService,
         error: (any Error)?
     ) {
-        guard isOnMainThread(reportingTo: tracker) else {
-            return
-        }
-
         let id = peripheral.identifier
         let serviceId = service.uuid.uuidString
         let hadError = error != nil
-        MainActor.assumeIsolated {
+        BleActor.runOnQueue(reportingTo: tracker) {
             characteristicsDiscovered(id: id, serviceId: serviceId, hadError: hadError)
         }
     }
@@ -243,15 +225,11 @@ extension StrapConnection: CBPeripheralDelegate {
         didUpdateNotificationStateFor characteristic: CBCharacteristic,
         error: (any Error)?
     ) {
-        guard isOnMainThread(reportingTo: tracker) else {
-            return
-        }
-
         let id = peripheral.identifier
         let characteristicId = characteristic.uuid.uuidString
         let hadError = error != nil
         let isNotifying = characteristic.isNotifying
-        MainActor.assumeIsolated {
+        BleActor.runOnQueue(reportingTo: tracker) {
             notificationsChanged(
                 id: id,
                 characteristicId: characteristicId,
@@ -266,14 +244,10 @@ extension StrapConnection: CBPeripheralDelegate {
         didUpdateValueFor characteristic: CBCharacteristic,
         error: (any Error)?
     ) {
-        guard isOnMainThread(reportingTo: tracker) else {
-            return
-        }
-
         let id = peripheral.identifier
         let characteristicId = characteristic.uuid.uuidString
         let value = characteristic.value
-        MainActor.assumeIsolated {
+        BleActor.runOnQueue(reportingTo: tracker) {
             valueReceived(id: id, characteristicId: characteristicId, value: value)
         }
     }
@@ -323,7 +297,9 @@ private extension StrapConnection {
             strap != nil
         {
             strap = nil
-            sink?.success(BleStrapDisconnected())
+            events.send {
+                BleStrapDisconnected()
+            }
         }
     }
 
@@ -485,11 +461,15 @@ private extension StrapConnection {
         }
 
         if characteristicId == heartRateMeasurement.uuidString {
-            sink?.success(BleHeartRateMeasurement(value: FlutterStandardTypedData(bytes: value)))
+            events.send {
+                BleHeartRateMeasurement(value: FlutterStandardTypedData(bytes: value))
+            }
         } else if characteristicId == batteryLevel.uuidString,
             let percent = Self.batteryPercent(from: value)
         {
-            sink?.success(BleBatteryLevel(percent: Int64(percent)))
+            events.send {
+                BleBatteryLevel(percent: Int64(percent))
+            }
         }
     }
 
@@ -505,7 +485,9 @@ private extension StrapConnection {
         }
 
         strap = nil
-        sink?.success(BleStrapDisconnected())
+        events.send {
+            BleStrapDisconnected()
+        }
     }
 
     /// Ends the attempt in progress, if any, with `outcome`. Lets go of the

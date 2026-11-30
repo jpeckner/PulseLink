@@ -125,8 +125,13 @@ flowchart TB
 ## 2. Phone app: native code
 
 Each Pigeon contract has a generated handler that native code implements.
-On both platforms everything that talks to Dart runs on the main thread,
-the only thread Flutter accepts messages on.
+On both platforms the Bluetooth work runs off the main thread, and only the
+last step, sending to Dart, runs on it, since it's the only thread Flutter
+accepts messages on. On iOS, `CentralScan` and `StrapConnection` run on
+`BleActor`, a serial queue CoreBluetooth also calls back on, and send to
+Dart through `DartEvents`, which hops to the main thread in order. On
+Android, GATT and scan callbacks arrive on background threads and post to
+the main looper.
 
 Errors that shouldn't happen, such as a call off the main thread or a
 permission revoked after it was checked, go to an `ErrorTracker`, the native
@@ -144,9 +149,9 @@ flowchart LR
   subgraph IOS["iOS · ios/Runner (Swift)"]
     appDelegate["AppDelegate<br/>registers every handler"]
     iScanner["BleStrapScanner"]
-    central["CentralScan · @MainActor<br/>owns CBCentralManager, queue nil<br/>ScanAction: what to do per Bluetooth state"]
+    central["CentralScan · @BleActor<br/>owns CBCentralManager, on BleActor.queue<br/>ScanAction: what to do per Bluetooth state"]
     iLink["BleStrapLink"]
-    conn["StrapConnection · @MainActor<br/>one CBPeripheral at a time<br/>ConnectAction, 10 s connect timeout"]
+    conn["StrapConnection · @BleActor<br/>one CBPeripheral at a time<br/>ConnectAction, 10 s connect timeout"]
     iSettings["AppSettingsOpener"]
     watchLink["WatchLink<br/>Pigeon snapshot to HeartRateSnapshot"]
     pws["PhoneWatchSession · @MainActor<br/>WCSession delegate, keeps the latest snapshot"]
@@ -201,7 +206,9 @@ There's no native swap-in in the app itself. Swift Testing and JUnit tests
 exercise the pure decision types (`ScanAction`, `ConnectAction`,
 `WatchSessionState` and the delivery actions, `GattQueue`, `ScanThrottle`)
 without a phone, and Swift tests pass `RecordingErrorTracker` to check what's
-reported, such as by `isOnMainThread` off the main thread.
+reported, such as when `runOnMainThread` or `BleActor.runOnQueue` has to
+move a call to the right thread. They also check that `DartEvents` delivers
+events in order, on the main thread.
 
 ## 3. Watch app
 

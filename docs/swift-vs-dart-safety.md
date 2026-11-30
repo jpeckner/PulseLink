@@ -213,8 +213,9 @@ threads. The remaining risk is state changing across an `await`.
 
 **Remedy:** cubits check `isClosed` after an `await` before emitting, and
 `use_build_context_synchronously` stops a widget using its context after an
-`await`. Native code calls Flutter only on the main thread: `@MainActor`
-types in Swift, and posting to the main looper in Kotlin (see "Calling
+`await`. Native code calls Flutter only on the main thread: `DartEvents`
+and other `@MainActor` types in Swift, and posting to the main looper in
+Kotlin (see "Calling
 Flutter from native code" in `CLAUDE.md`). No lint checks threads, so reviews
 do.
 

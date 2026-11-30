@@ -6,18 +6,26 @@ import Flutter
 
 /// Connects to a strap for Dart (`BleConnectionApi`) and streams its events
 /// (`strapEvents`), both declared in pigeons/ble_api.dart. Hands each call to
-/// `StrapConnection`.
+/// `StrapConnection`, on `BleActor`, off the main thread; keeps the event
+/// sink on the main thread, in `DartEvents`.
 ///
-/// Not itself `@MainActor`: it subclasses Pigeon's generated stream handler,
-/// which has no actor isolation, and a subclass can't change that.
+/// Not itself actor-isolated: it subclasses Pigeon's generated stream
+/// handler, which has no actor isolation, and a subclass can't change that.
 final class BleStrapLink: StrapEventsStreamHandler {
     private let connection: StrapConnection
+    private let events: DartEvents<BleStrapEvent>
     /// Where a call that arrives off the main thread is reported.
     private let tracker: any ErrorTracker
 
     init(tracker: any ErrorTracker) {
+        let events = DartEvents<BleStrapEvent>()
         self.tracker = tracker
-        self.connection = StrapConnection(tracker: tracker)
+        self.events = events
+        self.connection = StrapConnection(
+            tracker: tracker,
+            events: events
+        )
+
         super.init()
     }
 
@@ -26,26 +34,18 @@ final class BleStrapLink: StrapEventsStreamHandler {
         sink: PigeonEventSink<BleStrapEvent>
     ) {
         // See BleStrapScanner.onListen: Flutter calls this on the main thread,
-        // and the sink is only used there.
-        guard isOnMainThread(reportingTo: tracker) else {
-            return
-        }
-
-        nonisolated(unsafe) let mainThreadSink = sink
-        let connection = connection
-        MainActor.assumeIsolated {
-            connection.startSending(to: mainThreadSink)
+        // and DartEvents calls the sink only there.
+        nonisolated(unsafe) let flutterSink = sink
+        let events = events
+        runOnMainThread(reportingTo: tracker) {
+            events.startSending(to: flutterSink)
         }
     }
 
     override func onCancel(withArguments arguments: Any?) {
-        guard isOnMainThread(reportingTo: tracker) else {
-            return
-        }
-
-        let connection = connection
-        MainActor.assumeIsolated {
-            connection.stopSending()
+        let events = events
+        runOnMainThread(reportingTo: tracker) {
+            events.stopSending()
         }
     }
 }
@@ -53,8 +53,8 @@ final class BleStrapLink: StrapEventsStreamHandler {
 /// Dart's connect and disconnect calls.
 extension BleStrapLink: BleConnectionApi {
     func connect(strapId: String) async throws -> BleConnectResult {
-        // No thread check needed: awaiting a main-actor method runs it on the
-        // main actor, whichever thread this started on.
+        // No queue check needed: awaiting a BleActor method runs it on
+        // BleActor, whichever thread this started on.
         switch await connection.connect(strapId: strapId) {
         case .connected:
             return BleConnected()
@@ -68,14 +68,10 @@ extension BleStrapLink: BleConnectionApi {
     }
 
     func disconnect() throws {
-        // Flutter calls this on the main thread. If it ever didn't, the
-        // connection would stay up until the next connect or disconnect.
-        guard isOnMainThread(reportingTo: tracker) else {
-            return
-        }
-
+        // Runs after any call Dart made before it, since BleActor.dispatch
+        // queues in order.
         let connection = connection
-        MainActor.assumeIsolated {
+        BleActor.dispatch {
             connection.disconnect()
         }
     }
