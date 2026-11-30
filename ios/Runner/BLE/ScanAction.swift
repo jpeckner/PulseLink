@@ -23,7 +23,8 @@ enum ScanAction: Equatable {
             self = .fail(.unauthorized)
         case .unsupported:
             self = .fail(.unsupported)
-        case .unknown, .resetting:
+        case .unknown,
+             .resetting:
             self = .wait
         @unknown default:
             // Swift requires this for an enum Apple may add cases to. A state

@@ -96,7 +96,8 @@ enum HeartRateReading: Equatable, Sendable {
     /// When the sample was measured, by the phone's clock.
     var measuredAt: Date {
         switch self {
-        case .measured(_, let measuredAt), .unavailable(_, let measuredAt):
+        case .measured(_, let measuredAt),
+             .unavailable(_, let measuredAt):
             return measuredAt
         }
     }

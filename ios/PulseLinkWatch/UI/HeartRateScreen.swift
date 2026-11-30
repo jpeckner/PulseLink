@@ -70,7 +70,8 @@ private struct Readout: View {
         switch readout {
         case .none:
             return "--"
-        case .current(let beatsPerMinute), .outOfDate(let beatsPerMinute):
+        case .current(let beatsPerMinute),
+             .outOfDate(let beatsPerMinute):
             return String(beatsPerMinute.value)
         }
     }
@@ -79,7 +80,8 @@ private struct Readout: View {
         switch readout {
         case .outOfDate:
             return true
-        case .none, .current:
+        case .none,
+             .current:
             return false
         }
     }

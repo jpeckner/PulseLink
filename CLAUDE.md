@@ -127,11 +127,21 @@ case .wait:
 }
 ```
 
-SwiftLint's `indentation_width`, `multiline_parameters`,
-`multiline_parameters_brackets` and `blank_line_after_closing_brace`
-rules, and `tool/check_swift_conditions.py` for conditions (which no
-SwiftLint rule covers), check app code; tests and `tool/` follow the same
-style unchecked. Pigeon's generated Swift is exempt.
+A `switch` case with two or more values puts each on its own line,
+aligned with the first:
+
+```swift
+case .notActivated,
+     .inactive:
+    self = .activating
+```
+
+SwiftLint's `multiline_parameters`, `multiline_parameters_brackets` and
+`blank_line_after_closing_brace` rules check app code, and so does
+`tool/check_swift_layout.py`, for what SwiftLint can't: conditions, case
+values and the 4-space indent (its own `indentation_width`, since
+SwiftLint's can't allow aligned case values). Tests and `tool/` follow the
+same style unchecked. Pigeon's generated Swift is exempt.
 
 ## SwiftUI previews
 

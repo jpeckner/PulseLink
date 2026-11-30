@@ -80,6 +80,14 @@ func probeBlankLineAfterClosingBrace(_ value: Int) -> Int {
     return 0
 }
 
+// Two values on one case line.
+func probeOneCaseValuePerLine(_ probe: NativeLintProbe) -> Int {
+    switch probe {
+    case .a, .b:
+        return 1
+    }
+}
+
 // Two conditions on one line.
 func probeOneConditionPerLine(_ value: Int?) -> Int {
     guard let value, value > 0 else {
@@ -139,24 +147,28 @@ private fun probeUnsafeCast(value: String): Int = value as Int
 EOF
 
 # Rule names from the configs: SwiftLint's only_rules (other than the
-# custom_rules entry) and custom rule names, plus the preview and condition
-# checks (tool/check_swift_previews.py and tool/check_swift_conditions.py);
-# detekt's rules, all of which are turned on in its config.
-swift_rules="$(awk '
+# custom_rules entry) and custom rule names; detekt's rules, all of which
+# are turned on in its config.
+swift_config_rules="$(awk '
   /^[a-z_]+:/ { section = $1; next }
   section == "only_rules:" && /^  - / { if ($2 != "custom_rules") print $2 }
   section == "custom_rules:" && /^  [a-z_]+:$/ { sub(/:$/, "", $1); print $1 }
-' .swiftlint.yml)
-swiftui_previews_debug_only
-one_condition_per_line"
-kotlin_rules="$(awk '/^  [A-Z][A-Za-z]+:$/ { sub(/:$/, "", $1); print $1 }' \
-  android/config/detekt.yml)
-no_unchecked_cast"
-if [[ "$swift_rules" == $'swiftui_previews_debug_only\none_condition_per_line' ||
-  "$kotlin_rules" == no_unchecked_cast ]]; then
+' .swiftlint.yml)"
+kotlin_config_rules="$(awk '/^  [A-Z][A-Za-z]+:$/ { sub(/:$/, "", $1); print $1 }' \
+  android/config/detekt.yml)"
+if [[ -z "$swift_config_rules" || -z "$kotlin_config_rules" ]]; then
   echo 'Found no rules in .swiftlint.yml or android/config/detekt.yml.' >&2
   exit 1
 fi
+# Plus the rules the scripts check: tool/check_swift_previews.py,
+# tool/check_swift_layout.py and build.gradle.kts's no_unchecked_cast.
+swift_rules="$swift_config_rules
+swiftui_previews_debug_only
+one_condition_per_line
+one_case_value_per_line
+indentation_width"
+kotlin_rules="$kotlin_config_rules
+no_unchecked_cast"
 
 failed=0
 

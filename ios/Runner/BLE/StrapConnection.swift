@@ -509,7 +509,8 @@ private extension StrapConnection {
         switch outcome {
         case .connected:
             break
-        case .cancelled, .failed:
+        case .cancelled,
+             .failed:
             dropStrap()
         }
 

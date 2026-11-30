@@ -1,6 +1,6 @@
 # Editor settings that Xcode, Android Studio, VS Code and most other editors
 # read. Swift is indented with 4 spaces, as the Xcode project also sets;
-# SwiftLint's indentation_width rule (.swiftlint.yml) checks it.
+# tool/check_swift_layout.py checks it.
 root = true
 
 [*.swift]

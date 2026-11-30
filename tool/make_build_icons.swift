@@ -381,7 +381,8 @@ enum Build: CaseIterable {
 do {
     for build in Build.allCases {
         switch build {
-        case .debug, .profile:
+        case .debug,
+             .profile:
             try writeIconSet(
                 background: build.background,
                 folder: "ios/Runner/Assets.xcassets/\(build.iconName).appiconset",

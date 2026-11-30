@@ -59,7 +59,9 @@ struct WatchHeartRateDisplay: Equatable {
         switch snapshot.status {
         case .receiving:
             isCurrent = !isStale
-        case .noStrap, .waiting, .failed:
+        case .noStrap,
+             .waiting,
+             .failed:
             // The phone has had no reading since it started waiting or failed,
             // or has no strap at all, so the last one isn't current however
             // recent it is.
@@ -69,7 +71,8 @@ struct WatchHeartRateDisplay: Equatable {
         switch reading {
         case .measured(let beatsPerMinute, _):
             readout = isCurrent ? .current(beatsPerMinute) : .outOfDate(beatsPerMinute)
-        case .unavailable, nil:
+        case .unavailable,
+             nil:
             readout = .none
         }
 

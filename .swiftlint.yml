@@ -6,13 +6,14 @@
 # tool/check_native_lints.sh proves each rule still reports.
 #
 # Only these rules run, so SwiftLint's style rules don't creep in unasked.
-# The style rules are the ones CLAUDE.md asks for: indentation_width keeps
-# the 4-space indent that the Xcode project and .editorconfig set, and the
-# multiline_parameters rules put each parameter of a declaration with two or
-# more on its own line. The blank_line_after_closing_brace custom rule
-# leaves an empty line after a closing brace. No SwiftLint rule handles if
-# and guard condition lists, so tool/check_swift_conditions.py (run by
-# tool/lint_native.sh) does. When adding a rule, add a violation for it to
+# The style rules are the ones CLAUDE.md asks for: the multiline_parameters
+# rules put each parameter of a declaration with two or more on its own
+# line, and the blank_line_after_closing_brace custom rule leaves an empty
+# line after a closing brace. tool/check_swift_layout.py (run by
+# tool/lint_native.sh) checks the rest: if and guard condition lists, case
+# values, and the 4-space indent, in place of SwiftLint's
+# indentation_width rule, which can't allow case values aligned under the
+# first. When adding a rule, add a violation for it to
 # tool/check_native_lints.sh.
 
 # App code only. Test code is exempt from the no-assertions rule, as in Dart.
@@ -30,17 +31,9 @@ only_rules:
   - force_cast
   - force_try
   - implicitly_unwrapped_optional
-  - indentation_width
   - multiline_parameters
   - multiline_parameters_brackets
   - custom_rules
-
-indentation_width:
-  indentation_width: 4
-  include_comments: true
-  include_compiler_directives: true
-  include_multiline_strings: true
-  severity: error
 
 # A declaration with two or more parameters lists one per line. One
 # parameter can stay on the declaration's line.

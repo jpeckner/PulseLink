@@ -42,9 +42,11 @@ enum ConnectAction: Equatable {
     /// no disconnect callback to say so.
     var dropsConnection: Bool {
         switch self {
-        case .connect, .wait:
+        case .connect,
+             .wait:
             false
-        case .fail, .reset:
+        case .fail,
+             .reset:
             true
         }
     }
