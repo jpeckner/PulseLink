@@ -67,7 +67,9 @@ final class CentralScan: NSObject {
 
     func stop() {
         sink = nil
-        if let central, central.isScanning {
+        if let central,
+            central.isScanning
+        {
             central.stopScan()
         }
     }
@@ -129,7 +131,9 @@ extension CentralScan: CBCentralManagerDelegate {
 private extension CentralScan {
     /// Acts on a Bluetooth state: starts scanning, or tells Dart why it can't.
     func apply(_ action: ScanAction) {
-        guard let sink, let central else {
+        guard let sink,
+            let central
+        else {
             // Dart isn't listening, or there's no central manager yet.
             return
         }

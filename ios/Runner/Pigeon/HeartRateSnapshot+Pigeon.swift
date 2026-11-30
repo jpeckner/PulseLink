@@ -54,8 +54,7 @@ extension HeartRateReading {
         // See HeartRateSnapshot.init?(_:) for why this has a catch-all.
         switch pigeon {
         case let measured as WatchMeasuredReading:
-            guard
-                let value = Int(exactly: measured.beatsPerMinute),
+            guard let value = Int(exactly: measured.beatsPerMinute),
                 let beatsPerMinute = BeatsPerMinute(value)
             else {
                 return nil

@@ -292,7 +292,9 @@ private extension StrapConnection {
         }
         // Bluetooth going off or restarting drops the connection without a
         // disconnect callback.
-        if action.dropsConnection, strap != nil {
+        if action.dropsConnection,
+            strap != nil
+        {
             strap = nil
             sink?.success(BleStrapDisconnected())
         }
@@ -313,7 +315,10 @@ private extension StrapConnection {
     }
 
     func strapConnected(_ id: UUID) {
-        guard pending != nil, let strap, strap.identifier == id else {
+        guard pending != nil,
+            let strap,
+            strap.identifier == id
+        else {
             return
         }
         strap.discoverServices([heartRateService, batteryService])
@@ -323,11 +328,13 @@ private extension StrapConnection {
         _ id: UUID,
         hadError: Bool
     ) {
-        guard pending != nil, let strap, strap.identifier == id else {
+        guard pending != nil,
+            let strap,
+            strap.identifier == id
+        else {
             return
         }
-        guard
-            !hadError,
+        guard !hadError,
             let service = strap.services?.first(where: { $0.uuid == heartRateService })
         else {
             finish(.failed(Self.discoveryFailure(hadError: hadError)))
@@ -347,14 +354,20 @@ private extension StrapConnection {
             batteryCharacteristicsDiscovered(id)
             return
         }
-        guard pending != nil, let strap, strap.identifier == id else {
+        guard pending != nil,
+            let strap,
+            strap.identifier == id
+        else {
             return
         }
         let measurement = strap.services?
             .first(where: { $0.uuid == heartRateService })?
             .characteristics?
             .first(where: { $0.uuid == heartRateMeasurement })
-        guard !hadError, let measurement, measurement.properties.contains(.notify) else {
+        guard !hadError,
+            let measurement,
+            measurement.properties.contains(.notify)
+        else {
             finish(.failed(Self.discoveryFailure(hadError: hadError)))
             return
         }
@@ -371,10 +384,14 @@ private extension StrapConnection {
         hadError: Bool,
         isNotifying: Bool
     ) {
-        guard isCurrentStrap(id), characteristicId == heartRateMeasurement.uuidString else {
+        guard isCurrentStrap(id),
+            characteristicId == heartRateMeasurement.uuidString
+        else {
             return
         }
-        guard !hadError, isNotifying else {
+        guard !hadError,
+            isNotifying
+        else {
             finish(.failed(Self.discoveryFailure(hadError: hadError)))
             return
         }
@@ -385,8 +402,7 @@ private extension StrapConnection {
     /// Starts reading the battery level, if the strap has the Battery
     /// Service. Only once connected, so the battery never delays connecting.
     func readBatteryLevel() {
-        guard
-            pending == nil,
+        guard pending == nil,
             let strap,
             let service = strap.services?.first(where: { $0.uuid == batteryService })
         else {
@@ -396,7 +412,10 @@ private extension StrapConnection {
     }
 
     func batteryCharacteristicsDiscovered(_ id: UUID) {
-        guard pending == nil, let strap, strap.identifier == id else {
+        guard pending == nil,
+            let strap,
+            strap.identifier == id
+        else {
             return
         }
         let level = strap.services?
@@ -419,7 +438,10 @@ private extension StrapConnection {
         characteristicId: String,
         value: Data?
     ) {
-        guard pending == nil, isCurrentStrap(id), let value else {
+        guard pending == nil,
+            isCurrentStrap(id),
+            let value
+        else {
             return
         }
         if characteristicId == heartRateMeasurement.uuidString {

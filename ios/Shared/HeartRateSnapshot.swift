@@ -175,8 +175,7 @@ extension HeartRateSnapshot {
     /// Decodes a WatchConnectivity dictionary, or returns nil if it isn't a
     /// well-formed snapshot.
     init?(dictionary: [String: Any]) {
-        guard
-            dictionary[Field.version] as? Int == Self.version,
+        guard dictionary[Field.version] as? Int == Self.version,
             dictionary[Field.kind] as? String == Self.kind,
             let sentAt = date(dictionary[Field.sentAt]),
             let sourceCode = dictionary[Field.source] as? String,
@@ -196,8 +195,7 @@ extension HeartRateSnapshot {
         case .receiving:
             status = .receiving
         case .failed:
-            guard
-                let failureCode = dictionary[Field.failure] as? String,
+            guard let failureCode = dictionary[Field.failure] as? String,
                 let failure = FailureCode(rawValue: failureCode)
             else {
                 return nil
@@ -209,8 +207,7 @@ extension HeartRateSnapshot {
         if let readingValue = dictionary[Field.latestReading] {
             // Present but malformed fails the whole snapshot, rather than
             // dropping the reading and showing a snapshot without one.
-            guard
-                let readingDictionary = readingValue as? [String: Any],
+            guard let readingDictionary = readingValue as? [String: Any],
                 let reading = HeartRateReading(dictionary: readingDictionary)
             else {
                 return nil
@@ -251,8 +248,7 @@ extension HeartRateReading {
 
     /// Decodes a reading's dictionary, or returns nil if it's malformed.
     init?(dictionary: [String: Any]) {
-        guard
-            let kindCode = dictionary[Field.kind] as? String,
+        guard let kindCode = dictionary[Field.kind] as? String,
             let kind = ReadingCode(rawValue: kindCode),
             let measuredAt = date(dictionary[Field.measuredAt])
         else {
@@ -260,16 +256,14 @@ extension HeartRateReading {
         }
         switch kind {
         case .measured:
-            guard
-                let value = dictionary[Field.bpm] as? Int,
+            guard let value = dictionary[Field.bpm] as? Int,
                 let beatsPerMinute = BeatsPerMinute(value)
             else {
                 return nil
             }
             self = .measured(beatsPerMinute, measuredAt: measuredAt)
         case .unavailable:
-            guard
-                let reasonCode = dictionary[Field.reason] as? String,
+            guard let reasonCode = dictionary[Field.reason] as? String,
                 let reason = HeartRateUnavailableReason(rawValue: reasonCode)
             else {
                 return nil
@@ -355,7 +349,9 @@ private enum FailureCode: String {
 /// A time sent as seconds since 1970, or nil if `value` isn't a finite
 /// number.
 private func date(_ value: Any?) -> Date? {
-    guard let seconds = value as? Double, seconds.isFinite else {
+    guard let seconds = value as? Double,
+        seconds.isFinite
+    else {
         return nil
     }
     return Date(timeIntervalSince1970: seconds)

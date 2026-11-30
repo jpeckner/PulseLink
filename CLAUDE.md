@@ -88,10 +88,29 @@ func valueReceived(
 ) {
 ```
 
-One parameter can stay on the declaration's line. SwiftLint's
-`indentation_width`, `multiline_parameters` and
-`multiline_parameters_brackets` rules check app code; tests and `tool/`
-follow the same style unchecked. Pigeon's generated Swift is exempt.
+One parameter can stay on the declaration's line.
+
+The first condition of an `if` or `guard` starts on the keyword's line.
+One with two or more comma-separated conditions puts each later one on
+its own line, with `{` (for `if`) or `else` (for `guard`) starting the
+line after the last:
+
+```swift
+guard let sink,
+    let central
+else {
+    return
+}
+```
+
+A single condition can share the line with its `{` or `else`, and `&&`
+inside a condition doesn't make it two.
+
+SwiftLint's `indentation_width`, `multiline_parameters` and
+`multiline_parameters_brackets` rules, and `tool/check_swift_conditions.py`
+for conditions (which no SwiftLint rule covers), check app code; tests and
+`tool/` follow the same style unchecked. Pigeon's generated Swift is
+exempt.
 
 ## SwiftUI previews
 

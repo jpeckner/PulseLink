@@ -49,7 +49,9 @@ final class PhoneConnection: NSObject {
     /// Starts activating the session, once. When it's activated, the latest
     /// application context and the iPhone's reachability are read.
     func activate() {
-        guard WCSession.isSupported(), !hasRequestedActivation else {
+        guard WCSession.isSupported(),
+            !hasRequestedActivation
+        else {
             return
         }
         hasRequestedActivation = true
@@ -61,7 +63,9 @@ final class PhoneConnection: NSObject {
     /// Shows `snapshot`, unless the one already shown was sent at the same
     /// time or later.
     func receive(_ snapshot: HeartRateSnapshot) {
-        if let current = self.snapshot, current.sentAt >= snapshot.sentAt {
+        if let current = self.snapshot,
+            current.sentAt >= snapshot.sentAt
+        {
             return
         }
         self.snapshot = snapshot

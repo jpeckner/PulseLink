@@ -9,7 +9,9 @@
 # The style rules are the ones CLAUDE.md asks for: indentation_width keeps
 # the 4-space indent that the Xcode project and .editorconfig set, and the
 # multiline_parameters rules put each parameter of a declaration with two or
-# more on its own line. When adding a rule, add a violation for it to
+# more on its own line. No SwiftLint rule handles if and guard condition
+# lists, so tool/check_swift_conditions.py (run by tool/lint_native.sh)
+# does. When adding a rule, add a violation for it to
 # tool/check_native_lints.sh.
 
 # App code only. Test code is exempt from the no-assertions rule, as in Dart.

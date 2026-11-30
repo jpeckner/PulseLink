@@ -9,9 +9,11 @@
 #
 # Run from anywhere: tool/lint_native.sh [swift|kotlin|all]   (default: all)
 # CI and the pre-merge-checks skill run it, and tool/check_native_lints.sh
-# proves each rule reports. The Swift half is SwiftLint plus
-# tool/check_swift_previews.py, which keeps SwiftUI previews out of release
-# builds. The Runner and PulseLinkWatch targets each have
+# proves each rule reports. The Swift half is SwiftLint plus two checks it
+# can't do: tool/check_swift_previews.py, which keeps SwiftUI previews out
+# of release builds, and tool/check_swift_conditions.py, which puts each
+# condition of an if or guard on its own line. The Runner and
+# PulseLinkWatch targets each have
 # a SwiftLint build phase that runs `swift` on every Xcode build (including
 # `flutter run` and `flutter build ios`), so findings show inline in Xcode
 # and fail the build.
@@ -118,6 +120,11 @@ lint_swift() {
   # previews have their own check, on the same folders.
   echo '==> swiftui_previews_debug_only'
   python3 tool/check_swift_previews.py "${swift_folders[@]}" || status=1
+
+  # Nor can they tell a condition's comma from one inside a call, so
+  # condition lists have their own check too.
+  echo '==> one_condition_per_line'
+  python3 tool/check_swift_conditions.py "${swift_folders[@]}" || status=1
 
   if (( status != 0 )); then
     return "$status"

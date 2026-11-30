@@ -72,6 +72,14 @@ func probeIndentationWidth() -> Int {
   1
 }
 
+// Two conditions on one line.
+func probeOneConditionPerLine(_ value: Int?) -> Int {
+    guard let value, value > 0 else {
+        return 0
+    }
+    return value
+}
+
 // Two parameters on one line.
 func probeMultilineParameters(_ first: Int, _ second: Int) -> Int {
     first + second
@@ -123,19 +131,20 @@ private fun probeUnsafeCast(value: String): Int = value as Int
 EOF
 
 # Rule names from the configs: SwiftLint's only_rules (other than the
-# custom_rules entry) and custom rule names, plus the preview check
-# (tool/check_swift_previews.py); detekt's rules, all of which are turned
-# on in its config.
+# custom_rules entry) and custom rule names, plus the preview and condition
+# checks (tool/check_swift_previews.py and tool/check_swift_conditions.py);
+# detekt's rules, all of which are turned on in its config.
 swift_rules="$(awk '
   /^[a-z_]+:/ { section = $1; next }
   section == "only_rules:" && /^  - / { if ($2 != "custom_rules") print $2 }
   section == "custom_rules:" && /^  [a-z_]+:$/ { sub(/:$/, "", $1); print $1 }
 ' .swiftlint.yml)
-swiftui_previews_debug_only"
+swiftui_previews_debug_only
+one_condition_per_line"
 kotlin_rules="$(awk '/^  [A-Z][A-Za-z]+:$/ { sub(/:$/, "", $1); print $1 }' \
   android/config/detekt.yml)
 no_unchecked_cast"
-if [[ "$swift_rules" == swiftui_previews_debug_only ||
+if [[ "$swift_rules" == $'swiftui_previews_debug_only\none_condition_per_line' ||
   "$kotlin_rules" == no_unchecked_cast ]]; then
   echo 'Found no rules in .swiftlint.yml or android/config/detekt.yml.' >&2
   exit 1

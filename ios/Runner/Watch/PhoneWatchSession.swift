@@ -47,7 +47,9 @@ final class PhoneWatchSession: NSObject {
     /// Starts activating the session, once. Apple recommends doing it early,
     /// so `WatchLink` calls it at launch; sending also calls it, in case.
     func activate() {
-        guard let session, !hasRequestedActivation else {
+        guard let session,
+            !hasRequestedActivation
+        else {
             return
         }
         hasRequestedActivation = true

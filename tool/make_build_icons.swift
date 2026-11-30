@@ -188,18 +188,17 @@ func writePNG(
         case .colour(let background): background != nil
         case .monochrome: false
         }
-    guard
-        let context = CGContext(
-            data: nil,
-            width: size,
-            height: size,
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: isOpaque
-                ? CGImageAlphaInfo.noneSkipLast.rawValue
-                : CGImageAlphaInfo.premultipliedLast.rawValue
-        )
+    guard let context = CGContext(
+        data: nil,
+        width: size,
+        height: size,
+        bitsPerComponent: 8,
+        bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: isOpaque
+            ? CGImageAlphaInfo.noneSkipLast.rawValue
+            : CGImageAlphaInfo.premultipliedLast.rawValue
+    )
     else {
         throw IconError.unwritable(path)
     }
@@ -231,8 +230,7 @@ func writePNG(
     context.addPath(Design.tracePath)
     context.strokePath()
 
-    guard
-        let image = context.makeImage(),
+    guard let image = context.makeImage(),
         let destination = CGImageDestinationCreateWithURL(
             URL(fileURLWithPath: path) as CFURL,
             UTType.png.identifier as CFString,
