@@ -59,17 +59,22 @@ func probeNoAssertions() { fatalError("probe") }
 func probeNoDirectLogging(_ logger: Logger) { logger.info("probe") }
 
 func probeNoCatchAllCases(_ probe: NativeLintProbe) -> Int {
-  switch probe {
-  case .a:
-    return 1
-  default:
-    return 2
-  }
+    switch probe {
+    case .a:
+        return 1
+    default:
+        return 2
+    }
+}
+
+// Indented 2 spaces instead of 4.
+func probeIndentationWidth() -> Int {
+  1
 }
 
 // Not inside #if DEBUG.
 #Preview {
-  Text("probe")
+    Text("probe")
 }
 EOF
 cp "$swift_probe" "$watch_swift_probe"

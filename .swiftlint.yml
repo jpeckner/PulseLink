@@ -5,8 +5,10 @@
 # tool/lint_native.sh runs this with --strict, so any finding fails, and
 # tool/check_native_lints.sh proves each rule still reports.
 #
-# Only these rules run, so SwiftLint's style rules don't creep in unasked.
-# When adding a rule, add a violation for it to tool/check_native_lints.sh.
+# Only these rules run, so SwiftLint's style rules don't creep in unasked;
+# indentation_width is the one style rule, so the 4-space indent that the
+# Xcode project and .editorconfig set holds. When adding a rule, add a
+# violation for it to tool/check_native_lints.sh.
 
 # App code only. Test code is exempt from the no-assertions rule, as in Dart.
 included:
@@ -23,7 +25,15 @@ only_rules:
   - force_cast
   - force_try
   - implicitly_unwrapped_optional
+  - indentation_width
   - custom_rules
+
+indentation_width:
+  indentation_width: 4
+  include_comments: true
+  include_compiler_directives: true
+  include_multiline_strings: true
+  severity: error
 
 custom_rules:
   no_assertions:

@@ -10,44 +10,44 @@
 /// isolation. Each call converts its snapshot before hopping to the main
 /// actor, so only `Sendable` values cross.
 final class WatchLink {
-  private let session: PhoneWatchSession
-  /// Where a malformed snapshot from Dart is reported.
-  private let tracker: any ErrorTracker
+    private let session: PhoneWatchSession
+    /// Where a malformed snapshot from Dart is reported.
+    private let tracker: any ErrorTracker
 
-  /// Starts activating WatchConnectivity straight away, as Apple recommends,
-  /// rather than on Dart's first call.
-  init(tracker: any ErrorTracker) {
-    self.tracker = tracker
-    let session = PhoneWatchSession(tracker: tracker)
-    self.session = session
-    Task { @MainActor in
-      session.activate()
+    /// Starts activating WatchConnectivity straight away, as Apple recommends,
+    /// rather than on Dart's first call.
+    init(tracker: any ErrorTracker) {
+        self.tracker = tracker
+        let session = PhoneWatchSession(tracker: tracker)
+        self.session = session
+        Task { @MainActor in
+            session.activate()
+        }
     }
-  }
 }
 
 extension WatchLink: WatchSessionApi {
-  func sendLiveSnapshot(snapshot: WatchHeartRateSnapshot) async throws -> WatchDeliveryOutcome {
-    guard let snapshot = HeartRateSnapshot(snapshot) else {
-      tracker.logError("Dropped a malformed live snapshot from Dart", category: "Watch", error: nil)
-      return .failed
+    func sendLiveSnapshot(snapshot: WatchHeartRateSnapshot) async throws -> WatchDeliveryOutcome {
+        guard let snapshot = HeartRateSnapshot(snapshot) else {
+            tracker.logError("Dropped a malformed live snapshot from Dart", category: "Watch", error: nil)
+            return .failed
+        }
+        // No thread check needed: awaiting a main-actor method runs it on the
+        // main actor, whichever thread this started on.
+        return await session.sendLive(snapshot)
     }
-    // No thread check needed: awaiting a main-actor method runs it on the
-    // main actor, whichever thread this started on.
-    return await session.sendLive(snapshot)
-  }
 
-  func updateApplicationContext(
-    snapshot: WatchHeartRateSnapshot
-  ) async throws -> WatchDeliveryOutcome {
-    guard let snapshot = HeartRateSnapshot(snapshot) else {
-      tracker.logError(
-        "Dropped a malformed application context from Dart",
-        category: "Watch",
-        error: nil
-      )
-      return .failed
+    func updateApplicationContext(
+        snapshot: WatchHeartRateSnapshot
+    ) async throws -> WatchDeliveryOutcome {
+        guard let snapshot = HeartRateSnapshot(snapshot) else {
+            tracker.logError(
+                "Dropped a malformed application context from Dart",
+                category: "Watch",
+                error: nil
+            )
+            return .failed
+        }
+        return await session.updateApplicationContext(snapshot)
     }
-    return await session.updateApplicationContext(snapshot)
-  }
 }

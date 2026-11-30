@@ -9,17 +9,17 @@
 /// The only way to get one is the failable initializer, so no code can show
 /// a bpm of 0, or a corrupt value such as 65535, as if it were a heart rate.
 struct BeatsPerMinute: Equatable, Sendable {
-  /// The bpm values treated as real readings. Above 250, a value is far more
-  /// likely to be a corrupt packet or a sensor fault than a heartbeat.
-  static let range = 1...250
+    /// The bpm values treated as real readings. Above 250, a value is far more
+    /// likely to be a corrupt packet or a sensor fault than a heartbeat.
+    static let range = 1...250
 
-  let value: Int
+    let value: Int
 
-  /// Returns nil if `value` is outside `range`.
-  init?(_ value: Int) {
-    guard Self.range.contains(value) else {
-      return nil
+    /// Returns nil if `value` is outside `range`.
+    init?(_ value: Int) {
+        guard Self.range.contains(value) else {
+            return nil
+        }
+        self.value = value
     }
-    self.value = value
-  }
 }

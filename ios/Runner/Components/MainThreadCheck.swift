@@ -8,13 +8,13 @@ import Foundation
 /// `tracker`, naming `method`, so the caller can skip its work instead of
 /// letting `MainActor.assumeIsolated` stop the app.
 func isOnMainThread(reportingTo tracker: any ErrorTracker, _ method: String = #function) -> Bool {
-  if Thread.isMainThread {
-    return true
-  }
-  tracker.logError(
-    "\(method) was called off the main thread, so it was skipped",
-    category: "MainThread",
-    error: nil
-  )
-  return false
+    if Thread.isMainThread {
+        return true
+    }
+    tracker.logError(
+        "\(method) was called off the main thread, so it was skipped",
+        category: "MainThread",
+        error: nil
+    )
+    return false
 }

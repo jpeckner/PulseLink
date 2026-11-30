@@ -8,31 +8,31 @@ import Testing
 @testable import Runner
 
 struct MainThreadCheckTests {
-  @Test @MainActor
-  func passesOnTheMainThreadWithoutReporting() {
-    let tracker = RecordingErrorTracker()
+    @Test @MainActor
+    func passesOnTheMainThreadWithoutReporting() {
+        let tracker = RecordingErrorTracker()
 
-    #expect(isOnMainThread(reportingTo: tracker, "probe()"))
-    #expect(tracker.errors.isEmpty)
-  }
+        #expect(isOnMainThread(reportingTo: tracker, "probe()"))
+        #expect(tracker.errors.isEmpty)
+    }
 
-  @Test
-  func reportsACallOffTheMainThread() async {
-    let tracker = RecordingErrorTracker()
+    @Test
+    func reportsACallOffTheMainThread() async {
+        let tracker = RecordingErrorTracker()
 
-    let isMain = await Task.detached {
-      isOnMainThread(reportingTo: tracker, "probe()")
-    }.value
+        let isMain = await Task.detached {
+            isOnMainThread(reportingTo: tracker, "probe()")
+        }.value
 
-    #expect(!isMain)
-    #expect(
-      tracker.errors == [
-        RecordingErrorTracker.Entry(
-          message: "probe() was called off the main thread, so it was skipped",
-          category: "MainThread",
-          errorDescription: nil
-        ),
-      ]
-    )
-  }
+        #expect(!isMain)
+        #expect(
+            tracker.errors == [
+                RecordingErrorTracker.Entry(
+                    message: "probe() was called off the main thread, so it was skipped",
+                    category: "MainThread",
+                    errorDescription: nil
+                ),
+            ]
+        )
+    }
 }
