@@ -2,9 +2,15 @@
 // SPDX-License-Identifier: MIT
 // See the LICENSE file in the project root for the full license text.
 
-package com.jpeckner.pulselink
+package com.jpeckner.pulselink.ble
 
 import android.content.Context
+import com.jpeckner.pulselink.components.ErrorTracker
+import com.jpeckner.pulselink.pigeon.BleConnectResult
+import com.jpeckner.pulselink.pigeon.BleConnectionApi
+import com.jpeckner.pulselink.pigeon.BleStrapEvent
+import com.jpeckner.pulselink.pigeon.PigeonEventSink
+import com.jpeckner.pulselink.pigeon.StrapEventsStreamHandler
 
 /**
  * Connects to a strap for Dart (`BleConnectionApi`) and streams its events

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See the LICENSE file in the project root for the full license text.
 
-package com.jpeckner.pulselink
+package com.jpeckner.pulselink.ble
 
 /** Runs an action after a delay. [GattQueue]'s timeouts use it, and tests replace it. */
 fun interface Scheduler {

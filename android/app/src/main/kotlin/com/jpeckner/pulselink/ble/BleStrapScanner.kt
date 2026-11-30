@@ -2,9 +2,13 @@
 // SPDX-License-Identifier: MIT
 // See the LICENSE file in the project root for the full license text.
 
-package com.jpeckner.pulselink
+package com.jpeckner.pulselink.ble
 
 import android.app.Activity
+import com.jpeckner.pulselink.components.ErrorTracker
+import com.jpeckner.pulselink.pigeon.BleScanEvent
+import com.jpeckner.pulselink.pigeon.PigeonEventSink
+import com.jpeckner.pulselink.pigeon.ScanForHeartRateStrapsStreamHandler
 
 /**
  * Scans for heart-rate straps while Dart listens to `scanForHeartRateStraps`

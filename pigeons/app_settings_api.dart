@@ -20,9 +20,9 @@ import 'package:pigeon/pigeon.dart';
     // both files are compiled into the same module.
     swiftOptions: SwiftOptions(includeErrorClass: false),
     kotlinOut:
-        'android/app/src/main/kotlin/com/jpeckner/pulselink/AppSettingsApi.pigeon.kt',
+        'android/app/src/main/kotlin/com/jpeckner/pulselink/pigeon/AppSettingsApi.pigeon.kt',
     kotlinOptions: KotlinOptions(
-      package: 'com.jpeckner.pulselink',
+      package: 'com.jpeckner.pulselink.pigeon',
       includeErrorClass: false,
     ),
   ),

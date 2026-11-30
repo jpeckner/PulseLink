@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See the LICENSE file in the project root for the full license text.
 
-package com.jpeckner.pulselink
+package com.jpeckner.pulselink.ble
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -22,6 +22,17 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import com.jpeckner.pulselink.components.ErrorTracker
+import com.jpeckner.pulselink.pigeon.BleBatteryLevel
+import com.jpeckner.pulselink.pigeon.BleConnectCancelled
+import com.jpeckner.pulselink.pigeon.BleConnectFailed
+import com.jpeckner.pulselink.pigeon.BleConnectFailureReason
+import com.jpeckner.pulselink.pigeon.BleConnectResult
+import com.jpeckner.pulselink.pigeon.BleConnected
+import com.jpeckner.pulselink.pigeon.BleHeartRateMeasurement
+import com.jpeckner.pulselink.pigeon.BleStrapDisconnected
+import com.jpeckner.pulselink.pigeon.BleStrapEvent
+import com.jpeckner.pulselink.pigeon.PigeonEventSink
 import java.util.UUID
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
