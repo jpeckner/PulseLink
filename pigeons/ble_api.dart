@@ -17,8 +17,8 @@ import 'package:pigeon/pigeon.dart';
     dartPackageName: 'pulselink',
     swiftOut: 'ios/Runner/BleApi.pigeon.swift',
     kotlinOut:
-        'android/app/src/main/kotlin/com/jpeckner/pulselink/BleApi.pigeon.kt',
-    kotlinOptions: KotlinOptions(package: 'com.jpeckner.pulselink'),
+        'android/app/src/main/kotlin/com/jpeckner/pulselink/pigeon/BleApi.pigeon.kt',
+    kotlinOptions: KotlinOptions(package: 'com.jpeckner.pulselink.pigeon'),
   ),
 )
 /// Why the phone can't scan.

@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: MIT
 // See the LICENSE file in the project root for the full license text.
 
-package com.jpeckner.pulselink
+package com.jpeckner.pulselink.components
 
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import com.jpeckner.pulselink.pigeon.AppSettingsApi
 
 /**
  * Answers `openAppSettings` (see pigeons/app_settings_api.dart) by opening

@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: MIT
 // See the LICENSE file in the project root for the full license text.
 
-package com.jpeckner.pulselink
+package com.jpeckner.pulselink.ble
 
 import android.bluetooth.BluetoothAdapter
+import com.jpeckner.pulselink.pigeon.BleScanFailureReason
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See the LICENSE file in the project root for the full license text.
 
-package com.jpeckner.pulselink
+package com.jpeckner.pulselink.ble
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -24,6 +24,13 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
 import android.os.SystemClock
+import com.jpeckner.pulselink.components.ErrorTracker
+import com.jpeckner.pulselink.pigeon.BleScanEvent
+import com.jpeckner.pulselink.pigeon.BleScanFailed
+import com.jpeckner.pulselink.pigeon.BleScanFailureReason
+import com.jpeckner.pulselink.pigeon.BleScanStarted
+import com.jpeckner.pulselink.pigeon.BleStrapFound
+import com.jpeckner.pulselink.pigeon.PigeonEventSink
 
 /**
  * Scans for heart-rate straps and turns what happens into scan events for
