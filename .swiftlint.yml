@@ -16,7 +16,7 @@ included:
 
 excluded:
   # Pigeon's generated code (see pigeons/).
-  - ios/Runner/*.pigeon.swift
+  - ios/Runner/Pigeon/*.pigeon.swift
 
 only_rules:
   - force_unwrapping

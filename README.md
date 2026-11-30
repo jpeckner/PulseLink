@@ -281,7 +281,7 @@ covered yet.
 Every iOS build shows six Swift concurrency warnings, such as "sending 'api'
 risks causing data races" or "var 'bleApiPigeonMethodCodec' is not
 concurrency-safe". They're expected, and they're all in Pigeon's generated
-`ios/Runner/*.pigeon.swift` files; the hand-written Swift has none.
+`ios/Runner/Pigeon/*.pigeon.swift` files; the hand-written Swift has none.
 
 - **Why they appear:** the Runner target turns on complete concurrency
   checking (`SWIFT_STRICT_CONCURRENCY = complete`), so the hand-written BLE
