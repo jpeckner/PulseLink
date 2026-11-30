@@ -72,6 +72,14 @@ func probeIndentationWidth() -> Int {
   1
 }
 
+// No empty line after a closing brace.
+func probeBlankLineAfterClosingBrace(_ value: Int) -> Int {
+    if value > 0 {
+        return value
+    }
+    return 0
+}
+
 // Two conditions on one line.
 func probeOneConditionPerLine(_ value: Int?) -> Int {
     guard let value, value > 0 else {

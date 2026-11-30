@@ -54,6 +54,7 @@ final class PhoneConnection: NSObject {
         else {
             return
         }
+
         hasRequestedActivation = true
         let session = WCSession.default
         session.delegate = self
@@ -68,6 +69,7 @@ final class PhoneConnection: NSObject {
         {
             return
         }
+
         self.snapshot = snapshot
     }
 
@@ -95,6 +97,7 @@ final class PhoneConnection: NSObject {
             tracker.logError("Ignored a \(channel) the watch can't read", category: "Phone", error: nil)
             return nil
         }
+
         return snapshot
     }
 }
@@ -111,6 +114,7 @@ extension PhoneConnection: WCSessionDelegate {
         if let error {
             tracker.logError("WatchConnectivity didn't activate", category: "Phone", error: error)
         }
+
         // Empty until the phone has set a context, such as on first launch.
         let context = session.receivedApplicationContext
         let snapshot = context.isEmpty ? nil : decode(context, from: "application context")
@@ -120,6 +124,7 @@ extension PhoneConnection: WCSessionDelegate {
             if let snapshot {
                 self.receive(snapshot)
             }
+
             self.reachabilityDidChange(isReachable, at: changedAt)
         }
     }
@@ -131,6 +136,7 @@ extension PhoneConnection: WCSessionDelegate {
         guard let snapshot = decode(applicationContext, from: "application context") else {
             return
         }
+
         Task { @MainActor in
             self.receive(snapshot)
         }
@@ -143,6 +149,7 @@ extension PhoneConnection: WCSessionDelegate {
         guard let snapshot = decode(message, from: "message") else {
             return
         }
+
         Task { @MainActor in
             self.receive(snapshot)
         }

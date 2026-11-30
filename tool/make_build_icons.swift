@@ -119,6 +119,7 @@ enum Design {
                 path.closeSubpath()
             }
         }
+
         return path
     }
 
@@ -130,6 +131,7 @@ enum Design {
 
     static var heartSVG: String {
         func format(_ point: CGPoint) -> String { "\(Int(point.x)) \(Int(point.y))" }
+
         let data = heart.map { segment in
             switch segment {
             case .move(let point):
@@ -140,6 +142,7 @@ enum Design {
                 "Z"
             }
         }
+
         return svg(
             #"<path fill="\#(Palette.heart.svg)" d="\#(data.joined(separator: " "))"/>"#
         )
@@ -188,6 +191,7 @@ func writePNG(
         case .colour(let background): background != nil
         case .monochrome: false
         }
+
     guard let context = CGContext(
         data: nil,
         width: size,
@@ -202,6 +206,7 @@ func writePNG(
     else {
         throw IconError.unwritable(path)
     }
+
     let side = Double(size) * fraction
     let inset = (Double(size) - side) / 2
     // Core Graphics' y points up; flip it to the design's.
@@ -214,6 +219,7 @@ func writePNG(
             context.setFillColor(background.cgColor)
             context.fill(CGRect(x: 0, y: 0, width: Design.canvas, height: Design.canvas))
         }
+
         context.setFillColor(Palette.heart.cgColor)
         context.addPath(Design.heartPath)
         context.fillPath()
@@ -224,6 +230,7 @@ func writePNG(
         context.fillPath()
         context.setBlendMode(.clear)
     }
+
     context.setLineWidth(Design.traceWidth)
     context.setLineCap(.round)
     context.setLineJoin(.round)
@@ -240,6 +247,7 @@ func writePNG(
     else {
         throw IconError.unwritable(path)
     }
+
     CGImageDestinationAddImage(destination, image, nil)
     guard CGImageDestinationFinalize(destination) else {
         throw IconError.unwritable(path)
@@ -382,6 +390,7 @@ do {
         case .release:
             try writeIconComposerDocument(folder: "ios/Runner/\(build.iconName).icon")
         }
+
         // The watch keeps one icon per build, without Icon Composer's appearances.
         try writeIconSet(
             background: build.background,
@@ -389,6 +398,7 @@ do {
             platform: "watchos"
         )
     }
+
     // An adaptive icon's layers are 108dp square, of which launchers show
     // about the middle 72dp, so the design's whole canvas goes in that middle.
     let densities = [("mdpi", 1.0), ("hdpi", 1.5), ("xhdpi", 2.0), ("xxhdpi", 3.0), ("xxxhdpi", 4.0)]
@@ -404,6 +414,7 @@ do {
         )
         try writePNG(.monochrome, to: "\(folder)/ic_launcher_monochrome.png", size: size, fraction: fraction)
     }
+
     print("Wrote the app icons.")
 } catch {
     FileHandle.standardError.write(Data("Couldn't make the icons: \(error)\n".utf8))

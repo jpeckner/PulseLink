@@ -9,9 +9,10 @@
 # The style rules are the ones CLAUDE.md asks for: indentation_width keeps
 # the 4-space indent that the Xcode project and .editorconfig set, and the
 # multiline_parameters rules put each parameter of a declaration with two or
-# more on its own line. No SwiftLint rule handles if and guard condition
-# lists, so tool/check_swift_conditions.py (run by tool/lint_native.sh)
-# does. When adding a rule, add a violation for it to
+# more on its own line. The blank_line_after_closing_brace custom rule
+# leaves an empty line after a closing brace. No SwiftLint rule handles if
+# and guard condition lists, so tool/check_swift_conditions.py (run by
+# tool/lint_native.sh) does. When adding a rule, add a violation for it to
 # tool/check_native_lints.sh.
 
 # App code only. Test code is exempt from the no-assertions rule, as in Dart.
@@ -78,6 +79,26 @@ custom_rules:
       Report an error that shouldn't happen through ErrorTracker's
       logError, and a normal event through its logInfo (CLAUDE.md, "Error
       handling").
+    severity: error
+
+  blank_line_after_closing_brace:
+    name: Blank line after closing brace
+    # A `}` that ends its line, followed by a line that isn't blank. Exempt
+    # when the next line closes or continues something: another `}` (such
+    # as the end of the method), `)`, `]`, a `.modifier` chain, a `,`, or
+    # `#else`, `#elseif` or `#endif`. Braces in comments and strings (such
+    # as JSON in a multi-line string) don't count.
+    regex: '\}[ \t]*\n[ \t]*(?:(?=[^\s})\].,#])|#(?!else\b|elseif\b|endif\b))'
+    excluded_match_kinds:
+      - comment
+      - comment.mark
+      - comment.url
+      - doccomment
+      - doccomment.field
+      - string
+    message: >-
+      Leave an empty line after a closing brace, unless the next line
+      closes or continues something (CLAUDE.md, "Swift formatting").
     severity: error
 
   no_catch_all_cases:

@@ -97,6 +97,7 @@ extension CentralScan: CBCentralManagerDelegate {
         guard isOnMainThread(reportingTo: tracker) else {
             return
         }
+
         let action = ScanAction(central.state)
         MainActor.assumeIsolated {
             apply(action)
@@ -114,6 +115,7 @@ extension CentralScan: CBCentralManagerDelegate {
         guard isOnMainThread(reportingTo: tracker) else {
             return
         }
+
         let found = BleStrapFound(
             id: peripheral.identifier.uuidString,
             name: Self.strapName(
@@ -137,6 +139,7 @@ private extension CentralScan {
             // Dart isn't listening, or there's no central manager yet.
             return
         }
+
         switch action {
         case .scan:
             central.scanForPeripherals(withServices: [heartRateService])
@@ -154,6 +157,7 @@ private extension CentralScan {
                     )
                 )
             }
+
         case .fail(let reason):
             sink.success(BleScanFailed(reason: reason))
         case .wait:

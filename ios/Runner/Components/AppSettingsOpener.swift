@@ -23,6 +23,7 @@ final class AppSettingsOpener: AppSettingsApi {
             // opening rather than crashing.
             return false
         }
+
         return await UIApplication.shared.open(url)
     }
 }

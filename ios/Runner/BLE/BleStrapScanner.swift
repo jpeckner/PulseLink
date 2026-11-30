@@ -36,6 +36,7 @@ final class BleStrapScanner: ScanForHeartRateStrapsStreamHandler {
         guard isOnMainThread(reportingTo: tracker) else {
             return
         }
+
         // Pigeon's generated PigeonEventSink isn't marked Sendable, so Swift
         // won't hand it to main-actor code, even though it's created and used
         // only on the main thread. `nonisolated(unsafe)` switches off that one
@@ -54,6 +55,7 @@ final class BleStrapScanner: ScanForHeartRateStrapsStreamHandler {
         guard isOnMainThread(reportingTo: tracker) else {
             return
         }
+
         let scan = scan
         MainActor.assumeIsolated {
             scan.stop()

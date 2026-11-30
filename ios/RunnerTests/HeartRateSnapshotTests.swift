@@ -215,6 +215,7 @@ struct Malformation: CustomTestStringConvertible, Sendable {
             guard var reading = dictionary["latestReading"] as? [String: Any] else {
                 return
             }
+
             reading[key] = value.value
             dictionary["latestReading"] = reading
         }

@@ -106,11 +106,32 @@ else {
 A single condition can share the line with its `{` or `else`, and `&&`
 inside a condition doesn't make it two.
 
-SwiftLint's `indentation_width`, `multiline_parameters` and
-`multiline_parameters_brackets` rules, and `tool/check_swift_conditions.py`
-for conditions (which no SwiftLint rule covers), check app code; tests and
-`tool/` follow the same style unchecked. Pigeon's generated Swift is
-exempt.
+Leave an empty line after a `}` that ends its line, unless the next line
+closes or continues something: another `}` (such as the end of the
+method), `)`, `]`, a `.modifier` chain, a `,`, or `#else`, `#elseif` or
+`#endif`:
+
+```swift
+guard let sink else {
+    return
+}
+
+switch action {
+case .scan:
+    for strap in connected {
+        sink.success(strap)
+    }
+
+case .wait:
+    break
+}
+```
+
+SwiftLint's `indentation_width`, `multiline_parameters`,
+`multiline_parameters_brackets` and `blank_line_after_closing_brace`
+rules, and `tool/check_swift_conditions.py` for conditions (which no
+SwiftLint rule covers), check app code; tests and `tool/` follow the same
+style unchecked. Pigeon's generated Swift is exempt.
 
 ## SwiftUI previews
 

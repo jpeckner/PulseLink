@@ -45,6 +45,7 @@ enum WatchSessionState: Equatable {
             } else {
                 self = .watchAppNotReachable
             }
+
         case .notActivated, .inactive:
             self = .activating
         @unknown default:

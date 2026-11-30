@@ -80,6 +80,7 @@ final class StrapConnection: NSObject {
             // Not an id iOS gave us, so there's no strap to reach.
             return .failed(.unreachable)
         }
+
         return await withCheckedContinuation { continuation in
             // `finish` is the only place that resumes this, and it takes
             // `pending` out first, so it's resumed exactly once.
@@ -91,8 +92,10 @@ final class StrapConnection: NSObject {
                     // Cancelled because the attempt already finished.
                     return
                 }
+
                 self?.finish(.failed(.unreachable))
             }
+
             if central != nil {
                 bluetoothStateChanged()
             } else {
@@ -139,6 +142,7 @@ extension StrapConnection: CBCentralManagerDelegate {
         guard isOnMainThread(reportingTo: tracker) else {
             return
         }
+
         MainActor.assumeIsolated {
             bluetoothStateChanged()
         }
@@ -151,6 +155,7 @@ extension StrapConnection: CBCentralManagerDelegate {
         guard isOnMainThread(reportingTo: tracker) else {
             return
         }
+
         let id = peripheral.identifier
         MainActor.assumeIsolated {
             strapConnected(id)
@@ -165,6 +170,7 @@ extension StrapConnection: CBCentralManagerDelegate {
         guard isOnMainThread(reportingTo: tracker) else {
             return
         }
+
         let id = peripheral.identifier
         MainActor.assumeIsolated {
             if isCurrentStrap(id) {
@@ -181,6 +187,7 @@ extension StrapConnection: CBCentralManagerDelegate {
         guard isOnMainThread(reportingTo: tracker) else {
             return
         }
+
         let id = peripheral.identifier
         MainActor.assumeIsolated {
             strapDisconnected(id)
@@ -198,6 +205,7 @@ extension StrapConnection: CBPeripheralDelegate {
         guard isOnMainThread(reportingTo: tracker) else {
             return
         }
+
         let id = peripheral.identifier
         let hadError = error != nil
         MainActor.assumeIsolated {
@@ -213,6 +221,7 @@ extension StrapConnection: CBPeripheralDelegate {
         guard isOnMainThread(reportingTo: tracker) else {
             return
         }
+
         let id = peripheral.identifier
         let serviceId = service.uuid.uuidString
         let hadError = error != nil
@@ -229,6 +238,7 @@ extension StrapConnection: CBPeripheralDelegate {
         guard isOnMainThread(reportingTo: tracker) else {
             return
         }
+
         let id = peripheral.identifier
         let characteristicId = characteristic.uuid.uuidString
         let hadError = error != nil
@@ -251,6 +261,7 @@ extension StrapConnection: CBPeripheralDelegate {
         guard isOnMainThread(reportingTo: tracker) else {
             return
         }
+
         let id = peripheral.identifier
         let characteristicId = characteristic.uuid.uuidString
         let value = characteristic.value
@@ -271,6 +282,7 @@ private extension StrapConnection {
         guard let central else {
             return
         }
+
         let action = ConnectAction(central.state)
         if let pending {
             switch action {
@@ -278,6 +290,7 @@ private extension StrapConnection {
                 if strap == nil {
                     startConnecting(to: pending.strapId, with: central)
                 }
+
             case .fail(let reason):
                 finish(.failed(reason))
             case .wait:
@@ -288,8 +301,10 @@ private extension StrapConnection {
                 // bounds the whole attempt.
                 strap = nil
             }
+
             return
         }
+
         // Bluetooth going off or restarting drops the connection without a
         // disconnect callback.
         if action.dropsConnection,
@@ -309,6 +324,7 @@ private extension StrapConnection {
             finish(.failed(.unreachable))
             return
         }
+
         strap = found
         found.delegate = self
         central.connect(found)
@@ -321,6 +337,7 @@ private extension StrapConnection {
         else {
             return
         }
+
         strap.discoverServices([heartRateService, batteryService])
     }
 
@@ -334,12 +351,14 @@ private extension StrapConnection {
         else {
             return
         }
+
         guard !hadError,
             let service = strap.services?.first(where: { $0.uuid == heartRateService })
         else {
             finish(.failed(Self.discoveryFailure(hadError: hadError)))
             return
         }
+
         strap.discoverCharacteristics([heartRateMeasurement], for: service)
     }
 
@@ -354,12 +373,14 @@ private extension StrapConnection {
             batteryCharacteristicsDiscovered(id)
             return
         }
+
         guard pending != nil,
             let strap,
             strap.identifier == id
         else {
             return
         }
+
         let measurement = strap.services?
             .first(where: { $0.uuid == heartRateService })?
             .characteristics?
@@ -371,6 +392,7 @@ private extension StrapConnection {
             finish(.failed(Self.discoveryFailure(hadError: hadError)))
             return
         }
+
         // Finishes in peripheral(_:didUpdateNotificationStateFor:error:).
         strap.setNotifyValue(true, for: measurement)
     }
@@ -389,12 +411,14 @@ private extension StrapConnection {
         else {
             return
         }
+
         guard !hadError,
             isNotifying
         else {
             finish(.failed(Self.discoveryFailure(hadError: hadError)))
             return
         }
+
         finish(.connected)
         readBatteryLevel()
     }
@@ -408,6 +432,7 @@ private extension StrapConnection {
         else {
             return
         }
+
         strap.discoverCharacteristics([batteryLevel], for: service)
     }
 
@@ -418,6 +443,7 @@ private extension StrapConnection {
         else {
             return
         }
+
         let level = strap.services?
             .first(where: { $0.uuid == batteryService })?
             .characteristics?
@@ -425,6 +451,7 @@ private extension StrapConnection {
         guard let level else {
             return
         }
+
         // The value arrives in peripheral(_:didUpdateValueFor:error:), now and,
         // if the strap supports it, whenever it changes.
         strap.readValue(for: level)
@@ -444,6 +471,7 @@ private extension StrapConnection {
         else {
             return
         }
+
         if characteristicId == heartRateMeasurement.uuidString {
             sink?.success(BleHeartRateMeasurement(value: FlutterStandardTypedData(bytes: value)))
         } else if characteristicId == batteryLevel.uuidString,
@@ -458,10 +486,12 @@ private extension StrapConnection {
             // A strap this already let go of; nothing to report.
             return
         }
+
         if pending != nil {
             finish(.failed(.unreachable))
             return
         }
+
         strap = nil
         sink?.success(BleStrapDisconnected())
     }
@@ -472,6 +502,7 @@ private extension StrapConnection {
         guard let pending else {
             return
         }
+
         self.pending = nil
         timeout?.cancel()
         timeout = nil
@@ -481,6 +512,7 @@ private extension StrapConnection {
         case .cancelled, .failed:
             dropStrap()
         }
+
         pending.continuation.resume(returning: outcome)
     }
 
@@ -488,6 +520,7 @@ private extension StrapConnection {
         guard let strap else {
             return
         }
+
         self.strap = nil
         central?.cancelPeripheralConnection(strap)
     }

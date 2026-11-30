@@ -14,6 +14,7 @@ func isOnMainThread(
     if Thread.isMainThread {
         return true
     }
+
     tracker.logError(
         "\(method) was called off the main thread, so it was skipped",
         category: "MainThread",

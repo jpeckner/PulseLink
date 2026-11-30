@@ -166,9 +166,11 @@ extension HeartRateSnapshot {
             dictionary[Field.status] = StatusCode.failed.rawValue
             dictionary[Field.failure] = FailureCode(failure).rawValue
         }
+
         if let latestReading {
             dictionary[Field.latestReading] = latestReading.dictionary
         }
+
         return dictionary
     }
 
@@ -200,6 +202,7 @@ extension HeartRateSnapshot {
             else {
                 return nil
             }
+
             status = .failed(failure.failure)
         }
 
@@ -212,6 +215,7 @@ extension HeartRateSnapshot {
             else {
                 return nil
             }
+
             latestReading = reading
         } else {
             latestReading = nil
@@ -254,6 +258,7 @@ extension HeartRateReading {
         else {
             return nil
         }
+
         switch kind {
         case .measured:
             guard let value = dictionary[Field.bpm] as? Int,
@@ -261,6 +266,7 @@ extension HeartRateReading {
             else {
                 return nil
             }
+
             self = .measured(beatsPerMinute, measuredAt: measuredAt)
         case .unavailable:
             guard let reasonCode = dictionary[Field.reason] as? String,
@@ -268,6 +274,7 @@ extension HeartRateReading {
             else {
                 return nil
             }
+
             self = .unavailable(reason, measuredAt: measuredAt)
         }
     }
@@ -354,5 +361,6 @@ private func date(_ value: Any?) -> Date? {
     else {
         return nil
     }
+
     return Date(timeIntervalSince1970: seconds)
 }

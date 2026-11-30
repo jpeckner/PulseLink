@@ -30,6 +30,7 @@ final class BleStrapLink: StrapEventsStreamHandler {
         guard isOnMainThread(reportingTo: tracker) else {
             return
         }
+
         nonisolated(unsafe) let mainThreadSink = sink
         let connection = connection
         MainActor.assumeIsolated {
@@ -41,6 +42,7 @@ final class BleStrapLink: StrapEventsStreamHandler {
         guard isOnMainThread(reportingTo: tracker) else {
             return
         }
+
         let connection = connection
         MainActor.assumeIsolated {
             connection.stopSending()
@@ -69,6 +71,7 @@ extension BleStrapLink: BleConnectionApi {
         guard isOnMainThread(reportingTo: tracker) else {
             return
         }
+
         let connection = connection
         MainActor.assumeIsolated {
             connection.disconnect()

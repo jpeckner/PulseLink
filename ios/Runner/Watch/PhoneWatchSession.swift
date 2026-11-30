@@ -52,6 +52,7 @@ final class PhoneWatchSession: NSObject {
         else {
             return
         }
+
         hasRequestedActivation = true
         session.delegate = self
         session.activate()
@@ -66,12 +67,14 @@ final class PhoneWatchSession: NSObject {
             guard let session else {
                 return .unsupported
             }
+
             // No reply handler: the phone doesn't wait for the watch. The error
             // handler runs on a background queue, so it only reports.
             let tracker = tracker
             session.sendMessage(snapshot.dictionary, replyHandler: nil) { @Sendable error in
                 tracker.logError("A live snapshot didn't reach the watch", category: "Watch", error: error)
             }
+
             return .sent
         case .drop(let outcome):
             return outcome
@@ -97,6 +100,7 @@ final class PhoneWatchSession: NSObject {
         guard let session else {
             return .unsupported
         }
+
         return WatchSessionState(
             activation: session.activationState,
             isPaired: session.isPaired,
@@ -109,6 +113,7 @@ final class PhoneWatchSession: NSObject {
         guard let session else {
             return .unsupported
         }
+
         do {
             try session.updateApplicationContext(snapshot.dictionary)
             return .sent
@@ -128,6 +133,7 @@ final class PhoneWatchSession: NSObject {
                 error: nil
             )
         }
+
         resendLatestContext()
     }
 
@@ -137,6 +143,7 @@ final class PhoneWatchSession: NSObject {
         guard let latestSnapshot else {
             return
         }
+
         switch ApplicationContextAction(state) {
         case .update:
             // Nobody is waiting for this outcome; a failure is reported.
@@ -159,6 +166,7 @@ final class PhoneWatchSession: NSObject {
         guard let latestSnapshot else {
             return
         }
+
         switch LiveSnapshotAction(state) {
         case .send:
             // Nobody is waiting for this outcome; a failure is reported.
@@ -186,6 +194,7 @@ extension PhoneWatchSession: WCSessionDelegate {
         error: Error?
     ) {
         let errorDescription = error.map { String(describing: $0) }
+
         Task { @MainActor in
             self.activationDidComplete(errorDescription: errorDescription)
         }

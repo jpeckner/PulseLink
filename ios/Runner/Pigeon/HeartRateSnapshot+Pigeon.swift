@@ -33,6 +33,7 @@ extension HeartRateSnapshot {
             guard let reading = HeartRateReading(pigeonReading) else {
                 return nil
             }
+
             latestReading = reading
         } else {
             latestReading = nil
@@ -59,6 +60,7 @@ extension HeartRateReading {
             else {
                 return nil
             }
+
             self = .measured(
                 beatsPerMinute,
                 measuredAt: Date(millisecondsSince1970: measured.measuredAtMillis)

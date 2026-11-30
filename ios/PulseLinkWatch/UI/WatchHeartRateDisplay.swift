@@ -50,6 +50,7 @@ struct WatchHeartRateDisplay: Equatable {
             source = nil
             return
         }
+
         source = snapshot.source
 
         let reading = snapshot.latestReading

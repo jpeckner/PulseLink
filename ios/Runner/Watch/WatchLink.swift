@@ -32,6 +32,7 @@ extension WatchLink: WatchSessionApi {
             tracker.logError("Dropped a malformed live snapshot from Dart", category: "Watch", error: nil)
             return .failed
         }
+
         // No thread check needed: awaiting a main-actor method runs it on the
         // main actor, whichever thread this started on.
         return await session.sendLive(snapshot)
@@ -48,6 +49,7 @@ extension WatchLink: WatchSessionApi {
             )
             return .failed
         }
+
         return await session.updateApplicationContext(snapshot)
     }
 }

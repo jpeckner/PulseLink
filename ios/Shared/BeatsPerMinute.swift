@@ -20,6 +20,7 @@ struct BeatsPerMinute: Equatable, Sendable {
         guard Self.range.contains(value) else {
             return nil
         }
+
         self.value = value
     }
 }

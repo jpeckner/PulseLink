@@ -17,9 +17,11 @@ struct HeartRateScreen: View {
                         .font(.footnote)
                         .foregroundStyle(.orange)
                 }
+
                 if let source = display.source {
                     SourceTag(source: source)
                 }
+
                 Readout(readout: display.readout)
                 StatusLines(status: display.status)
             }
@@ -115,6 +117,7 @@ private struct StatusLines: View {
             if let lastReadingAt {
                 LastReading(at: lastReadingAt, isProblem: false)
             }
+
         case .updated(let measuredAt):
             Text("Updated \(Self.time(measuredAt))")
                 .font(.footnote)
