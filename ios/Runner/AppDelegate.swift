@@ -5,6 +5,9 @@
 import Flutter
 import UIKit
 
+// UIApplicationDelegate and FlutterImplicitEngineDelegate set these
+// methods' parameter labels, including `_`.
+// swiftlint:disable no_unnamed_parameters
 @main
 @objc class AppDelegate: FlutterAppDelegate {
     override func application(
@@ -42,3 +45,5 @@ extension AppDelegate: FlutterImplicitEngineDelegate {
         WatchSessionApiSetup.setUp(binaryMessenger: messenger, api: WatchLink(tracker: tracker))
     }
 }
+
+// swiftlint:enable no_unnamed_parameters

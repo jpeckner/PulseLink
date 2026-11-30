@@ -63,7 +63,7 @@ final class PhoneConnection: NSObject {
 
     /// Shows `snapshot`, unless the one already shown was sent at the same
     /// time or later.
-    func receive(_ snapshot: HeartRateSnapshot) {
+    func receive(snapshot: HeartRateSnapshot) {
         if let current = self.snapshot,
             current.sentAt >= snapshot.sentAt
         {
@@ -76,7 +76,7 @@ final class PhoneConnection: NSObject {
     /// Records whether the iPhone is reachable, as of `date`. While it stays
     /// unreachable, the time it first became so is kept.
     func reachabilityDidChange(
-        _ isReachable: Bool,
+        isReachable: Bool,
         at date: Date
     ) {
         if isReachable {
@@ -90,11 +90,11 @@ final class PhoneConnection: NSObject {
     /// couldn't, such as one from a newer phone app. Then the last good
     /// snapshot stays on screen.
     nonisolated func decode(
-        _ dictionary: [String: Any],
+        dictionary: [String: Any],
         from channel: StaticString
     ) -> HeartRateSnapshot? {
         guard let snapshot = HeartRateSnapshot(dictionary: dictionary) else {
-            tracker.logError("Ignored a \(channel) the watch can't read", category: "Phone", error: nil)
+            tracker.logError(message: "Ignored a \(channel) the watch can't read", category: "Phone", error: nil)
             return nil
         }
 
@@ -102,6 +102,8 @@ final class PhoneConnection: NSObject {
     }
 }
 
+// WCSessionDelegate sets these methods' parameter labels, including `_`.
+// swiftlint:disable no_unnamed_parameters
 /// WatchConnectivity calls these on a background queue, so each is
 /// `nonisolated`, turns what it needs into `Sendable` values, and hops to
 /// the main actor before touching any state.
@@ -112,20 +114,20 @@ extension PhoneConnection: WCSessionDelegate {
         error: Error?
     ) {
         if let error {
-            tracker.logError("WatchConnectivity didn't activate", category: "Phone", error: error)
+            tracker.logError(message: "WatchConnectivity didn't activate", category: "Phone", error: error)
         }
 
         // Empty until the phone has set a context, such as on first launch.
         let context = session.receivedApplicationContext
-        let snapshot = context.isEmpty ? nil : decode(context, from: "application context")
+        let snapshot = context.isEmpty ? nil : decode(dictionary: context, from: "application context")
         let isReachable = session.isReachable
         let changedAt = Date()
         Task { @MainActor in
             if let snapshot {
-                self.receive(snapshot)
+                self.receive(snapshot: snapshot)
             }
 
-            self.reachabilityDidChange(isReachable, at: changedAt)
+            self.reachabilityDidChange(isReachable: isReachable, at: changedAt)
         }
     }
 
@@ -133,12 +135,12 @@ extension PhoneConnection: WCSessionDelegate {
         _ session: WCSession,
         didReceiveApplicationContext applicationContext: [String: Any]
     ) {
-        guard let snapshot = decode(applicationContext, from: "application context") else {
+        guard let snapshot = decode(dictionary: applicationContext, from: "application context") else {
             return
         }
 
         Task { @MainActor in
-            self.receive(snapshot)
+            self.receive(snapshot: snapshot)
         }
     }
 
@@ -146,12 +148,12 @@ extension PhoneConnection: WCSessionDelegate {
         _ session: WCSession,
         didReceiveMessage message: [String: Any]
     ) {
-        guard let snapshot = decode(message, from: "message") else {
+        guard let snapshot = decode(dictionary: message, from: "message") else {
             return
         }
 
         Task { @MainActor in
-            self.receive(snapshot)
+            self.receive(snapshot: snapshot)
         }
     }
 
@@ -159,7 +161,9 @@ extension PhoneConnection: WCSessionDelegate {
         let isReachable = session.isReachable
         let changedAt = Date()
         Task { @MainActor in
-            self.reachabilityDidChange(isReachable, at: changedAt)
+            self.reachabilityDidChange(isReachable: isReachable, at: changedAt)
         }
     }
 }
+
+// swiftlint:enable no_unnamed_parameters

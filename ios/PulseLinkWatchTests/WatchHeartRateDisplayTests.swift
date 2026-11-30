@@ -9,12 +9,12 @@ import Testing
 
 private let now = Date(timeIntervalSince1970: 1_794_000_100)
 
-private func secondsAgo(_ seconds: TimeInterval) -> Date {
+private func secondsAgo(seconds: TimeInterval) -> Date {
     now.addingTimeInterval(-seconds)
 }
 
-private func bpm(_ value: Int) throws -> BeatsPerMinute {
-    try #require(BeatsPerMinute(value))
+private func bpm(value: Int) throws -> BeatsPerMinute {
+    try #require(BeatsPerMinute(value: value))
 }
 
 private func display(
@@ -54,34 +54,34 @@ struct WatchHeartRateDisplayTests {
     }
 
     @Test func showsAFreshReadingAsCurrent() throws {
-        let measuredAt = secondsAgo(1)
-        let display = display(status: .receiving, reading: .measured(try bpm(72), measuredAt: measuredAt))
-        #expect(display.readout == .current(try bpm(72)))
+        let measuredAt = secondsAgo(seconds: 1)
+        let display = display(status: .receiving, reading: .measured(try bpm(value: 72), measuredAt: measuredAt))
+        #expect(display.readout == .current(try bpm(value: 72)))
         #expect(display.status == .updated(measuredAt))
     }
 
     @Test(arguments: [9.999, 10, 30])
     func marksAReadingStaleFromTenSeconds(age: TimeInterval) throws {
-        let measuredAt = secondsAgo(age)
-        let display = display(status: .receiving, reading: .measured(try bpm(72), measuredAt: measuredAt))
+        let measuredAt = secondsAgo(seconds: age)
+        let display = display(status: .receiving, reading: .measured(try bpm(value: 72), measuredAt: measuredAt))
         if age < WatchHeartRateDisplay.staleAfter {
-            #expect(display.readout == .current(try bpm(72)))
+            #expect(display.readout == .current(try bpm(value: 72)))
             #expect(display.status == .updated(measuredAt))
         } else {
-            #expect(display.readout == .outOfDate(try bpm(72)))
+            #expect(display.readout == .outOfDate(try bpm(value: 72)))
             #expect(display.status == .noDataFromStrap(lastReadingAt: measuredAt))
         }
     }
 
     @Test func treatsAReadingFromThePhonesFutureAsFresh() throws {
         let measuredAt = now.addingTimeInterval(60)
-        let display = display(status: .receiving, reading: .measured(try bpm(72), measuredAt: measuredAt))
-        #expect(display.readout == .current(try bpm(72)))
+        let display = display(status: .receiving, reading: .measured(try bpm(value: 72), measuredAt: measuredAt))
+        #expect(display.readout == .current(try bpm(value: 72)))
     }
 
     @Test(arguments: allUnavailableReasons)
     func showsWhyAFreshSampleHasNoHeartRate(reason: HeartRateUnavailableReason) {
-        let measuredAt = secondsAgo(1)
+        let measuredAt = secondsAgo(seconds: 1)
         let display = display(status: .receiving, reading: .unavailable(reason, measuredAt: measuredAt))
         #expect(display.readout == .none)
         #expect(display.status == .unavailable(reason, measuredAt: measuredAt))
@@ -89,7 +89,7 @@ struct WatchHeartRateDisplayTests {
 
     @Test(arguments: allUnavailableReasons)
     func showsAStaleUnavailableSampleAsNoData(reason: HeartRateUnavailableReason) {
-        let measuredAt = secondsAgo(11)
+        let measuredAt = secondsAgo(seconds: 11)
         let display = display(status: .receiving, reading: .unavailable(reason, measuredAt: measuredAt))
         #expect(display.readout == .none)
         #expect(display.status == .noDataFromStrap(lastReadingAt: measuredAt))
@@ -98,9 +98,9 @@ struct WatchHeartRateDisplayTests {
     @Test(arguments: allFailures)
     func showsAFailureWithTheLastReadingOutOfDate(failure: StrapConnectionFailure) throws {
         // Only a second old, but the phone has failed since, so not current.
-        let measuredAt = secondsAgo(1)
-        let display = display(status: .failed(failure), reading: .measured(try bpm(72), measuredAt: measuredAt))
-        #expect(display.readout == .outOfDate(try bpm(72)))
+        let measuredAt = secondsAgo(seconds: 1)
+        let display = display(status: .failed(failure), reading: .measured(try bpm(value: 72), measuredAt: measuredAt))
+        #expect(display.readout == .outOfDate(try bpm(value: 72)))
         #expect(display.status == .failed(failure, lastReadingAt: measuredAt))
     }
 
@@ -112,9 +112,9 @@ struct WatchHeartRateDisplayTests {
     }
 
     @Test func showsWaitingWithTheLastReadingOutOfDate() throws {
-        let measuredAt = secondsAgo(1)
-        let display = display(status: .waiting, reading: .measured(try bpm(72), measuredAt: measuredAt))
-        #expect(display.readout == .outOfDate(try bpm(72)))
+        let measuredAt = secondsAgo(seconds: 1)
+        let display = display(status: .waiting, reading: .measured(try bpm(value: 72), measuredAt: measuredAt))
+        #expect(display.readout == .outOfDate(try bpm(value: 72)))
         #expect(display.status == .waiting(lastReadingAt: measuredAt))
     }
 
@@ -151,7 +151,7 @@ struct WatchHeartRateDisplayTests {
     /// banner.
     @Test(arguments: [0, 4.999, 5, 60])
     func showsAnUnreachablePhoneOnlyAfterTheGracePeriod(unreachableFor: TimeInterval) {
-        let display = display(status: .waiting, reading: nil, phoneUnreachableSince: secondsAgo(unreachableFor))
+        let display = display(status: .waiting, reading: nil, phoneUnreachableSince: secondsAgo(seconds: unreachableFor))
         #expect(display.showsPhoneNotReachable == (unreachableFor >= WatchHeartRateDisplay.unreachableGrace))
     }
 
@@ -161,14 +161,14 @@ struct WatchHeartRateDisplayTests {
     }
 
     @Test func keepsShowingTheLastStateWhenThePhoneIsUnreachable() throws {
-        let reading = HeartRateReading.measured(try bpm(72), measuredAt: secondsAgo(1))
-        let display = display(status: .receiving, reading: reading, phoneUnreachableSince: secondsAgo(30))
+        let reading = HeartRateReading.measured(try bpm(value: 72), measuredAt: secondsAgo(seconds: 1))
+        let display = display(status: .receiving, reading: reading, phoneUnreachableSince: secondsAgo(seconds: 30))
         #expect(display.showsPhoneNotReachable)
-        #expect(display.readout == .current(try bpm(72)))
+        #expect(display.readout == .current(try bpm(value: 72)))
     }
 
     @Test func showsAnUnreachablePhoneBeforeAnySnapshot() {
-        let display = WatchHeartRateDisplay(snapshot: nil, phoneUnreachableSince: secondsAgo(30), now: now)
+        let display = WatchHeartRateDisplay(snapshot: nil, phoneUnreachableSince: secondsAgo(seconds: 30), now: now)
         #expect(display.showsPhoneNotReachable)
         #expect(display.status == .noSnapshotYet)
     }

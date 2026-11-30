@@ -13,7 +13,7 @@ enum ScanAction: Equatable {
     /// Bluetooth is about to change state; the change will say what to do.
     case wait
 
-    init(_ state: CBManagerState) {
+    init(state: CBManagerState) {
         switch state {
         case .poweredOn:
             self = .scan

@@ -82,13 +82,32 @@ after the last parameter:
 
 ```swift
 func valueReceived(
-    _ id: UUID,
+    id: UUID,
     characteristicId: String,
     value: Data?
 ) {
 ```
 
 One parameter can stay on the declaration's line.
+
+Every parameter of our own functions, methods, initializers and subscripts
+has an argument label, never `_`, so each call names its arguments:
+`finish(outcome: .connected)`, `ScanAction(state: central.state)`. Where a
+framework protocol sets the labels, such as a CoreBluetooth or
+WatchConnectivity delegate method, keep its `_` and disable
+`no_unnamed_parameters` around that conformance, with a comment naming the
+protocol:
+
+```swift
+// CBPeripheralDelegate sets these methods' parameter labels, including
+// `_`.
+// swiftlint:disable no_unnamed_parameters
+extension StrapConnection: CBPeripheralDelegate {
+    ...
+}
+
+// swiftlint:enable no_unnamed_parameters
+```
 
 The first condition of an `if` or `guard` starts on the keyword's line.
 One with two or more comma-separated conditions puts each later one on
@@ -149,8 +168,9 @@ case .unknown,
 ```
 
 SwiftLint's `multiline_parameters`, `multiline_parameters_brackets`,
-`switch_case_on_newline`, `vertical_whitespace_between_cases` and
-`blank_line_after_closing_brace` rules check app code, and so does
+`switch_case_on_newline`, `vertical_whitespace_between_cases`,
+`blank_line_after_closing_brace` and `no_unnamed_parameters` rules check
+app code, and so does
 `tool/check_swift_layout.py`, for what SwiftLint can't: conditions, case
 values and the 4-space indent (its own `indentation_width`, since
 SwiftLint's can't allow aligned case values). Tests and `tool/` follow the

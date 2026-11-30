@@ -35,14 +35,14 @@ struct PhoneConnectionTests {
 
     @Test func showsTheFirstSnapshot() {
         let connection = PhoneConnection(tracker: RecordingErrorTracker())
-        connection.receive(snapshot(sentAt: 10))
+        connection.receive(snapshot: snapshot(sentAt: 10))
         #expect(connection.snapshot == snapshot(sentAt: 10))
     }
 
     @Test func showsANewerSnapshot() {
         let connection = PhoneConnection(tracker: RecordingErrorTracker())
-        connection.receive(snapshot(sentAt: 10))
-        connection.receive(snapshot(sentAt: 11, status: .receiving))
+        connection.receive(snapshot: snapshot(sentAt: 10))
+        connection.receive(snapshot: snapshot(sentAt: 11, status: .receiving))
         #expect(connection.snapshot == snapshot(sentAt: 11, status: .receiving))
     }
 
@@ -50,24 +50,24 @@ struct PhoneConnectionTests {
     /// order; the older one mustn't replace the newer.
     @Test func ignoresAnOlderSnapshot() {
         let connection = PhoneConnection(tracker: RecordingErrorTracker())
-        connection.receive(snapshot(sentAt: 11, status: .receiving))
-        connection.receive(snapshot(sentAt: 10))
+        connection.receive(snapshot: snapshot(sentAt: 11, status: .receiving))
+        connection.receive(snapshot: snapshot(sentAt: 10))
         #expect(connection.snapshot == snapshot(sentAt: 11, status: .receiving))
     }
 
     /// The same snapshot arrives twice, as a message and as the context.
     @Test func ignoresASnapshotSentAtTheSameTime() {
         let connection = PhoneConnection(tracker: RecordingErrorTracker())
-        connection.receive(snapshot(sentAt: 10, status: .receiving))
-        connection.receive(snapshot(sentAt: 10))
+        connection.receive(snapshot: snapshot(sentAt: 10, status: .receiving))
+        connection.receive(snapshot: snapshot(sentAt: 10))
         #expect(connection.snapshot == snapshot(sentAt: 10, status: .receiving))
     }
 
     @Test func recordsWhenThePhoneBecameUnreachable() {
         let connection = PhoneConnection(tracker: RecordingErrorTracker())
-        connection.reachabilityDidChange(true, at: Date(timeIntervalSince1970: 10))
+        connection.reachabilityDidChange(isReachable: true, at: Date(timeIntervalSince1970: 10))
         #expect(connection.phoneUnreachableSince == nil)
-        connection.reachabilityDidChange(false, at: Date(timeIntervalSince1970: 20))
+        connection.reachabilityDidChange(isReachable: false, at: Date(timeIntervalSince1970: 20))
         #expect(connection.phoneUnreachableSince == Date(timeIntervalSince1970: 20))
     }
 
@@ -75,17 +75,17 @@ struct PhoneConnectionTests {
     /// so the grace period runs from when it started.
     @Test func keepsTheFirstUnreachableTime() {
         let connection = PhoneConnection(tracker: RecordingErrorTracker())
-        connection.reachabilityDidChange(true, at: Date(timeIntervalSince1970: 10))
-        connection.reachabilityDidChange(false, at: Date(timeIntervalSince1970: 20))
-        connection.reachabilityDidChange(false, at: Date(timeIntervalSince1970: 25))
+        connection.reachabilityDidChange(isReachable: true, at: Date(timeIntervalSince1970: 10))
+        connection.reachabilityDidChange(isReachable: false, at: Date(timeIntervalSince1970: 20))
+        connection.reachabilityDidChange(isReachable: false, at: Date(timeIntervalSince1970: 25))
         #expect(connection.phoneUnreachableSince == Date(timeIntervalSince1970: 20))
     }
 
     @Test func clearsTheUnreachableTimeWhenReachableAgain() {
         let connection = PhoneConnection(tracker: RecordingErrorTracker())
-        connection.reachabilityDidChange(true, at: Date(timeIntervalSince1970: 21))
+        connection.reachabilityDidChange(isReachable: true, at: Date(timeIntervalSince1970: 21))
         #expect(connection.phoneUnreachableSince == nil)
-        connection.reachabilityDidChange(false, at: Date(timeIntervalSince1970: 30))
+        connection.reachabilityDidChange(isReachable: false, at: Date(timeIntervalSince1970: 30))
         #expect(connection.phoneUnreachableSince == Date(timeIntervalSince1970: 30))
     }
 
@@ -94,7 +94,7 @@ struct PhoneConnectionTests {
         let connection = PhoneConnection(tracker: tracker)
         let sent = snapshot(sentAt: 10)
 
-        #expect(connection.decode(sent.dictionary, from: "message") == sent)
+        #expect(connection.decode(dictionary: sent.dictionary, from: "message") == sent)
         #expect(tracker.errors.isEmpty)
     }
 
@@ -102,7 +102,7 @@ struct PhoneConnectionTests {
         let tracker = RecordingErrorTracker()
         let connection = PhoneConnection(tracker: tracker)
 
-        #expect(connection.decode(["unexpected": true], from: "message") == nil)
+        #expect(connection.decode(dictionary: ["unexpected": true], from: "message") == nil)
         #expect(
             tracker.errors == [
                 RecordingErrorTracker.Entry(

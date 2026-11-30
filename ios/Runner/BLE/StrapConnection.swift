@@ -93,7 +93,7 @@ final class StrapConnection: NSObject {
                     return
                 }
 
-                self?.finish(.failed(.unreachable))
+                self?.finish(outcome: .failed(.unreachable))
             }
 
             if central != nil {
@@ -108,7 +108,7 @@ final class StrapConnection: NSObject {
     /// Disconnects, ending an attempt in progress as `.cancelled`. Does
     /// nothing when not connected.
     func disconnect() {
-        finish(.cancelled)
+        finish(outcome: .cancelled)
         dropStrap()
     }
 
@@ -135,6 +135,9 @@ final class StrapConnection: NSObject {
     }
 }
 
+// CBCentralManagerDelegate sets these methods' parameter labels,
+// including `_`.
+// swiftlint:disable no_unnamed_parameters
 /// CoreBluetooth reports Bluetooth state, and connections to the strap,
 /// here. See `StrapConnection` for why each method checks the thread first.
 extension StrapConnection: CBCentralManagerDelegate {
@@ -158,7 +161,7 @@ extension StrapConnection: CBCentralManagerDelegate {
 
         let id = peripheral.identifier
         MainActor.assumeIsolated {
-            strapConnected(id)
+            strapConnected(id: id)
         }
     }
 
@@ -173,8 +176,8 @@ extension StrapConnection: CBCentralManagerDelegate {
 
         let id = peripheral.identifier
         MainActor.assumeIsolated {
-            if isCurrentStrap(id) {
-                finish(.failed(.unreachable))
+            if isCurrentStrap(id: id) {
+                finish(outcome: .failed(.unreachable))
             }
         }
     }
@@ -190,11 +193,16 @@ extension StrapConnection: CBCentralManagerDelegate {
 
         let id = peripheral.identifier
         MainActor.assumeIsolated {
-            strapDisconnected(id)
+            strapDisconnected(id: id)
         }
     }
 }
 
+// swiftlint:enable no_unnamed_parameters
+
+// CBPeripheralDelegate sets these methods' parameter labels, including
+// `_`.
+// swiftlint:disable no_unnamed_parameters
 /// CoreBluetooth reports what it finds on the strap, and its notifications,
 /// here. See `StrapConnection` for why each method checks the thread first.
 extension StrapConnection: CBPeripheralDelegate {
@@ -209,7 +217,7 @@ extension StrapConnection: CBPeripheralDelegate {
         let id = peripheral.identifier
         let hadError = error != nil
         MainActor.assumeIsolated {
-            servicesDiscovered(id, hadError: hadError)
+            servicesDiscovered(id: id, hadError: hadError)
         }
     }
 
@@ -226,7 +234,7 @@ extension StrapConnection: CBPeripheralDelegate {
         let serviceId = service.uuid.uuidString
         let hadError = error != nil
         MainActor.assumeIsolated {
-            characteristicsDiscovered(id, serviceId: serviceId, hadError: hadError)
+            characteristicsDiscovered(id: id, serviceId: serviceId, hadError: hadError)
         }
     }
 
@@ -245,7 +253,7 @@ extension StrapConnection: CBPeripheralDelegate {
         let isNotifying = characteristic.isNotifying
         MainActor.assumeIsolated {
             notificationsChanged(
-                id,
+                id: id,
                 characteristicId: characteristicId,
                 hadError: hadError,
                 isNotifying: isNotifying
@@ -266,13 +274,15 @@ extension StrapConnection: CBPeripheralDelegate {
         let characteristicId = characteristic.uuid.uuidString
         let value = characteristic.value
         MainActor.assumeIsolated {
-            valueReceived(id, characteristicId: characteristicId, value: value)
+            valueReceived(id: id, characteristicId: characteristicId, value: value)
         }
     }
 }
 
+// swiftlint:enable no_unnamed_parameters
+
 private extension StrapConnection {
-    func isCurrentStrap(_ id: UUID) -> Bool {
+    func isCurrentStrap(id: UUID) -> Bool {
         strap?.identifier == id
     }
 
@@ -283,7 +293,7 @@ private extension StrapConnection {
             return
         }
 
-        let action = ConnectAction(central.state)
+        let action = ConnectAction(state: central.state)
         if let pending {
             switch action {
             case .connect:
@@ -292,7 +302,7 @@ private extension StrapConnection {
                 }
 
             case .fail(let reason):
-                finish(.failed(reason))
+                finish(outcome: .failed(reason))
 
             case .wait:
                 break
@@ -323,7 +333,7 @@ private extension StrapConnection {
     ) {
         // Finds a strap iOS has seen before, such as in a scan.
         guard let found = central.retrievePeripherals(withIdentifiers: [id]).first else {
-            finish(.failed(.unreachable))
+            finish(outcome: .failed(.unreachable))
             return
         }
 
@@ -332,7 +342,7 @@ private extension StrapConnection {
         central.connect(found)
     }
 
-    func strapConnected(_ id: UUID) {
+    func strapConnected(id: UUID) {
         guard pending != nil,
             let strap,
             strap.identifier == id
@@ -344,7 +354,7 @@ private extension StrapConnection {
     }
 
     func servicesDiscovered(
-        _ id: UUID,
+        id: UUID,
         hadError: Bool
     ) {
         guard pending != nil,
@@ -357,7 +367,7 @@ private extension StrapConnection {
         guard !hadError,
             let service = strap.services?.first(where: { $0.uuid == heartRateService })
         else {
-            finish(.failed(Self.discoveryFailure(hadError: hadError)))
+            finish(outcome: .failed(Self.discoveryFailure(hadError: hadError)))
             return
         }
 
@@ -365,14 +375,14 @@ private extension StrapConnection {
     }
 
     func characteristicsDiscovered(
-        _ id: UUID,
+        id: UUID,
         serviceId: String,
         hadError: Bool
     ) {
         if serviceId == batteryService.uuidString {
             // The battery level is optional: after an error there's just no
             // characteristic to read, and the strap stays connected.
-            batteryCharacteristicsDiscovered(id)
+            batteryCharacteristicsDiscovered(id: id)
             return
         }
 
@@ -391,7 +401,7 @@ private extension StrapConnection {
             let measurement,
             measurement.properties.contains(.notify)
         else {
-            finish(.failed(Self.discoveryFailure(hadError: hadError)))
+            finish(outcome: .failed(Self.discoveryFailure(hadError: hadError)))
             return
         }
 
@@ -403,12 +413,12 @@ private extension StrapConnection {
     /// the battery level. The battery's own notifications don't affect
     /// connecting.
     func notificationsChanged(
-        _ id: UUID,
+        id: UUID,
         characteristicId: String,
         hadError: Bool,
         isNotifying: Bool
     ) {
-        guard isCurrentStrap(id),
+        guard isCurrentStrap(id: id),
             characteristicId == heartRateMeasurement.uuidString
         else {
             return
@@ -417,11 +427,11 @@ private extension StrapConnection {
         guard !hadError,
             isNotifying
         else {
-            finish(.failed(Self.discoveryFailure(hadError: hadError)))
+            finish(outcome: .failed(Self.discoveryFailure(hadError: hadError)))
             return
         }
 
-        finish(.connected)
+        finish(outcome: .connected)
         readBatteryLevel()
     }
 
@@ -438,7 +448,7 @@ private extension StrapConnection {
         strap.discoverCharacteristics([batteryLevel], for: service)
     }
 
-    func batteryCharacteristicsDiscovered(_ id: UUID) {
+    func batteryCharacteristicsDiscovered(id: UUID) {
         guard pending == nil,
             let strap,
             strap.identifier == id
@@ -463,12 +473,12 @@ private extension StrapConnection {
     }
 
     func valueReceived(
-        _ id: UUID,
+        id: UUID,
         characteristicId: String,
         value: Data?
     ) {
         guard pending == nil,
-            isCurrentStrap(id),
+            isCurrentStrap(id: id),
             let value
         else {
             return
@@ -483,14 +493,14 @@ private extension StrapConnection {
         }
     }
 
-    func strapDisconnected(_ id: UUID) {
-        guard isCurrentStrap(id) else {
+    func strapDisconnected(id: UUID) {
+        guard isCurrentStrap(id: id) else {
             // A strap this already let go of; nothing to report.
             return
         }
 
         if pending != nil {
-            finish(.failed(.unreachable))
+            finish(outcome: .failed(.unreachable))
             return
         }
 
@@ -500,7 +510,7 @@ private extension StrapConnection {
 
     /// Ends the attempt in progress, if any, with `outcome`. Lets go of the
     /// strap unless it connected.
-    func finish(_ outcome: StrapConnectOutcome) {
+    func finish(outcome: StrapConnectOutcome) {
         guard let pending else {
             return
         }

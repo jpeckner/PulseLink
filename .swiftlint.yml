@@ -10,8 +10,9 @@
 # rules put each parameter of a declaration with two or more on its own
 # line, switch_case_on_newline puts a case's body on the lines below it,
 # vertical_whitespace_between_cases leaves an empty line above each switch
-# case but the first, and the blank_line_after_closing_brace custom rule
-# leaves an empty line after a closing brace.
+# case but the first, the blank_line_after_closing_brace custom rule
+# leaves an empty line after a closing brace, and the no_unnamed_parameters
+# custom rule gives every parameter an argument label.
 # tool/check_swift_layout.py (run by tool/lint_native.sh) checks the rest:
 # if and guard condition lists, case values, and the 4-space indent, in
 # place of SwiftLint's indentation_width rule, which can't allow case
@@ -107,6 +108,28 @@ custom_rules:
     message: >-
       Leave an empty line after a closing brace, unless the next line
       closes or continues something (CLAUDE.md, "Swift formatting").
+    severity: error
+
+  no_unnamed_parameters:
+    name: No unnamed parameters
+    # A `_` argument label on a function, initializer or subscript
+    # parameter, so callers must name each argument. multiline_parameters
+    # puts a parameter either on the declaration's line (when it's the only
+    # one) or on a line of its own, so these two forms cover every one.
+    regex: '(\b(func[ \t]+[^\s(<]+|init[?!]?|subscript)[ \t]*(<[^>]*>)?\([ \t]*|^[ \t]*)_[ \t]+[A-Za-z_]\w*[ \t]*:'
+    excluded_match_kinds:
+      - comment
+      - comment.mark
+      - comment.url
+      - doccomment
+      - doccomment.field
+      - string
+    message: >-
+      Give every parameter an argument label, so each call names its
+      arguments. Where a framework protocol requires `_` (such as a
+      CoreBluetooth or WatchConnectivity delegate method), disable this rule
+      around that conformance with a comment saying why (CLAUDE.md, "Swift
+      formatting").
     severity: error
 
   no_catch_all_cases:

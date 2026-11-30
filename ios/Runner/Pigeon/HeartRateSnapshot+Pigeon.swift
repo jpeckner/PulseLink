@@ -11,7 +11,7 @@ extension HeartRateSnapshot {
     /// reading of a type this code doesn't know. Dart's own types rule out the
     /// first, and generating both sides together rules out the second, so nil
     /// means a bug.
-    init?(_ pigeon: WatchHeartRateSnapshot) {
+    init?(pigeon: WatchHeartRateSnapshot) {
         let status: HeartRateStatus
         // Pigeon's sealed classes become plain protocols in Swift, which any
         // type could conform to, so this switch can't list every case.
@@ -26,7 +26,7 @@ extension HeartRateSnapshot {
             status = .receiving
 
         case let failed as WatchFailed:
-            status = .failed(StrapConnectionFailure(failed.failure))
+            status = .failed(StrapConnectionFailure(pigeon: failed.failure))
 
         default:  // swiftlint:disable:this no_catch_all_cases
             return nil
@@ -34,7 +34,7 @@ extension HeartRateSnapshot {
 
         let latestReading: HeartRateReading?
         if let pigeonReading = pigeon.latestReading {
-            guard let reading = HeartRateReading(pigeonReading) else {
+            guard let reading = HeartRateReading(pigeon: pigeonReading) else {
                 return nil
             }
 
@@ -45,7 +45,7 @@ extension HeartRateSnapshot {
 
         self.init(
             sentAt: Date(millisecondsSince1970: pigeon.sentAtMillis),
-            source: HeartRateSource(pigeon.source),
+            source: HeartRateSource(pigeon: pigeon.source),
             status: status,
             latestReading: latestReading
         )
@@ -55,12 +55,12 @@ extension HeartRateSnapshot {
 extension HeartRateReading {
     /// Returns nil for a bpm out of range, or a reading type this code doesn't
     /// know.
-    init?(_ pigeon: WatchHeartRateReading) {
+    init?(pigeon: WatchHeartRateReading) {
         // See HeartRateSnapshot.init?(_:) for why this has a catch-all.
         switch pigeon {
         case let measured as WatchMeasuredReading:
             guard let value = Int(exactly: measured.beatsPerMinute),
-                let beatsPerMinute = BeatsPerMinute(value)
+                let beatsPerMinute = BeatsPerMinute(value: value)
             else {
                 return nil
             }
@@ -72,7 +72,7 @@ extension HeartRateReading {
 
         case let unavailable as WatchUnavailableReading:
             self = .unavailable(
-                HeartRateUnavailableReason(unavailable.reason),
+                HeartRateUnavailableReason(pigeon: unavailable.reason),
                 measuredAt: Date(millisecondsSince1970: unavailable.measuredAtMillis)
             )
 
@@ -83,7 +83,7 @@ extension HeartRateReading {
 }
 
 extension HeartRateSource {
-    init(_ pigeon: WatchHeartRateSource) {
+    init(pigeon: WatchHeartRateSource) {
         switch pigeon {
         case .demo:
             self = .demo
@@ -95,7 +95,7 @@ extension HeartRateSource {
 }
 
 extension StrapConnectionFailure {
-    init(_ pigeon: WatchStrapFailure) {
+    init(pigeon: WatchStrapFailure) {
         switch pigeon {
         case .bluetoothOff:
             self = .bluetooth(.off)
@@ -119,7 +119,7 @@ extension StrapConnectionFailure {
 }
 
 extension HeartRateUnavailableReason {
-    init(_ pigeon: WatchUnavailableReason) {
+    init(pigeon: WatchUnavailableReason) {
         switch pigeon {
         case .noSkinContact:
             self = .noSkinContact

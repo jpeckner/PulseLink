@@ -56,7 +56,7 @@ final class CentralScan: NSObject {
     func start(sendingTo sink: PigeonEventSink<BleScanEvent>) {
         self.sink = sink
         if let central {
-            apply(ScanAction(central.state))
+            apply(action: ScanAction(state: central.state))
         } else {
             // `queue: nil` makes CoreBluetooth call the delegate methods on the
             // main queue, which the main-actor isolation above relies on. Its
@@ -84,6 +84,9 @@ final class CentralScan: NSObject {
     }
 }
 
+// CBCentralManagerDelegate sets these methods' parameter labels,
+// including `_`.
+// swiftlint:disable no_unnamed_parameters
 /// CoreBluetooth reports Bluetooth state changes and discovered straps here.
 /// See `CentralScan` for why each method checks the thread first.
 extension CentralScan: CBCentralManagerDelegate {
@@ -98,9 +101,9 @@ extension CentralScan: CBCentralManagerDelegate {
             return
         }
 
-        let action = ScanAction(central.state)
+        let action = ScanAction(state: central.state)
         MainActor.assumeIsolated {
-            apply(action)
+            apply(action: action)
         }
     }
 
@@ -130,9 +133,11 @@ extension CentralScan: CBCentralManagerDelegate {
     }
 }
 
+// swiftlint:enable no_unnamed_parameters
+
 private extension CentralScan {
     /// Acts on a Bluetooth state: starts scanning, or tells Dart why it can't.
-    func apply(_ action: ScanAction) {
+    func apply(action: ScanAction) {
         guard let sink,
             let central
         else {

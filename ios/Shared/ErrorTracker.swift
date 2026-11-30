@@ -22,7 +22,7 @@ protocol ErrorTracker: Sendable {
     /// Reports `message`, under `category` (such as "Watch"), with the
     /// `error` that caused it, if there was one.
     func logError(
-        _ message: String,
+        message: String,
         category: String,
         error: (any Error)?
     )
@@ -30,7 +30,7 @@ protocol ErrorTracker: Sendable {
     /// Notes `message`, a normal event rather than an error, under
     /// `category`.
     func logInfo(
-        _ message: String,
+        message: String,
         category: String
     )
 }
@@ -40,7 +40,7 @@ protocol ErrorTracker: Sendable {
 /// plug in here.
 struct OSLogTracker: ErrorTracker {
     func logError(
-        _ message: String,
+        message: String,
         category: String,
         error: (any Error)?
     ) {
@@ -62,7 +62,7 @@ struct OSLogTracker: ErrorTracker {
     }
 
     func logInfo(
-        _ message: String,
+        message: String,
         category: String
     ) {
         // Redacted, as in logError.

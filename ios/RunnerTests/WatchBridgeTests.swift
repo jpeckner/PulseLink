@@ -76,7 +76,7 @@ struct LiveSnapshotActionTests {
         state: WatchSessionState,
         action: LiveSnapshotAction
     ) {
-        #expect(LiveSnapshotAction(state) == action)
+        #expect(LiveSnapshotAction(state: state) == action)
     }
 }
 
@@ -94,7 +94,7 @@ struct ApplicationContextActionTests {
         state: WatchSessionState,
         action: ApplicationContextAction
     ) {
-        #expect(ApplicationContextAction(state) == action)
+        #expect(ApplicationContextAction(state: state) == action)
     }
 }
 
@@ -128,7 +128,7 @@ struct HeartRateSnapshotFromPigeonTests {
     @Test
     func convertsTheTimesFromMilliseconds() {
         let snapshot = HeartRateSnapshot(
-            pigeonSnapshot(
+            pigeon: pigeonSnapshot(
                 latestReading: WatchMeasuredReading(beatsPerMinute: 72, measuredAtMillis: measuredAtMillis)
             )
         )
@@ -145,14 +145,14 @@ struct HeartRateSnapshotFromPigeonTests {
         pigeon: WatchHeartRateSource,
         source: HeartRateSource
     ) {
-        #expect(HeartRateSnapshot(pigeonSnapshot(source: pigeon))?.source == source)
+        #expect(HeartRateSnapshot(pigeon: pigeonSnapshot(source: pigeon))?.source == source)
     }
 
     @Test
     func convertsNoStrapWaitingAndReceiving() {
-        #expect(HeartRateSnapshot(pigeonSnapshot(status: WatchNoStrap()))?.status == .noStrap)
-        #expect(HeartRateSnapshot(pigeonSnapshot(status: WatchWaiting()))?.status == .waiting)
-        #expect(HeartRateSnapshot(pigeonSnapshot(status: WatchReceiving()))?.status == .receiving)
+        #expect(HeartRateSnapshot(pigeon: pigeonSnapshot(status: WatchNoStrap()))?.status == .noStrap)
+        #expect(HeartRateSnapshot(pigeon: pigeonSnapshot(status: WatchWaiting()))?.status == .waiting)
+        #expect(HeartRateSnapshot(pigeon: pigeonSnapshot(status: WatchReceiving()))?.status == .receiving)
     }
 
     @Test(arguments: [
@@ -167,7 +167,7 @@ struct HeartRateSnapshotFromPigeonTests {
         pigeon: WatchStrapFailure,
         failure: StrapConnectionFailure
     ) {
-        let snapshot = HeartRateSnapshot(pigeonSnapshot(status: WatchFailed(failure: pigeon)))
+        let snapshot = HeartRateSnapshot(pigeon: pigeonSnapshot(status: WatchFailed(failure: pigeon)))
 
         #expect(snapshot?.status == .failed(failure))
     }
@@ -175,7 +175,7 @@ struct HeartRateSnapshotFromPigeonTests {
     @Test(arguments: [1, 72, 250])
     func convertsAMeasuredReading(value: Int64) throws {
         let snapshot = HeartRateSnapshot(
-            pigeonSnapshot(
+            pigeon: pigeonSnapshot(
                 latestReading: WatchMeasuredReading(
                     beatsPerMinute: value,
                     measuredAtMillis: measuredAtMillis
@@ -183,7 +183,7 @@ struct HeartRateSnapshotFromPigeonTests {
             )
         )
 
-        let beatsPerMinute = try #require(BeatsPerMinute(Int(value)))
+        let beatsPerMinute = try #require(BeatsPerMinute(value: Int(value)))
         #expect(snapshot?.latestReading == .measured(beatsPerMinute, measuredAt: measuredAt))
     }
 
@@ -197,7 +197,7 @@ struct HeartRateSnapshotFromPigeonTests {
         reason: HeartRateUnavailableReason
     ) {
         let snapshot = HeartRateSnapshot(
-            pigeonSnapshot(
+            pigeon: pigeonSnapshot(
                 latestReading: WatchUnavailableReading(reason: pigeon, measuredAtMillis: measuredAtMillis)
             )
         )
@@ -207,7 +207,7 @@ struct HeartRateSnapshotFromPigeonTests {
 
     @Test
     func convertsNoReading() {
-        let snapshot = HeartRateSnapshot(pigeonSnapshot(latestReading: nil))
+        let snapshot = HeartRateSnapshot(pigeon: pigeonSnapshot(latestReading: nil))
 
         #expect(snapshot != nil)
         #expect(snapshot?.latestReading == nil)
@@ -216,7 +216,7 @@ struct HeartRateSnapshotFromPigeonTests {
     @Test(arguments: [Int64.min, -1, 0, 251, 65_535, Int64.max])
     func rejectsABeatsPerMinuteOutOfRange(value: Int64) {
         let snapshot = HeartRateSnapshot(
-            pigeonSnapshot(
+            pigeon: pigeonSnapshot(
                 latestReading: WatchMeasuredReading(
                     beatsPerMinute: value,
                     measuredAtMillis: measuredAtMillis
@@ -229,11 +229,11 @@ struct HeartRateSnapshotFromPigeonTests {
 
     @Test
     func rejectsAnUnknownStatus() {
-        #expect(HeartRateSnapshot(pigeonSnapshot(status: UnknownStatus())) == nil)
+        #expect(HeartRateSnapshot(pigeon: pigeonSnapshot(status: UnknownStatus())) == nil)
     }
 
     @Test
     func rejectsAnUnknownReading() {
-        #expect(HeartRateSnapshot(pigeonSnapshot(latestReading: UnknownReading())) == nil)
+        #expect(HeartRateSnapshot(pigeon: pigeonSnapshot(latestReading: UnknownReading())) == nil)
     }
 }

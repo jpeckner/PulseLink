@@ -28,28 +28,28 @@ final class WatchLink {
 
 extension WatchLink: WatchSessionApi {
     func sendLiveSnapshot(snapshot: WatchHeartRateSnapshot) async throws -> WatchDeliveryOutcome {
-        guard let snapshot = HeartRateSnapshot(snapshot) else {
-            tracker.logError("Dropped a malformed live snapshot from Dart", category: "Watch", error: nil)
+        guard let snapshot = HeartRateSnapshot(pigeon: snapshot) else {
+            tracker.logError(message: "Dropped a malformed live snapshot from Dart", category: "Watch", error: nil)
             return .failed
         }
 
         // No thread check needed: awaiting a main-actor method runs it on the
         // main actor, whichever thread this started on.
-        return await session.sendLive(snapshot)
+        return await session.sendLive(snapshot: snapshot)
     }
 
     func updateApplicationContext(
         snapshot: WatchHeartRateSnapshot
     ) async throws -> WatchDeliveryOutcome {
-        guard let snapshot = HeartRateSnapshot(snapshot) else {
+        guard let snapshot = HeartRateSnapshot(pigeon: snapshot) else {
             tracker.logError(
-                "Dropped a malformed application context from Dart",
+                message: "Dropped a malformed application context from Dart",
                 category: "Watch",
                 error: nil
             )
             return .failed
         }
 
-        return await session.updateApplicationContext(snapshot)
+        return await session.updateApplicationContext(snapshot: snapshot)
     }
 }

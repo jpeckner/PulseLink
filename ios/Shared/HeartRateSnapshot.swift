@@ -168,7 +168,7 @@ extension HeartRateSnapshot {
 
         case .failed(let failure):
             dictionary[Field.status] = StatusCode.failed.rawValue
-            dictionary[Field.failure] = FailureCode(failure).rawValue
+            dictionary[Field.failure] = FailureCode(failure: failure).rawValue
         }
 
         if let latestReading {
@@ -183,7 +183,7 @@ extension HeartRateSnapshot {
     init?(dictionary: [String: Any]) {
         guard dictionary[Field.version] as? Int == Self.version,
             dictionary[Field.kind] as? String == Self.kind,
-            let sentAt = date(dictionary[Field.sentAt]),
+            let sentAt = date(value: dictionary[Field.sentAt]),
             let sourceCode = dictionary[Field.source] as? String,
             let source = HeartRateSource(rawValue: sourceCode),
             let statusCode = dictionary[Field.status] as? String,
@@ -262,7 +262,7 @@ extension HeartRateReading {
     init?(dictionary: [String: Any]) {
         guard let kindCode = dictionary[Field.kind] as? String,
             let kind = ReadingCode(rawValue: kindCode),
-            let measuredAt = date(dictionary[Field.measuredAt])
+            let measuredAt = date(value: dictionary[Field.measuredAt])
         else {
             return nil
         }
@@ -270,7 +270,7 @@ extension HeartRateReading {
         switch kind {
         case .measured:
             guard let value = dictionary[Field.bpm] as? Int,
-                let beatsPerMinute = BeatsPerMinute(value)
+                let beatsPerMinute = BeatsPerMinute(value: value)
             else {
                 return nil
             }
@@ -327,7 +327,7 @@ private enum FailureCode: String {
     case notAHeartRateStrap
     case connectionLost
 
-    init(_ failure: StrapConnectionFailure) {
+    init(failure: StrapConnectionFailure) {
         switch failure {
         case .bluetooth(.off):
             self = .bluetoothOff
@@ -374,7 +374,7 @@ private enum FailureCode: String {
 
 /// A time sent as seconds since 1970, or nil if `value` isn't a finite
 /// number.
-private func date(_ value: Any?) -> Date? {
+private func date(value: Any?) -> Date? {
     guard let seconds = value as? Double,
         seconds.isFinite
     else {

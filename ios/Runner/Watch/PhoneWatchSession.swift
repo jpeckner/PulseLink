@@ -60,9 +60,9 @@ final class PhoneWatchSession: NSObject {
 
     /// Sends `snapshot` as a live message if the watch app is reachable, and
     /// otherwise drops it.
-    func sendLive(_ snapshot: HeartRateSnapshot) -> WatchDeliveryOutcome {
+    func sendLive(snapshot: HeartRateSnapshot) -> WatchDeliveryOutcome {
         activate()
-        switch LiveSnapshotAction(state) {
+        switch LiveSnapshotAction(state: state) {
         case .send:
             guard let session else {
                 return .unsupported
@@ -72,7 +72,7 @@ final class PhoneWatchSession: NSObject {
             // handler runs on a background queue, so it only reports.
             let tracker = tracker
             session.sendMessage(snapshot.dictionary, replyHandler: nil) { @Sendable error in
-                tracker.logError("A live snapshot didn't reach the watch", category: "Watch", error: error)
+                tracker.logError(message: "A live snapshot didn't reach the watch", category: "Watch", error: error)
             }
 
             return .sent
@@ -84,12 +84,12 @@ final class PhoneWatchSession: NSObject {
 
     /// Makes `snapshot` the application context, or holds it until the
     /// session is activated. Either way it's kept as `latestSnapshot`.
-    func updateApplicationContext(_ snapshot: HeartRateSnapshot) -> WatchDeliveryOutcome {
+    func updateApplicationContext(snapshot: HeartRateSnapshot) -> WatchDeliveryOutcome {
         activate()
         latestSnapshot = snapshot
-        switch ApplicationContextAction(state) {
+        switch ApplicationContextAction(state: state) {
         case .update:
-            return setApplicationContext(snapshot)
+            return setApplicationContext(snapshot: snapshot)
 
         case .hold:
             return .pending
@@ -112,7 +112,7 @@ final class PhoneWatchSession: NSObject {
         )
     }
 
-    private func setApplicationContext(_ snapshot: HeartRateSnapshot) -> WatchDeliveryOutcome {
+    private func setApplicationContext(snapshot: HeartRateSnapshot) -> WatchDeliveryOutcome {
         guard let session else {
             return .unsupported
         }
@@ -121,7 +121,7 @@ final class PhoneWatchSession: NSObject {
             try session.updateApplicationContext(snapshot.dictionary)
             return .sent
         } catch {
-            tracker.logError("Couldn't update the application context", category: "Watch", error: error)
+            tracker.logError(message: "Couldn't update the application context", category: "Watch", error: error)
             return .failed
         }
     }
@@ -131,7 +131,7 @@ final class PhoneWatchSession: NSObject {
     private func activationDidComplete(errorDescription: String?) {
         if let errorDescription {
             tracker.logError(
-                "WatchConnectivity didn't activate: \(errorDescription)",
+                message: "WatchConnectivity didn't activate: \(errorDescription)",
                 category: "Watch",
                 error: nil
             )
@@ -147,10 +147,10 @@ final class PhoneWatchSession: NSObject {
             return
         }
 
-        switch ApplicationContextAction(state) {
+        switch ApplicationContextAction(state: state) {
         case .update:
             // Nobody is waiting for this outcome; a failure is reported.
-            _ = setApplicationContext(latestSnapshot)
+            _ = setApplicationContext(snapshot: latestSnapshot)
 
         case .hold:
             // Still not activated, such as after an error; set on the next
@@ -159,7 +159,7 @@ final class PhoneWatchSession: NSObject {
 
         case .drop(let outcome):
             tracker.logInfo(
-                "Didn't resend the application context: \(String(describing: outcome))",
+                message: "Didn't resend the application context: \(String(describing: outcome))",
                 category: "Watch"
             )
         }
@@ -172,10 +172,10 @@ final class PhoneWatchSession: NSObject {
             return
         }
 
-        switch LiveSnapshotAction(state) {
+        switch LiveSnapshotAction(state: state) {
         case .send:
             // Nobody is waiting for this outcome; a failure is reported.
-            _ = sendLive(latestSnapshot)
+            _ = sendLive(snapshot: latestSnapshot)
 
         case .drop:
             // The watch app closed or went out of range: nothing to send to.
@@ -190,6 +190,8 @@ final class PhoneWatchSession: NSObject {
     }
 }
 
+// WCSessionDelegate sets these methods' parameter labels, including `_`.
+// swiftlint:disable no_unnamed_parameters
 /// WatchConnectivity calls these on a background queue, so each is
 /// `nonisolated`, copies what it needs into `Sendable` values, and hops to
 /// the main actor before touching any state.
@@ -209,7 +211,7 @@ extension PhoneWatchSession: WCSessionDelegate {
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {
         // Nothing to do: the session deactivates next. Context updates until
         // then are held.
-        tracker.logInfo("WatchConnectivity became inactive", category: "Watch")
+        tracker.logInfo(message: "WatchConnectivity became inactive", category: "Watch")
     }
 
     nonisolated func sessionDidDeactivate(_ session: WCSession) {
@@ -232,3 +234,5 @@ extension PhoneWatchSession: WCSessionDelegate {
         }
     }
 }
+
+// swiftlint:enable no_unnamed_parameters

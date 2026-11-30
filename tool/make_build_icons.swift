@@ -132,15 +132,15 @@ enum Design {
     }
 
     static var heartSVG: String {
-        func format(_ point: CGPoint) -> String { "\(Int(point.x)) \(Int(point.y))" }
+        func format(point: CGPoint) -> String { "\(Int(point.x)) \(Int(point.y))" }
 
         let data = heart.map { segment in
             switch segment {
             case .move(let point):
-                "M\(format(point))"
+                "M\(format(point: point))"
 
             case .curve(let control1, let control2, let end):
-                "C\(format(control1)) \(format(control2)) \(format(end))"
+                "C\(format(point: control1)) \(format(point: control2)) \(format(point: end))"
 
             case .close:
                 "Z"
@@ -148,19 +148,19 @@ enum Design {
         }
 
         return svg(
-            #"<path fill="\#(Palette.heart.svg)" d="\#(data.joined(separator: " "))"/>"#
+            body: #"<path fill="\#(Palette.heart.svg)" d="\#(data.joined(separator: " "))"/>"#
         )
     }
 
     static var traceSVG: String {
         let points = trace.map { "\(Int($0.x)),\(Int($0.y))" }.joined(separator: " ")
         return svg(
-            #"<polyline fill="none" stroke="\#(Palette.trace.svg)" stroke-width="\#(Int(traceWidth))" "#
+            body: #"<polyline fill="none" stroke="\#(Palette.trace.svg)" stroke-width="\#(Int(traceWidth))" "#
                 + #"stroke-linecap="round" stroke-linejoin="round" points="\#(points)"/>"#
         )
     }
 
-    private static func svg(_ body: String) -> String {
+    private static func svg(body: String) -> String {
         let side = Int(canvas)
         return #"<svg xmlns="http://www.w3.org/2000/svg" width="\#(side)" height="\#(side)" "#
             + #"viewBox="0 0 \#(side) \#(side)">\#(body)</svg>"# + "\n"
@@ -185,7 +185,7 @@ enum IconError: Error {
 /// Draws [style] into a PNG of [size] pixels square, with the design's
 /// canvas scaled into the middle [fraction] of it.
 func writePNG(
-    _ style: Style,
+    style: Style,
     to path: String,
     size: Int,
     fraction: Double = 1
@@ -263,7 +263,7 @@ func writePNG(
 }
 
 func write(
-    _ text: String,
+    text: String,
     to path: String
 ) throws {
     try text.write(toFile: path, atomically: true, encoding: .utf8)
@@ -277,9 +277,9 @@ func writeIconSet(
     platform: String
 ) throws {
     try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
-    try writePNG(.colour(background: background), to: "\(folder)/AppIcon.png", size: 1024)
+    try writePNG(style: .colour(background: background), to: "\(folder)/AppIcon.png", size: 1024)
     try write(
-        """
+        text: """
         {
           "images" : [
             {
@@ -307,11 +307,11 @@ func writeIconSet(
 func writeIconComposerDocument(folder: String) throws {
     let assets = "\(folder)/Assets"
     try FileManager.default.createDirectory(atPath: assets, withIntermediateDirectories: true)
-    try write(Design.heartSVG, to: "\(assets)/heart.svg")
-    try write(Design.traceSVG, to: "\(assets)/trace.svg")
+    try write(text: Design.heartSVG, to: "\(assets)/heart.svg")
+    try write(text: Design.traceSVG, to: "\(assets)/trace.svg")
     // Layers are listed top first.
     try write(
-        """
+        text: """
         {
           "fill-specializations" : [
             {
@@ -427,12 +427,12 @@ do {
         let size = Int(108 * scale)
         let fraction = 72.0 / 108.0
         try writePNG(
-            .colour(background: nil),
+            style: .colour(background: nil),
             to: "\(folder)/ic_launcher_foreground.png",
             size: size,
             fraction: fraction
         )
-        try writePNG(.monochrome, to: "\(folder)/ic_launcher_monochrome.png", size: size, fraction: fraction)
+        try writePNG(style: .monochrome, to: "\(folder)/ic_launcher_monochrome.png", size: size, fraction: fraction)
     }
 
     print("Wrote the app icons.")

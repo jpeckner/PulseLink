@@ -12,7 +12,7 @@ struct MainThreadCheckTests {
     func passesOnTheMainThreadWithoutReporting() {
         let tracker = RecordingErrorTracker()
 
-        #expect(isOnMainThread(reportingTo: tracker, "probe()"))
+        #expect(isOnMainThread(reportingTo: tracker, method: "probe()"))
         #expect(tracker.errors.isEmpty)
     }
 
@@ -21,7 +21,7 @@ struct MainThreadCheckTests {
         let tracker = RecordingErrorTracker()
 
         let isMain = await Task.detached {
-            isOnMainThread(reportingTo: tracker, "probe()")
+            isOnMainThread(reportingTo: tracker, method: "probe()")
         }.value
 
         #expect(!isMain)

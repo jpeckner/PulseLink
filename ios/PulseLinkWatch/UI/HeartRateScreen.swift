@@ -128,12 +128,12 @@ private struct StatusLines: View {
             }
 
         case .updated(let measuredAt):
-            Text("Updated \(Self.time(measuredAt))")
+            Text("Updated \(Self.time(date: measuredAt))")
                 .font(.footnote)
 
         case .unavailable(let reason, let measuredAt):
             UnavailableReason(reason: reason)
-            Text("Updated \(Self.time(measuredAt))")
+            Text("Updated \(Self.time(date: measuredAt))")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
@@ -144,7 +144,7 @@ private struct StatusLines: View {
             LastReading(at: lastReadingAt, isProblem: true)
 
         case .failed(let failure, let lastReadingAt):
-            Text(Self.title(failure))
+            Text(Self.title(failure: failure))
                 .font(.footnote)
                 .foregroundStyle(.red)
             if let lastReadingAt {
@@ -154,12 +154,12 @@ private struct StatusLines: View {
     }
 
     /// A time with seconds, such as "10:04:31 AM", like the phone's.
-    static func time(_ date: Date) -> String {
+    static func time(date: Date) -> String {
         date.formatted(date: .omitted, time: .standard)
     }
 
     /// The phone's title for each failure.
-    private static func title(_ failure: StrapConnectionFailure) -> String {
+    private static func title(failure: StrapConnectionFailure) -> String {
         switch failure {
         case .bluetooth(.off):
             return "Bluetooth is off"
@@ -187,7 +187,7 @@ private struct LastReading: View {
     let isProblem: Bool
 
     var body: some View {
-        Text("Last reading \(StatusLines.time(at))")
+        Text("Last reading \(StatusLines.time(date: at))")
             .font(.caption2)
             .foregroundStyle(isProblem ? .red : .secondary)
     }
@@ -238,10 +238,10 @@ private func previewDisplay(
 }
 
 private func previewMeasured(
-    _ value: Int,
+    value: Int,
     secondsAgo: TimeInterval
 ) -> HeartRateReading? {
-    BeatsPerMinute(value).map { .measured($0, measuredAt: previewNow.addingTimeInterval(-secondsAgo)) }
+    BeatsPerMinute(value: value).map { .measured($0, measuredAt: previewNow.addingTimeInterval(-secondsAgo)) }
 }
 
 #Preview("No strap") {
@@ -249,17 +249,17 @@ private func previewMeasured(
 }
 
 #Preview("Live") {
-    HeartRateScreen(display: previewDisplay(status: .receiving, reading: previewMeasured(72, secondsAgo: 1)))
+    HeartRateScreen(display: previewDisplay(status: .receiving, reading: previewMeasured(value: 72, secondsAgo: 1)))
 }
 
 #Preview("Demo") {
     HeartRateScreen(
-        display: previewDisplay(status: .receiving, reading: previewMeasured(72, secondsAgo: 1), source: .demo)
+        display: previewDisplay(status: .receiving, reading: previewMeasured(value: 72, secondsAgo: 1), source: .demo)
     )
 }
 
 #Preview("Stale") {
-    HeartRateScreen(display: previewDisplay(status: .receiving, reading: previewMeasured(72, secondsAgo: 30)))
+    HeartRateScreen(display: previewDisplay(status: .receiving, reading: previewMeasured(value: 72, secondsAgo: 30)))
 }
 
 #Preview("No skin contact") {
@@ -273,7 +273,7 @@ private func previewMeasured(
 
 #Preview("Strap disconnected") {
     HeartRateScreen(
-        display: previewDisplay(status: .failed(.connectionLost), reading: previewMeasured(72, secondsAgo: 20))
+        display: previewDisplay(status: .failed(.connectionLost), reading: previewMeasured(value: 72, secondsAgo: 20))
     )
 }
 
@@ -281,7 +281,7 @@ private func previewMeasured(
     HeartRateScreen(
         display: previewDisplay(
             status: .receiving,
-            reading: previewMeasured(72, secondsAgo: 40),
+            reading: previewMeasured(value: 72, secondsAgo: 40),
             phoneUnreachableSince: previewNow.addingTimeInterval(-30)
         )
     )

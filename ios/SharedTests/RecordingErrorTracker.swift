@@ -45,7 +45,7 @@ final class RecordingErrorTracker: ErrorTracker, @unchecked Sendable {
     }
 
     func logError(
-        _ message: String,
+        message: String,
         category: String,
         error: (any Error)?
     ) {
@@ -58,7 +58,7 @@ final class RecordingErrorTracker: ErrorTracker, @unchecked Sendable {
     }
 
     func logInfo(
-        _ message: String,
+        message: String,
         category: String
     ) {
         let entry = InfoEntry(message: message, category: category)

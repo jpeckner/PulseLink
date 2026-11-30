@@ -16,7 +16,7 @@ struct BeatsPerMinute: Equatable, Sendable {
     let value: Int
 
     /// Returns nil if `value` is outside `range`.
-    init?(_ value: Int) {
+    init?(value: Int) {
         guard Self.range.contains(value) else {
             return nil
         }

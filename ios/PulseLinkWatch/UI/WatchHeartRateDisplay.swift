@@ -54,7 +54,7 @@ struct WatchHeartRateDisplay: Equatable {
         source = snapshot.source
 
         let reading = snapshot.latestReading
-        let isStale = reading.map { Self.isStale($0, now: now) } ?? false
+        let isStale = reading.map { Self.isStale(reading: $0, now: now) } ?? false
         let isCurrent: Bool
         switch snapshot.status {
         case .receiving:
@@ -110,7 +110,7 @@ struct WatchHeartRateDisplay: Equatable {
     /// stamped ahead of `now`, because the phone's clock runs ahead of the
     /// watch's, counts as age 0, as on the phone.
     static func isStale(
-        _ reading: HeartRateReading,
+        reading: HeartRateReading,
         now: Date
     ) -> Bool {
         let age = now.timeIntervalSince(reading.measuredAt)

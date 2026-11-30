@@ -45,9 +45,9 @@ import Foundation
 
 enum NativeLintProbe { case a, b }
 
-func probeForceUnwrapping(_ value: Int?) -> Int { value! }
+func probeForceUnwrapping(value: Int?) -> Int { value! }
 
-func probeForceCast(_ value: Any) -> Int { value as! Int }
+func probeForceCast(value: Any) -> Int { value as! Int }
 
 func probeThrows() throws -> Int { 1 }
 func probeForceTry() -> Int { try! probeThrows() }
@@ -56,9 +56,9 @@ var probeImplicitlyUnwrapped: Int!
 
 func probeNoAssertions() { fatalError("probe") }
 
-func probeNoDirectLogging(_ logger: Logger) { logger.info("probe") }
+func probeNoDirectLogging(logger: Logger) { logger.info("probe") }
 
-func probeNoCatchAllCases(_ probe: NativeLintProbe) -> Int {
+func probeNoCatchAllCases(probe: NativeLintProbe) -> Int {
     switch probe {
     case .a:
         return 1
@@ -73,7 +73,7 @@ func probeIndentationWidth() -> Int {
 }
 
 // No empty line after a closing brace.
-func probeBlankLineAfterClosingBrace(_ value: Int) -> Int {
+func probeBlankLineAfterClosingBrace(value: Int) -> Int {
     if value > 0 {
         return value
     }
@@ -81,7 +81,7 @@ func probeBlankLineAfterClosingBrace(_ value: Int) -> Int {
 }
 
 // A case's body on the case's line.
-func probeSwitchCaseOnNewline(_ probe: NativeLintProbe) -> Int {
+func probeSwitchCaseOnNewline(probe: NativeLintProbe) -> Int {
     switch probe {
     case .a: return 1
 
@@ -91,7 +91,7 @@ func probeSwitchCaseOnNewline(_ probe: NativeLintProbe) -> Int {
 }
 
 // No empty line between two cases.
-func probeVerticalWhitespaceBetweenCases(_ probe: NativeLintProbe) -> Int {
+func probeVerticalWhitespaceBetweenCases(probe: NativeLintProbe) -> Int {
     switch probe {
     case .a:
         return 1
@@ -101,15 +101,20 @@ func probeVerticalWhitespaceBetweenCases(_ probe: NativeLintProbe) -> Int {
 }
 
 // Two values on one case line.
-func probeOneCaseValuePerLine(_ probe: NativeLintProbe) -> Int {
+func probeOneCaseValuePerLine(probe: NativeLintProbe) -> Int {
     switch probe {
     case .a, .b:
         return 1
     }
 }
 
+// A parameter with no argument label.
+func probeNoUnnamedParameters(_ value: Int) -> Int {
+    value
+}
+
 // Two conditions on one line.
-func probeOneConditionPerLine(_ value: Int?) -> Int {
+func probeOneConditionPerLine(value: Int?) -> Int {
     guard let value, value > 0 else {
         return 0
     }
@@ -117,13 +122,13 @@ func probeOneConditionPerLine(_ value: Int?) -> Int {
 }
 
 // Two parameters on one line.
-func probeMultilineParameters(_ first: Int, _ second: Int) -> Int {
+func probeMultilineParameters(first: Int, second: Int) -> Int {
     first + second
 }
 
 // One parameter per line, but `(` and `)` share lines with them.
-func probeMultilineParametersBrackets(_ first: Int,
-                                      _ second: Int) -> Int {
+func probeMultilineParametersBrackets(first: Int,
+                                      second: Int) -> Int {
     first + second
 }
 

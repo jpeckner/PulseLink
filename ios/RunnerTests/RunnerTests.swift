@@ -21,7 +21,7 @@ struct ScanActionTests {
         state: CBManagerState,
         action: ScanAction
     ) {
-        #expect(ScanAction(state) == action)
+        #expect(ScanAction(state: state) == action)
     }
 }
 
@@ -38,7 +38,7 @@ struct ConnectActionTests {
         state: CBManagerState,
         action: ConnectAction
     ) {
-        #expect(ConnectAction(state) == action)
+        #expect(ConnectAction(state: state) == action)
     }
 
     // iOS calls no disconnect callback when Bluetooth goes off or restarts,

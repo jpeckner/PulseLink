@@ -69,7 +69,7 @@ enum LiveSnapshotAction: Equatable {
     /// the watch could take one, a newer one will be on its way.
     case drop(WatchDeliveryOutcome)
 
-    init(_ state: WatchSessionState) {
+    init(state: WatchSessionState) {
         switch state {
         case .unsupported:
             self = .drop(.unsupported)
@@ -100,7 +100,7 @@ enum ApplicationContextAction: Equatable {
     /// Drop it, for this reason.
     case drop(WatchDeliveryOutcome)
 
-    init(_ state: WatchSessionState) {
+    init(state: WatchSessionState) {
         switch state {
         case .unsupported:
             self = .drop(.unsupported)

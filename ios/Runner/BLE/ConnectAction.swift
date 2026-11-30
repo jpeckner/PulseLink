@@ -17,7 +17,7 @@ enum ConnectAction: Equatable {
     /// valid. The state it settles in says what to do next.
     case reset
 
-    init(_ state: CBManagerState) {
+    init(state: CBManagerState) {
         switch state {
         case .poweredOn:
             self = .connect
