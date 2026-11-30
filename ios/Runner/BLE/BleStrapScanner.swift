@@ -8,17 +8,27 @@ import Flutter
 /// `scanForHeartRateStraps` (see pigeons/ble_api.dart), and stops when Dart
 /// cancels.
 ///
-/// Not itself `@MainActor`: it subclasses Pigeon's generated handler, which
-/// has no actor isolation, and a subclass can't change that. It hands each
-/// call to `CentralScan`, which is.
+/// Flutter calls it on the main thread. It keeps the event sink there, in
+/// `DartEvents`, and hands the scan itself to `CentralScan` on `BleActor`,
+/// off the main thread.
+///
+/// Not itself actor-isolated: it subclasses Pigeon's generated handler,
+/// which has no actor isolation, and a subclass can't change that.
 final class BleStrapScanner: ScanForHeartRateStrapsStreamHandler {
     private let scan: CentralScan
+    private let events: DartEvents<BleScanEvent>
     /// Where a call that arrives off the main thread is reported.
     private let tracker: any ErrorTracker
 
     init(tracker: any ErrorTracker) {
+        let events = DartEvents<BleScanEvent>()
         self.tracker = tracker
-        self.scan = CentralScan(tracker: tracker)
+        self.events = events
+        self.scan = CentralScan(
+            tracker: tracker,
+            events: events
+        )
+
         super.init()
     }
 
@@ -28,37 +38,35 @@ final class BleStrapScanner: ScanForHeartRateStrapsStreamHandler {
     ) {
         // Flutter calls stream handlers on its platform thread, which on iOS is
         // the main thread, but FlutterStreamHandler has no actor isolation, so
-        // Swift can't know that. The guard checks it; assumeIsolated then tells
-        // the compiler, and can't fail because the guard has just checked. If
-        // Flutter ever broke that contract, the scan wouldn't start and the
-        // picker would keep showing that it's looking, and the tracker would
-        // report it.
-        guard isOnMainThread(reportingTo: tracker) else {
-            return
-        }
-
+        // Swift can't know that. runOnMainThread runs this right away there, or,
+        // if Flutter ever broke that contract, reports it and moves it there.
+        //
         // Pigeon's generated PigeonEventSink isn't marked Sendable, so Swift
-        // won't hand it to main-actor code, even though it's created and used
-        // only on the main thread. `nonisolated(unsafe)` switches off that one
-        // check for this one value: safe because everything that uses the sink
-        // runs on the main thread, which the guard has just checked.
-        nonisolated(unsafe) let mainThreadSink = sink
+        // won't hand it to main-actor code. `nonisolated(unsafe)` switches off
+        // that one check for this one value: safe because DartEvents calls the
+        // sink only on the main thread, and nothing else uses it.
+        nonisolated(unsafe) let flutterSink = sink
+        let events = events
         let scan = scan
-        MainActor.assumeIsolated {
-            scan.start(sendingTo: mainThreadSink)
+        runOnMainThread(reportingTo: tracker) {
+            events.startSending(to: flutterSink)
+            // After the sink is set, so the scan's first events have somewhere
+            // to go.
+            BleActor.dispatch {
+                scan.start()
+            }
         }
     }
 
     override func onCancel(withArguments arguments: Any?) {
-        // See onListen. If this were ever skipped, the scan would keep running
-        // until the next start or stop.
-        guard isOnMainThread(reportingTo: tracker) else {
-            return
-        }
-
+        // See onListen.
+        let events = events
         let scan = scan
-        MainActor.assumeIsolated {
-            scan.stop()
+        runOnMainThread(reportingTo: tracker) {
+            events.stopSending()
+            BleActor.dispatch {
+                scan.stop()
+            }
         }
     }
 }

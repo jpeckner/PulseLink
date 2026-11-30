@@ -195,12 +195,26 @@ on iOS, and the main (UI) thread on Android. That covers platform-channel
 messages, Pigeon event sinks and Flutter API calls. Native code must never
 send to Dart from any other thread.
 
-- Swift: a type that holds Flutter channel state or sends to Dart is
-  `@MainActor`. Where Flutter or a system framework calls in without actor
-  isolation, check `isOnMainThread()` first. If that's false, skip the call,
-  since the check has already logged a fault. Then use
-  `MainActor.assumeIsolated`. Create CoreBluetooth managers with
-  `queue: nil`, so their delegate methods run on the main queue.
+- Swift: Bluetooth work runs off the main thread, on `BleActor`, a global
+  actor whose executor is the serial queue `BleActor.queue`. `CentralScan`
+  and `StrapConnection` are `@BleActor`, and CoreBluetooth managers are
+  created with `queue: BleActor.queue`, so their delegate methods run
+  there. A delegate method copies what it needs into `Sendable` values and
+  runs the rest with `BleActor.runOnQueue(reportingTo:)`. That runs it
+  right away on the queue; if a framework ever calls from elsewhere, it
+  reports that and moves the work to the queue synchronously, so events
+  keep their order. Calls from the main thread reach the actor with
+  `BleActor.dispatch` (in order) or `await`.
+- Swift: send to Dart only through `DartEvents`, which keeps the Pigeon
+  sink on the main thread and hops there, in order, at the last moment.
+  Build each Pigeon event inside its `send` closure, from `Sendable`
+  values, since Pigeon's types aren't `Sendable`. Other types that hold
+  Flutter channel state or need the main thread (UIKit, SwiftUI) are
+  `@MainActor`. Where Flutter or a system framework calls them without
+  actor isolation, use `runOnMainThread(reportingTo:)`. It runs the work
+  right away on the main thread, or else reports that and moves it there
+  with `DispatchQueue.main.async` (a `sync` hop to the main thread can
+  deadlock).
 - Kotlin: system callbacks such as `BluetoothGattCallback` and
   `ScanCallback` arrive on background threads. Post to the main looper, for
   example with `Handler(Looper.getMainLooper())`, before calling a Pigeon
