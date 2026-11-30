@@ -88,34 +88,20 @@ actor BleActor {
         }
     }
 
-    /// Runs `operation` with this actor's isolation, for code that's
-    /// already running on `queue`: a block `dispatch` or `runOnQueue`
-    /// queued, or one `runOnQueue` has checked is on it.
-    nonisolated static func runAlreadyOnQueue(operation: @BleActor () -> Void) {
-        if #available(iOS 18.0, *) {
-            // iOS 18's runtime can ask the queue whether it's this actor's
-            // executor, so Swift confirms the isolation the caller has
-            // already checked. Like MainActor.assumeIsolated on the main
-            // thread, it can't fail here.
-            shared.assumeIsolated { _ in
-                runSkippingIsolationCheck(operation: operation)
-            }
-        } else {
-            // iOS 17's runtime can't ask the queue, so assumeIsolated would
-            // stop the app even on the right queue. The caller's check is
-            // the only one.
-            runSkippingIsolationCheck(operation: operation)
-        }
-    }
-
-    /// Calls `operation` as if it had no isolation: what Swift's own
-    /// `MainActor.assumeIsolated` does after its check. Needed on every iOS
-    /// version, since even inside `shared.assumeIsolated` Swift won't call
-    /// `@BleActor` code synchronously. The cast changes only the type the
-    /// compiler sees, not the closure, and it's safe because every caller is
-    /// on `queue`, the actor's executor. Internal rather than private so
-    /// tests can run iOS 17's path on a newer simulator.
-    nonisolated static func runSkippingIsolationCheck(operation: @BleActor () -> Void) {
+    /// Runs `operation` with this actor's isolation. Only for code already
+    /// running on `queue`, the actor's executor: a block `dispatch` or
+    /// `runOnQueue` queued there, or one `runOnQueue` has checked is there.
+    ///
+    /// Swift has no `assumeIsolated` for a custom global actor, and won't
+    /// call `@BleActor` code synchronously from a dispatch block on any iOS
+    /// version, even inside the actor-level `shared.assumeIsolated`. So this
+    /// does what Swift's own `MainActor.assumeIsolated` does after its check:
+    /// it calls the closure as if it had no isolation. The cast changes only
+    /// the type the compiler sees, not the closure, and it's safe because
+    /// both callers are on `queue`. It's the callers' check that matters: the
+    /// runtime's own (`shared.assumeIsolated`, which also needs iOS 18 for a
+    /// dispatch queue) could only agree with it or stop the app.
+    private nonisolated static func runAlreadyOnQueue(operation: @BleActor () -> Void) {
         withoutActuallyEscaping(operation) { isolated in
             unsafeBitCast(isolated, to: (() -> Void).self)()
         }

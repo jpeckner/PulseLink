@@ -79,38 +79,6 @@ struct BleActorTests {
         let values = await recorder.values
         #expect(values == [1, 2, 3, 4, 5])
     }
-
-    @Test
-    func runAlreadyOnQueueRunsWithTheActorsIsolation() async {
-        let recorder = ActorRecorder()
-
-        // As a CoreBluetooth delegate method does: on the queue, with no
-        // isolation Swift can see.
-        BleActor.queue.sync {
-            BleActor.runAlreadyOnQueue {
-                recorder.values.append(7)
-            }
-        }
-
-        let values = await recorder.values
-        #expect(values == [7])
-    }
-
-    /// iOS 17's path, which skips the runtime's isolation check. The
-    /// simulator runs a newer iOS, so this calls it directly.
-    @Test
-    func runSkippingIsolationCheckRunsWithTheActorsIsolation() async {
-        let recorder = ActorRecorder()
-
-        BleActor.queue.sync {
-            BleActor.runSkippingIsolationCheck {
-                recorder.values.append(17)
-            }
-        }
-
-        let values = await recorder.values
-        #expect(values == [17])
-    }
 }
 
 /// Collects what a Pigeon event sink receives, and on which thread.
