@@ -49,6 +49,7 @@ enum WatchSessionState: Equatable {
         case .notActivated,
              .inactive:
             self = .activating
+
         @unknown default:
             // Swift requires this for an enum Apple may add cases to. A state
             // added in a later iOS isn't known to be usable yet, so treat it as
@@ -72,12 +73,15 @@ enum LiveSnapshotAction: Equatable {
         switch state {
         case .unsupported:
             self = .drop(.unsupported)
+
         case .activating,
              .watchAppNotReachable:
             // Can't send until activated; dropped like any unreachable moment.
             self = .drop(.watchUnreachable)
+
         case .noWatchApp:
             self = .drop(.noWatchApp)
+
         case .watchAppReachable:
             self = .send
         }
@@ -100,10 +104,13 @@ enum ApplicationContextAction: Equatable {
         switch state {
         case .unsupported:
             self = .drop(.unsupported)
+
         case .activating:
             self = .hold
+
         case .noWatchApp:
             self = .drop(.noWatchApp)
+
         case .watchAppNotReachable,
              .watchAppReachable:
             // The application context is for when the watch app isn't open, so

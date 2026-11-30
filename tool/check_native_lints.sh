@@ -80,6 +80,26 @@ func probeBlankLineAfterClosingBrace(_ value: Int) -> Int {
     return 0
 }
 
+// A case's body on the case's line.
+func probeSwitchCaseOnNewline(_ probe: NativeLintProbe) -> Int {
+    switch probe {
+    case .a: return 1
+
+    case .b:
+        return 2
+    }
+}
+
+// No empty line between two cases.
+func probeVerticalWhitespaceBetweenCases(_ probe: NativeLintProbe) -> Int {
+    switch probe {
+    case .a:
+        return 1
+    case .b:
+        return 2
+    }
+}
+
 // Two values on one case line.
 func probeOneCaseValuePerLine(_ probe: NativeLintProbe) -> Int {
     switch probe {

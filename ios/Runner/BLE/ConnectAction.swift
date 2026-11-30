@@ -21,16 +21,22 @@ enum ConnectAction: Equatable {
         switch state {
         case .poweredOn:
             self = .connect
+
         case .poweredOff:
             self = .fail(.poweredOff)
+
         case .unauthorized:
             self = .fail(.unauthorized)
+
         case .unsupported:
             self = .fail(.unsupported)
+
         case .unknown:
             self = .wait
+
         case .resetting:
             self = .reset
+
         @unknown default:
             // Swift requires this for an enum Apple may add cases to. A state
             // added in a later iOS can't be acted on, so wait for the next one.
@@ -45,6 +51,7 @@ enum ConnectAction: Equatable {
         case .connect,
              .wait:
             false
+
         case .fail,
              .reset:
             true

@@ -128,15 +128,28 @@ case .wait:
 ```
 
 A `switch` case with two or more values puts each on its own line,
-aligned with the first:
+aligned with the first. A case's body starts on the line below its `case`
+or `default`, never after the colon (`case .a: return 1`). Every `case` and
+`default` but the first has an empty line above it (above its comment, if
+it has one):
 
 ```swift
-case .notActivated,
-     .inactive:
-    self = .activating
+switch state {
+case .poweredOn:
+    self = .scan
+
+case .unknown,
+     .resetting:
+    self = .wait
+
+@unknown default:
+    // Swift requires this for an enum Apple may add cases to.
+    self = .wait
+}
 ```
 
-SwiftLint's `multiline_parameters`, `multiline_parameters_brackets` and
+SwiftLint's `multiline_parameters`, `multiline_parameters_brackets`,
+`switch_case_on_newline`, `vertical_whitespace_between_cases` and
 `blank_line_after_closing_brace` rules check app code, and so does
 `tool/check_swift_layout.py`, for what SwiftLint can't: conditions, case
 values and the 4-space indent (its own `indentation_width`, since

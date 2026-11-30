@@ -58,8 +58,10 @@ extension BleStrapLink: BleConnectionApi {
         switch await connection.connect(strapId: strapId) {
         case .connected:
             return BleConnected()
+
         case .cancelled:
             return BleConnectCancelled()
+
         case .failed(let reason):
             return BleConnectFailed(reason: reason)
         }

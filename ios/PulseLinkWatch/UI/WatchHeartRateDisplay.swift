@@ -59,6 +59,7 @@ struct WatchHeartRateDisplay: Equatable {
         switch snapshot.status {
         case .receiving:
             isCurrent = !isStale
+
         case .noStrap,
              .waiting,
              .failed:
@@ -71,6 +72,7 @@ struct WatchHeartRateDisplay: Equatable {
         switch reading {
         case .measured(let beatsPerMinute, _):
             readout = isCurrent ? .current(beatsPerMinute) : .outOfDate(beatsPerMinute)
+
         case .unavailable,
              nil:
             readout = .none
@@ -79,18 +81,23 @@ struct WatchHeartRateDisplay: Equatable {
         switch snapshot.status {
         case .noStrap:
             status = .noStrap
+
         case .waiting:
             status = .waiting(lastReadingAt: reading?.measuredAt)
+
         case .failed(let failure):
             status = .failed(failure, lastReadingAt: reading?.measuredAt)
+
         case .receiving:
             switch reading {
             case nil:
                 // The phone only says it's receiving once it has a reading, so
                 // this doesn't happen in practice.
                 status = .waiting(lastReadingAt: nil)
+
             case .measured(_, let measuredAt):
                 status = isStale ? .noDataFromStrap(lastReadingAt: measuredAt) : .updated(measuredAt)
+
             case .unavailable(let reason, let measuredAt):
                 status = isStale
                     ? .noDataFromStrap(lastReadingAt: measuredAt)

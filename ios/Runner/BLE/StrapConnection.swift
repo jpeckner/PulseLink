@@ -293,8 +293,10 @@ private extension StrapConnection {
 
             case .fail(let reason):
                 finish(.failed(reason))
+
             case .wait:
                 break
+
             case .reset:
                 // The strap iOS gave is no longer valid, so let go of it, and the
                 // attempt starts over once Bluetooth is back. The timeout still
@@ -509,6 +511,7 @@ private extension StrapConnection {
         switch outcome {
         case .connected:
             break
+
         case .cancelled,
              .failed:
             dropStrap()

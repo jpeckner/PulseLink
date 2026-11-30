@@ -8,13 +8,15 @@
 # Only these rules run, so SwiftLint's style rules don't creep in unasked.
 # The style rules are the ones CLAUDE.md asks for: the multiline_parameters
 # rules put each parameter of a declaration with two or more on its own
-# line, and the blank_line_after_closing_brace custom rule leaves an empty
-# line after a closing brace. tool/check_swift_layout.py (run by
-# tool/lint_native.sh) checks the rest: if and guard condition lists, case
-# values, and the 4-space indent, in place of SwiftLint's
-# indentation_width rule, which can't allow case values aligned under the
-# first. When adding a rule, add a violation for it to
-# tool/check_native_lints.sh.
+# line, switch_case_on_newline puts a case's body on the lines below it,
+# vertical_whitespace_between_cases leaves an empty line above each switch
+# case but the first, and the blank_line_after_closing_brace custom rule
+# leaves an empty line after a closing brace.
+# tool/check_swift_layout.py (run by tool/lint_native.sh) checks the rest:
+# if and guard condition lists, case values, and the 4-space indent, in
+# place of SwiftLint's indentation_width rule, which can't allow case
+# values aligned under the first. When adding a rule, add a violation for
+# it to tool/check_native_lints.sh.
 
 # App code only. Test code is exempt from the no-assertions rule, as in Dart.
 included:
@@ -33,6 +35,8 @@ only_rules:
   - implicitly_unwrapped_optional
   - multiline_parameters
   - multiline_parameters_brackets
+  - switch_case_on_newline
+  - vertical_whitespace_between_cases
   - custom_rules
 
 # A declaration with two or more parameters lists one per line. One
@@ -44,6 +48,17 @@ multiline_parameters:
 # When the parameters are on their own lines, so are the brackets: `(` ends
 # the declaration's first line and `)` starts the line after the last one.
 multiline_parameters_brackets:
+  severity: error
+
+# A case's body starts on the line below its `case` or `default`, never
+# after the colon, as in `case .debug: return "AppIcon-Debug"`.
+switch_case_on_newline:
+  severity: error
+
+# An empty line above each case and default of a switch, other than the
+# first. (It skips a case whose body shares its line, which
+# switch_case_on_newline rules out.)
+vertical_whitespace_between_cases:
   severity: error
 
 custom_rules:

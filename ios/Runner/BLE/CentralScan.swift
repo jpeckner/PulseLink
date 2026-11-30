@@ -160,6 +160,7 @@ private extension CentralScan {
 
         case .fail(let reason):
             sink.success(BleScanFailed(reason: reason))
+
         case .wait:
             break
         }

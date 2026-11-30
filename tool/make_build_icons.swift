@@ -113,8 +113,10 @@ enum Design {
             switch segment {
             case .move(let point):
                 path.move(to: point)
+
             case .curve(let control1, let control2, let end):
                 path.addCurve(to: end, control1: control1, control2: control2)
+
             case .close:
                 path.closeSubpath()
             }
@@ -136,8 +138,10 @@ enum Design {
             switch segment {
             case .move(let point):
                 "M\(format(point))"
+
             case .curve(let control1, let control2, let end):
                 "C\(format(control1)) \(format(control2)) \(format(end))"
+
             case .close:
                 "Z"
             }
@@ -188,8 +192,11 @@ func writePNG(
 ) throws {
     let isOpaque =
         switch style {
-        case .colour(let background): background != nil
-        case .monochrome: false
+        case .colour(let background):
+            background != nil
+
+        case .monochrome:
+            false
         }
 
     guard let context = CGContext(
@@ -224,6 +231,7 @@ func writePNG(
         context.addPath(Design.heartPath)
         context.fillPath()
         context.setStrokeColor(Palette.trace.cgColor)
+
     case .monochrome:
         context.setFillColor(CGColor(gray: 1, alpha: 1))
         context.addPath(Design.heartPath)
@@ -361,19 +369,29 @@ enum Build: CaseIterable {
     /// Runner.xcodeproj.
     var iconName: String {
         switch self {
-        case .debug: "AppIcon-Debug"
-        case .profile: "AppIcon-Profile"
-        case .release: "AppIcon"
+        case .debug:
+            "AppIcon-Debug"
+
+        case .profile:
+            "AppIcon-Profile"
+
+        case .release:
+            "AppIcon"
         }
     }
 
     var background: RGB {
         switch self {
         // Apple's systemGray (light): dark enough to tell from Release's white.
-        case .debug: RGB(hex: 0x8E8E93)
+        case .debug:
+            RGB(hex: 0x8E8E93)
+
         // Apple's systemGreen, in its darker high-contrast (accessible) form.
-        case .profile: RGB(hex: 0x248A3D)
-        case .release: RGB(hex: 0xFFFFFF)
+        case .profile:
+            RGB(hex: 0x248A3D)
+
+        case .release:
+            RGB(hex: 0xFFFFFF)
         }
     }
 }
@@ -388,6 +406,7 @@ do {
                 folder: "ios/Runner/Assets.xcassets/\(build.iconName).appiconset",
                 platform: "ios"
             )
+
         case .release:
             try writeIconComposerDocument(folder: "ios/Runner/\(build.iconName).icon")
         }

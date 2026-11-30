@@ -18,12 +18,16 @@ extension HeartRateSnapshot {
         switch pigeon.status {
         case is WatchNoStrap:
             status = .noStrap
+
         case is WatchWaiting:
             status = .waiting
+
         case is WatchReceiving:
             status = .receiving
+
         case let failed as WatchFailed:
             status = .failed(StrapConnectionFailure(failed.failure))
+
         default:  // swiftlint:disable:this no_catch_all_cases
             return nil
         }
@@ -65,11 +69,13 @@ extension HeartRateReading {
                 beatsPerMinute,
                 measuredAt: Date(millisecondsSince1970: measured.measuredAtMillis)
             )
+
         case let unavailable as WatchUnavailableReading:
             self = .unavailable(
                 HeartRateUnavailableReason(unavailable.reason),
                 measuredAt: Date(millisecondsSince1970: unavailable.measuredAtMillis)
             )
+
         default:  // swiftlint:disable:this no_catch_all_cases
             return nil
         }
@@ -81,6 +87,7 @@ extension HeartRateSource {
         switch pigeon {
         case .demo:
             self = .demo
+
         case .strap:
             self = .strap
         }
@@ -92,14 +99,19 @@ extension StrapConnectionFailure {
         switch pigeon {
         case .bluetoothOff:
             self = .bluetooth(.off)
+
         case .bluetoothUnavailable:
             self = .bluetooth(.unavailable)
+
         case .bluetoothPermissionDenied:
             self = .bluetooth(.permissionDenied)
+
         case .strapUnreachable:
             self = .strapUnreachable
+
         case .notAHeartRateStrap:
             self = .notAHeartRateStrap
+
         case .connectionLost:
             self = .connectionLost
         }
@@ -111,8 +123,10 @@ extension HeartRateUnavailableReason {
         switch pigeon {
         case .noSkinContact:
             self = .noSkinContact
+
         case .zeroBeatsPerMinute:
             self = .zeroBeatsPerMinute
+
         case .implausibleBeatsPerMinute:
             self = .implausibleBeatsPerMinute
         }

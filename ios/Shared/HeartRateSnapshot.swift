@@ -159,10 +159,13 @@ extension HeartRateSnapshot {
         switch status {
         case .noStrap:
             dictionary[Field.status] = StatusCode.noStrap.rawValue
+
         case .waiting:
             dictionary[Field.status] = StatusCode.waiting.rawValue
+
         case .receiving:
             dictionary[Field.status] = StatusCode.receiving.rawValue
+
         case .failed(let failure):
             dictionary[Field.status] = StatusCode.failed.rawValue
             dictionary[Field.failure] = FailureCode(failure).rawValue
@@ -193,10 +196,13 @@ extension HeartRateSnapshot {
         switch statusValue {
         case .noStrap:
             status = .noStrap
+
         case .waiting:
             status = .waiting
+
         case .receiving:
             status = .receiving
+
         case .failed:
             guard let failureCode = dictionary[Field.failure] as? String,
                 let failure = FailureCode(rawValue: failureCode)
@@ -242,6 +248,7 @@ extension HeartRateReading {
                 Field.bpm: beatsPerMinute.value,
                 Field.measuredAt: measuredAt.timeIntervalSince1970,
             ]
+
         case .unavailable(let reason, let measuredAt):
             return [
                 Field.kind: ReadingCode.unavailable.rawValue,
@@ -269,6 +276,7 @@ extension HeartRateReading {
             }
 
             self = .measured(beatsPerMinute, measuredAt: measuredAt)
+
         case .unavailable:
             guard let reasonCode = dictionary[Field.reason] as? String,
                 let reason = HeartRateUnavailableReason(rawValue: reasonCode)
@@ -323,14 +331,19 @@ private enum FailureCode: String {
         switch failure {
         case .bluetooth(.off):
             self = .bluetoothOff
+
         case .bluetooth(.unavailable):
             self = .bluetoothUnavailable
+
         case .bluetooth(.permissionDenied):
             self = .bluetoothPermissionDenied
+
         case .strapUnreachable:
             self = .strapUnreachable
+
         case .notAHeartRateStrap:
             self = .notAHeartRateStrap
+
         case .connectionLost:
             self = .connectionLost
         }
@@ -340,14 +353,19 @@ private enum FailureCode: String {
         switch self {
         case .bluetoothOff:
             return .bluetooth(.off)
+
         case .bluetoothUnavailable:
             return .bluetooth(.unavailable)
+
         case .bluetoothPermissionDenied:
             return .bluetooth(.permissionDenied)
+
         case .strapUnreachable:
             return .strapUnreachable
+
         case .notAHeartRateStrap:
             return .notAHeartRateStrap
+
         case .connectionLost:
             return .connectionLost
         }

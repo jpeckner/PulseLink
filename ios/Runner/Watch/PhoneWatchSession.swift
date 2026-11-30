@@ -76,6 +76,7 @@ final class PhoneWatchSession: NSObject {
             }
 
             return .sent
+
         case .drop(let outcome):
             return outcome
         }
@@ -89,8 +90,10 @@ final class PhoneWatchSession: NSObject {
         switch ApplicationContextAction(state) {
         case .update:
             return setApplicationContext(snapshot)
+
         case .hold:
             return .pending
+
         case .drop(let outcome):
             return outcome
         }
@@ -148,10 +151,12 @@ final class PhoneWatchSession: NSObject {
         case .update:
             // Nobody is waiting for this outcome; a failure is reported.
             _ = setApplicationContext(latestSnapshot)
+
         case .hold:
             // Still not activated, such as after an error; set on the next
             // activation.
             break
+
         case .drop(let outcome):
             tracker.logInfo(
                 "Didn't resend the application context: \(String(describing: outcome))",
@@ -171,6 +176,7 @@ final class PhoneWatchSession: NSObject {
         case .send:
             // Nobody is waiting for this outcome; a failure is reported.
             _ = sendLive(latestSnapshot)
+
         case .drop:
             // The watch app closed or went out of range: nothing to send to.
             break

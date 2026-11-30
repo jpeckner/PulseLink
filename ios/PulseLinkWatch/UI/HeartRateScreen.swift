@@ -43,6 +43,7 @@ private struct SourceTag: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 2)
                 .background(.quaternary, in: Capsule())
+
         case .strap:
             EmptyView()
         }
@@ -70,6 +71,7 @@ private struct Readout: View {
         switch readout {
         case .none:
             return "--"
+
         case .current(let beatsPerMinute),
              .outOfDate(let beatsPerMinute):
             return String(beatsPerMinute.value)
@@ -80,6 +82,7 @@ private struct Readout: View {
         switch readout {
         case .outOfDate:
             return true
+
         case .none,
              .current:
             return false
@@ -90,8 +93,10 @@ private struct Readout: View {
         switch readout {
         case .none:
             return "No heart-rate reading"
+
         case .current(let beatsPerMinute):
             return "\(beatsPerMinute.value) beats per minute"
+
         case .outOfDate(let beatsPerMinute):
             return "Last reading \(beatsPerMinute.value) beats per minute, out of date"
         }
@@ -107,12 +112,14 @@ private struct StatusLines: View {
             Text("Open PulseLink on your iPhone")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+
         case .noStrap:
             Text("No strap connected")
                 .font(.footnote)
             Text("Pick one in PulseLink on your iPhone")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+
         case .waiting(let lastReadingAt):
             Text("Waiting for heart-rate data…")
                 .font(.footnote)
@@ -123,16 +130,19 @@ private struct StatusLines: View {
         case .updated(let measuredAt):
             Text("Updated \(Self.time(measuredAt))")
                 .font(.footnote)
+
         case .unavailable(let reason, let measuredAt):
             UnavailableReason(reason: reason)
             Text("Updated \(Self.time(measuredAt))")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+
         case .noDataFromStrap(let lastReadingAt):
             Label("No data from strap", systemImage: "antenna.radiowaves.left.and.right.slash")
                 .font(.footnote)
                 .foregroundStyle(.red)
             LastReading(at: lastReadingAt, isProblem: true)
+
         case .failed(let failure, let lastReadingAt):
             Text(Self.title(failure))
                 .font(.footnote)
@@ -153,14 +163,19 @@ private struct StatusLines: View {
         switch failure {
         case .bluetooth(.off):
             return "Bluetooth is off"
+
         case .bluetooth(.unavailable):
             return "Bluetooth isn't available"
+
         case .bluetooth(.permissionDenied):
             return "Bluetooth permission needed"
+
         case .strapUnreachable:
             return "Can't reach the strap"
+
         case .notAHeartRateStrap:
             return "Not a heart-rate strap"
+
         case .connectionLost:
             return "Strap disconnected"
         }
@@ -189,9 +204,11 @@ private struct UnavailableReason: View {
             Text("No skin contact")
                 .font(.footnote)
                 .foregroundStyle(.red)
+
         case .zeroBeatsPerMinute:
             Text("Strap connected, no heart rate yet")
                 .font(.footnote)
+
         case .implausibleBeatsPerMinute:
             Text("Strap reading out of range")
                 .font(.footnote)
