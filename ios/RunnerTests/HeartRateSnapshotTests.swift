@@ -205,8 +205,11 @@ struct Malformation: CustomTestStringConvertible, Sendable {
     }
 
     /// Sets `key` in the snapshot's `latestReading` dictionary.
-    static func reading(_ testDescription: String, _ key: String, _ value: Any?) -> Malformation
-    {
+    static func reading(
+        _ testDescription: String,
+        _ key: String,
+        _ value: Any?
+    ) -> Malformation {
         let value = UncheckedSendable(value)
         return Malformation(testDescription) { dictionary in
             guard var reading = dictionary["latestReading"] as? [String: Any] else {
@@ -218,8 +221,11 @@ struct Malformation: CustomTestStringConvertible, Sendable {
     }
 
     /// Sets `key` in the snapshot dictionary.
-    static func snapshot(_ testDescription: String, _ key: String, _ value: Any?) -> Malformation
-    {
+    static func snapshot(
+        _ testDescription: String,
+        _ key: String,
+        _ value: Any?
+    ) -> Malformation {
         let value = UncheckedSendable(value)
         return Malformation(testDescription) { dictionary in
             dictionary[key] = value.value

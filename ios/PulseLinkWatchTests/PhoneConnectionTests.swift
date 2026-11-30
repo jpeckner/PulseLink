@@ -7,7 +7,10 @@ import Testing
 
 @testable import PulseLinkWatch
 
-private func snapshot(sentAt seconds: TimeInterval, status: HeartRateStatus = .waiting) -> HeartRateSnapshot {
+private func snapshot(
+    sentAt seconds: TimeInterval,
+    status: HeartRateStatus = .waiting
+) -> HeartRateSnapshot {
     HeartRateSnapshot(
         sentAt: Date(timeIntervalSince1970: seconds),
         source: .demo,

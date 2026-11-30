@@ -17,7 +17,10 @@ struct ScanActionTests {
         (.unknown, .wait),
         (.resetting, .wait),
     ])
-    func eachBluetoothStateHasAnAction(state: CBManagerState, action: ScanAction) {
+    func eachBluetoothStateHasAnAction(
+        state: CBManagerState,
+        action: ScanAction
+    ) {
         #expect(ScanAction(state) == action)
     }
 }
@@ -31,7 +34,10 @@ struct ConnectActionTests {
         (.unknown, .wait),
         (.resetting, .reset),
     ])
-    func eachBluetoothStateHasAnAction(state: CBManagerState, action: ConnectAction) {
+    func eachBluetoothStateHasAnAction(
+        state: CBManagerState,
+        action: ConnectAction
+    ) {
         #expect(ConnectAction(state) == action)
     }
 

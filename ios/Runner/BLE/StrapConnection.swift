@@ -298,7 +298,10 @@ private extension StrapConnection {
         }
     }
 
-    func startConnecting(to id: UUID, with central: CBCentralManager) {
+    func startConnecting(
+        to id: UUID,
+        with central: CBCentralManager
+    ) {
         // Finds a strap iOS has seen before, such as in a scan.
         guard let found = central.retrievePeripherals(withIdentifiers: [id]).first else {
             finish(.failed(.unreachable))
@@ -316,7 +319,10 @@ private extension StrapConnection {
         strap.discoverServices([heartRateService, batteryService])
     }
 
-    func servicesDiscovered(_ id: UUID, hadError: Bool) {
+    func servicesDiscovered(
+        _ id: UUID,
+        hadError: Bool
+    ) {
         guard pending != nil, let strap, strap.identifier == id else {
             return
         }
@@ -330,7 +336,11 @@ private extension StrapConnection {
         strap.discoverCharacteristics([heartRateMeasurement], for: service)
     }
 
-    func characteristicsDiscovered(_ id: UUID, serviceId: String, hadError: Bool) {
+    func characteristicsDiscovered(
+        _ id: UUID,
+        serviceId: String,
+        hadError: Bool
+    ) {
         if serviceId == batteryService.uuidString {
             // The battery level is optional: after an error there's just no
             // characteristic to read, and the strap stays connected.
@@ -404,7 +414,11 @@ private extension StrapConnection {
         }
     }
 
-    func valueReceived(_ id: UUID, characteristicId: String, value: Data?) {
+    func valueReceived(
+        _ id: UUID,
+        characteristicId: String,
+        value: Data?
+    ) {
         guard pending == nil, isCurrentStrap(id), let value else {
             return
         }

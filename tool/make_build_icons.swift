@@ -177,7 +177,12 @@ enum IconError: Error {
 
 /// Draws [style] into a PNG of [size] pixels square, with the design's
 /// canvas scaled into the middle [fraction] of it.
-func writePNG(_ style: Style, to path: String, size: Int, fraction: Double = 1) throws {
+func writePNG(
+    _ style: Style,
+    to path: String,
+    size: Int,
+    fraction: Double = 1
+) throws {
     let isOpaque =
         switch style {
         case .colour(let background): background != nil
@@ -243,13 +248,20 @@ func writePNG(_ style: Style, to path: String, size: Int, fraction: Double = 1) 
     }
 }
 
-func write(_ text: String, to path: String) throws {
+func write(
+    _ text: String,
+    to path: String
+) throws {
     try text.write(toFile: path, atomically: true, encoding: .utf8)
 }
 
 /// An asset catalog app icon of one 1024-pixel image, from which Xcode makes
 /// the other sizes.
-func writeIconSet(background: RGB, folder: String, platform: String) throws {
+func writeIconSet(
+    background: RGB,
+    folder: String,
+    platform: String
+) throws {
     try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
     try writePNG(.colour(background: background), to: "\(folder)/AppIcon.png", size: 1024)
     try write(

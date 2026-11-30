@@ -69,7 +69,10 @@ final class PhoneConnection: NSObject {
 
     /// Records whether the iPhone is reachable, as of `date`. While it stays
     /// unreachable, the time it first became so is kept.
-    func reachabilityDidChange(_ isReachable: Bool, at date: Date) {
+    func reachabilityDidChange(
+        _ isReachable: Bool,
+        at date: Date
+    ) {
         if isReachable {
             phoneUnreachableSince = nil
         } else if phoneUnreachableSince == nil {
@@ -129,7 +132,10 @@ extension PhoneConnection: WCSessionDelegate {
         }
     }
 
-    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+    nonisolated func session(
+        _ session: WCSession,
+        didReceiveMessage message: [String: Any]
+    ) {
         guard let snapshot = decode(message, from: "message") else {
             return
         }

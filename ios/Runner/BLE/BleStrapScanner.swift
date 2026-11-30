@@ -22,7 +22,10 @@ final class BleStrapScanner: ScanForHeartRateStrapsStreamHandler {
         super.init()
     }
 
-    override func onListen(withArguments arguments: Any?, sink: PigeonEventSink<BleScanEvent>) {
+    override func onListen(
+        withArguments arguments: Any?,
+        sink: PigeonEventSink<BleScanEvent>
+    ) {
         // Flutter calls stream handlers on its platform thread, which on iOS is
         // the main thread, but FlutterStreamHandler has no actor isolation, so
         // Swift can't know that. The guard checks it; assumeIsolated then tells

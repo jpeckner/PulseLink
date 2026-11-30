@@ -44,7 +44,11 @@ final class RecordingErrorTracker: ErrorTracker, @unchecked Sendable {
         lock.withLock { recordedInfo }
     }
 
-    func logError(_ message: String, category: String, error: (any Error)?) {
+    func logError(
+        _ message: String,
+        category: String,
+        error: (any Error)?
+    ) {
         let entry = Entry(
             message: message,
             category: category,
@@ -53,7 +57,10 @@ final class RecordingErrorTracker: ErrorTracker, @unchecked Sendable {
         lock.withLock { recorded.append(entry) }
     }
 
-    func logInfo(_ message: String, category: String) {
+    func logInfo(
+        _ message: String,
+        category: String
+    ) {
         let entry = InfoEntry(message: message, category: category)
         lock.withLock { recordedInfo.append(entry) }
     }

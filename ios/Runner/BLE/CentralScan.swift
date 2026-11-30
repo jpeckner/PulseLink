@@ -74,7 +74,10 @@ final class CentralScan: NSObject {
 
     /// The name to show for a strap: the one in its advertisement, which is
     /// current, or else the one iOS cached from an earlier connection.
-    nonisolated static func strapName(advertised: String?, cached: String?) -> String? {
+    nonisolated static func strapName(
+        advertised: String?,
+        cached: String?
+    ) -> String? {
         advertised ?? cached
     }
 }

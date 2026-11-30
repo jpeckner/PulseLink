@@ -21,18 +21,29 @@ import os
 protocol ErrorTracker: Sendable {
     /// Reports `message`, under `category` (such as "Watch"), with the
     /// `error` that caused it, if there was one.
-    func logError(_ message: String, category: String, error: (any Error)?)
+    func logError(
+        _ message: String,
+        category: String,
+        error: (any Error)?
+    )
 
     /// Notes `message`, a normal event rather than an error, under
     /// `category`.
-    func logInfo(_ message: String, category: String)
+    func logInfo(
+        _ message: String,
+        category: String
+    )
 }
 
 /// Logs to Apple's unified log at the error or info level, under the app's
 /// subsystem (see `Logger.init(category:)`). A crash reporting service would
 /// plug in here.
 struct OSLogTracker: ErrorTracker {
-    func logError(_ message: String, category: String, error: (any Error)?) {
+    func logError(
+        _ message: String,
+        category: String,
+        error: (any Error)?
+    ) {
         // Redacted before anything leaves this method, so no report carries
         // personal information about the user.
         let redactedMessage = message.redactedValue
@@ -50,7 +61,10 @@ struct OSLogTracker: ErrorTracker {
         }
     }
 
-    func logInfo(_ message: String, category: String) {
+    func logInfo(
+        _ message: String,
+        category: String
+    ) {
         // Redacted, as in logError.
         let redactedMessage = message.redactedValue
 

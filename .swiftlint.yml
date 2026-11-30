@@ -5,10 +5,12 @@
 # tool/lint_native.sh runs this with --strict, so any finding fails, and
 # tool/check_native_lints.sh proves each rule still reports.
 #
-# Only these rules run, so SwiftLint's style rules don't creep in unasked;
-# indentation_width is the one style rule, so the 4-space indent that the
-# Xcode project and .editorconfig set holds. When adding a rule, add a
-# violation for it to tool/check_native_lints.sh.
+# Only these rules run, so SwiftLint's style rules don't creep in unasked.
+# The style rules are the ones CLAUDE.md asks for: indentation_width keeps
+# the 4-space indent that the Xcode project and .editorconfig set, and the
+# multiline_parameters rules put each parameter of a declaration with two or
+# more on its own line. When adding a rule, add a violation for it to
+# tool/check_native_lints.sh.
 
 # App code only. Test code is exempt from the no-assertions rule, as in Dart.
 included:
@@ -26,6 +28,8 @@ only_rules:
   - force_try
   - implicitly_unwrapped_optional
   - indentation_width
+  - multiline_parameters
+  - multiline_parameters_brackets
   - custom_rules
 
 indentation_width:
@@ -33,6 +37,17 @@ indentation_width:
   include_comments: true
   include_compiler_directives: true
   include_multiline_strings: true
+  severity: error
+
+# A declaration with two or more parameters lists one per line. One
+# parameter can stay on the declaration's line.
+multiline_parameters:
+  allows_single_line: false
+  severity: error
+
+# When the parameters are on their own lines, so are the brackets: `(` ends
+# the declaration's first line and `)` starts the line after the last one.
+multiline_parameters_brackets:
   severity: error
 
 custom_rules:

@@ -35,7 +35,11 @@ struct WatchHeartRateDisplay: Equatable {
 
     /// `phoneUnreachableSince` is when the iPhone stopped being reachable, or
     /// nil while it's reachable.
-    init(snapshot: HeartRateSnapshot?, phoneUnreachableSince: Date?, now: Date) {
+    init(
+        snapshot: HeartRateSnapshot?,
+        phoneUnreachableSince: Date?,
+        now: Date
+    ) {
         showsPhoneNotReachable = phoneUnreachableSince.map {
             // A start ahead of `now`, if the clock was set back, counts as 0.
             max(now.timeIntervalSince($0), 0) >= Self.unreachableGrace
@@ -94,7 +98,10 @@ struct WatchHeartRateDisplay: Equatable {
     /// Whether `reading` is at least `staleAfter` old at `now`. A reading
     /// stamped ahead of `now`, because the phone's clock runs ahead of the
     /// watch's, counts as age 0, as on the phone.
-    static func isStale(_ reading: HeartRateReading, now: Date) -> Bool {
+    static func isStale(
+        _ reading: HeartRateReading,
+        now: Date
+    ) -> Bool {
         let age = now.timeIntervalSince(reading.measuredAt)
         return max(age, 0) >= staleAfter
     }

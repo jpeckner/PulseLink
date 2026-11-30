@@ -21,7 +21,10 @@ final class BleStrapLink: StrapEventsStreamHandler {
         super.init()
     }
 
-    override func onListen(withArguments arguments: Any?, sink: PigeonEventSink<BleStrapEvent>) {
+    override func onListen(
+        withArguments arguments: Any?,
+        sink: PigeonEventSink<BleStrapEvent>
+    ) {
         // See BleStrapScanner.onListen: Flutter calls this on the main thread,
         // and the sink is only used there.
         guard isOnMainThread(reportingTo: tracker) else {

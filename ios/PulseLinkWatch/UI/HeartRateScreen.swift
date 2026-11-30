@@ -215,7 +215,10 @@ private func previewDisplay(
     )
 }
 
-private func previewMeasured(_ value: Int, secondsAgo: TimeInterval) -> HeartRateReading? {
+private func previewMeasured(
+    _ value: Int,
+    secondsAgo: TimeInterval
+) -> HeartRateReading? {
     BeatsPerMinute(value).map { .measured($0, measuredAt: previewNow.addingTimeInterval(-secondsAgo)) }
 }
 

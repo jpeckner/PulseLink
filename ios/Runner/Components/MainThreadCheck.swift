@@ -7,7 +7,10 @@ import Foundation
 /// Whether the caller is on the main thread. If not, reports it to
 /// `tracker`, naming `method`, so the caller can skip its work instead of
 /// letting `MainActor.assumeIsolated` stop the app.
-func isOnMainThread(reportingTo tracker: any ErrorTracker, _ method: String = #function) -> Bool {
+func isOnMainThread(
+    reportingTo tracker: any ErrorTracker,
+    _ method: String = #function
+) -> Bool {
     if Thread.isMainThread {
         return true
     }

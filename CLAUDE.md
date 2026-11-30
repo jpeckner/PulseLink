@@ -73,6 +73,26 @@ protocol's members sit together, apart from the type's own. A conformance
 that adds nothing, such as `Equatable` synthesized for an enum, can stay
 on the type's declaration. No lint checks this, so reviews do.
 
+## Swift formatting
+
+Indent Swift with 4 spaces, as the Xcode project and `.editorconfig` set.
+A function, method or initializer with two or more parameters lists each
+on its own line, with `(` ending the first line and `)` starting the line
+after the last parameter:
+
+```swift
+func valueReceived(
+    _ id: UUID,
+    characteristicId: String,
+    value: Data?
+) {
+```
+
+One parameter can stay on the declaration's line. SwiftLint's
+`indentation_width`, `multiline_parameters` and
+`multiline_parameters_brackets` rules check app code; tests and `tool/`
+follow the same style unchecked. Pigeon's generated Swift is exempt.
+
 ## SwiftUI previews
 
 Preview code must never ship in a release build. Put every `#Preview`,

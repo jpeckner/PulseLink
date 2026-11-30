@@ -72,7 +72,10 @@ struct LiveSnapshotActionTests {
         (.watchAppNotReachable, .drop(.watchUnreachable)),
         (.watchAppReachable, .send),
     ])
-    func eachSessionStateHasAnAction(state: WatchSessionState, action: LiveSnapshotAction) {
+    func eachSessionStateHasAnAction(
+        state: WatchSessionState,
+        action: LiveSnapshotAction
+    ) {
         #expect(LiveSnapshotAction(state) == action)
     }
 }
@@ -138,7 +141,10 @@ struct HeartRateSnapshotFromPigeonTests {
         (WatchHeartRateSource.demo, HeartRateSource.demo),
         (.strap, .strap),
     ])
-    func convertsEachSource(pigeon: WatchHeartRateSource, source: HeartRateSource) {
+    func convertsEachSource(
+        pigeon: WatchHeartRateSource,
+        source: HeartRateSource
+    ) {
         #expect(HeartRateSnapshot(pigeonSnapshot(source: pigeon))?.source == source)
     }
 
@@ -157,7 +163,10 @@ struct HeartRateSnapshotFromPigeonTests {
         (.notAHeartRateStrap, .notAHeartRateStrap),
         (.connectionLost, .connectionLost),
     ])
-    func convertsEachFailure(pigeon: WatchStrapFailure, failure: StrapConnectionFailure) {
+    func convertsEachFailure(
+        pigeon: WatchStrapFailure,
+        failure: StrapConnectionFailure
+    ) {
         let snapshot = HeartRateSnapshot(pigeonSnapshot(status: WatchFailed(failure: pigeon)))
 
         #expect(snapshot?.status == .failed(failure))

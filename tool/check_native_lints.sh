@@ -72,6 +72,17 @@ func probeIndentationWidth() -> Int {
   1
 }
 
+// Two parameters on one line.
+func probeMultilineParameters(_ first: Int, _ second: Int) -> Int {
+    first + second
+}
+
+// One parameter per line, but `(` and `)` share lines with them.
+func probeMultilineParametersBrackets(_ first: Int,
+                                      _ second: Int) -> Int {
+    first + second
+}
+
 // Not inside #if DEBUG.
 #Preview {
     Text("probe")
@@ -148,8 +159,10 @@ check() {
     probe_name=$(basename "$probe")
     for rule in $rules; do
       # The name starts the line or follows a slash, so one probe's name
-      # doesn't match inside another's.
-      grep -qE "(^|/)$probe_name:.*$rule" <<<"$output" ||
+      # doesn't match inside another's, and the rule's name ends where the
+      # match does, so multiline_parameters_brackets doesn't count for
+      # multiline_parameters.
+      grep -qE "(^|/)$probe_name:.*$rule([^A-Za-z_]|$)" <<<"$output" ||
         missing+=("$rule in $probe_name")
     done
   done
