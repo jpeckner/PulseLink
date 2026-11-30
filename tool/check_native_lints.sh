@@ -45,9 +45,9 @@ import Foundation
 
 enum NativeLintProbe { case a, b }
 
-func probeForceUnwrapping(_ value: Int?) -> Int { value! }
+func probeForceUnwrapping(value: Int?) -> Int { value! }
 
-func probeForceCast(_ value: Any) -> Int { value as! Int }
+func probeForceCast(value: Any) -> Int { value as! Int }
 
 func probeThrows() throws -> Int { 1 }
 func probeForceTry() -> Int { try! probeThrows() }
@@ -56,20 +56,85 @@ var probeImplicitlyUnwrapped: Int!
 
 func probeNoAssertions() { fatalError("probe") }
 
-func probeNoDirectLogging(_ logger: Logger) { logger.info("probe") }
+func probeNoDirectLogging(logger: Logger) { logger.info("probe") }
 
-func probeNoCatchAllCases(_ probe: NativeLintProbe) -> Int {
-  switch probe {
-  case .a:
-    return 1
-  default:
-    return 2
-  }
+func probeNoCatchAllCases(probe: NativeLintProbe) -> Int {
+    switch probe {
+    case .a:
+        return 1
+    default:
+        return 2
+    }
+}
+
+// Indented 2 spaces instead of 4.
+func probeIndentationWidth() -> Int {
+  1
+}
+
+// No empty line after a closing brace.
+func probeBlankLineAfterClosingBrace(value: Int) -> Int {
+    if value > 0 {
+        return value
+    }
+    return 0
+}
+
+// A case's body on the case's line.
+func probeSwitchCaseOnNewline(probe: NativeLintProbe) -> Int {
+    switch probe {
+    case .a: return 1
+
+    case .b:
+        return 2
+    }
+}
+
+// No empty line between two cases.
+func probeVerticalWhitespaceBetweenCases(probe: NativeLintProbe) -> Int {
+    switch probe {
+    case .a:
+        return 1
+    case .b:
+        return 2
+    }
+}
+
+// Two values on one case line.
+func probeOneCaseValuePerLine(probe: NativeLintProbe) -> Int {
+    switch probe {
+    case .a, .b:
+        return 1
+    }
+}
+
+// A parameter with no argument label.
+func probeNoUnnamedParameters(_ value: Int) -> Int {
+    value
+}
+
+// Two conditions on one line.
+func probeOneConditionPerLine(value: Int?) -> Int {
+    guard let value, value > 0 else {
+        return 0
+    }
+    return value
+}
+
+// Two parameters on one line.
+func probeMultilineParameters(first: Int, second: Int) -> Int {
+    first + second
+}
+
+// One parameter per line, but `(` and `)` share lines with them.
+func probeMultilineParametersBrackets(first: Int,
+                                      second: Int) -> Int {
+    first + second
 }
 
 // Not inside #if DEBUG.
 #Preview {
-  Text("probe")
+    Text("probe")
 }
 EOF
 cp "$swift_probe" "$watch_swift_probe"
@@ -107,23 +172,28 @@ private fun probeUnsafeCast(value: String): Int = value as Int
 EOF
 
 # Rule names from the configs: SwiftLint's only_rules (other than the
-# custom_rules entry) and custom rule names, plus the preview check
-# (tool/check_swift_previews.py); detekt's rules, all of which are turned
-# on in its config.
-swift_rules="$(awk '
+# custom_rules entry) and custom rule names; detekt's rules, all of which
+# are turned on in its config.
+swift_config_rules="$(awk '
   /^[a-z_]+:/ { section = $1; next }
   section == "only_rules:" && /^  - / { if ($2 != "custom_rules") print $2 }
   section == "custom_rules:" && /^  [a-z_]+:$/ { sub(/:$/, "", $1); print $1 }
-' .swiftlint.yml)
-swiftui_previews_debug_only"
-kotlin_rules="$(awk '/^  [A-Z][A-Za-z]+:$/ { sub(/:$/, "", $1); print $1 }' \
-  android/config/detekt.yml)
-no_unchecked_cast"
-if [[ "$swift_rules" == swiftui_previews_debug_only ||
-  "$kotlin_rules" == no_unchecked_cast ]]; then
+' .swiftlint.yml)"
+kotlin_config_rules="$(awk '/^  [A-Z][A-Za-z]+:$/ { sub(/:$/, "", $1); print $1 }' \
+  android/config/detekt.yml)"
+if [[ -z "$swift_config_rules" || -z "$kotlin_config_rules" ]]; then
   echo 'Found no rules in .swiftlint.yml or android/config/detekt.yml.' >&2
   exit 1
 fi
+# Plus the rules the scripts check: tool/check_swift_previews.py,
+# tool/check_swift_layout.py and build.gradle.kts's no_unchecked_cast.
+swift_rules="$swift_config_rules
+swiftui_previews_debug_only
+one_condition_per_line
+one_case_value_per_line
+indentation_width"
+kotlin_rules="$kotlin_config_rules
+no_unchecked_cast"
 
 failed=0
 
@@ -143,8 +213,10 @@ check() {
     probe_name=$(basename "$probe")
     for rule in $rules; do
       # The name starts the line or follows a slash, so one probe's name
-      # doesn't match inside another's.
-      grep -qE "(^|/)$probe_name:.*$rule" <<<"$output" ||
+      # doesn't match inside another's, and the rule's name ends where the
+      # match does, so multiline_parameters_brackets doesn't count for
+      # multiline_parameters.
+      grep -qE "(^|/)$probe_name:.*$rule([^A-Za-z_]|$)" <<<"$output" ||
         missing+=("$rule in $probe_name")
     done
   done

@@ -33,124 +33,141 @@ import CoreBluetooth
 /// no crash and no data race, and the report says what happened.
 @MainActor
 final class CentralScan: NSObject {
-  private let heartRateService = CBUUID(string: "180D")
+    private let heartRateService = CBUUID(string: "180D")
 
-  /// Created on the first scan rather than at launch, because creating it
-  /// shows the Bluetooth permission prompt.
-  private var central: CBCentralManager?
+    /// Created on the first scan rather than at launch, because creating it
+    /// shows the Bluetooth permission prompt.
+    private var central: CBCentralManager?
 
-  /// Where events go while Dart is listening; nil otherwise.
-  private var sink: PigeonEventSink<BleScanEvent>?
+    /// Where events go while Dart is listening; nil otherwise.
+    private var sink: PigeonEventSink<BleScanEvent>?
 
-  /// Where a call that arrives off the main thread is reported.
-  private let tracker: any ErrorTracker
+    /// Where a call that arrives off the main thread is reported.
+    private let tracker: any ErrorTracker
 
-  /// `nonisolated` so `BleStrapScanner`, which has no actor isolation, can
-  /// create one. It only sets up the properties above, which needs no
-  /// particular thread.
-  nonisolated init(tracker: any ErrorTracker) {
-    self.tracker = tracker
-    super.init()
-  }
-
-  func start(sendingTo sink: PigeonEventSink<BleScanEvent>) {
-    self.sink = sink
-    if let central {
-      apply(ScanAction(central.state))
-    } else {
-      // `queue: nil` makes CoreBluetooth call the delegate methods on the
-      // main queue, which the main-actor isolation above relies on. Its
-      // first state arrives in centralManagerDidUpdateState.
-      central = CBCentralManager(delegate: self, queue: nil)
+    /// `nonisolated` so `BleStrapScanner`, which has no actor isolation, can
+    /// create one. It only sets up the properties above, which needs no
+    /// particular thread.
+    nonisolated init(tracker: any ErrorTracker) {
+        self.tracker = tracker
+        super.init()
     }
-  }
 
-  func stop() {
-    sink = nil
-    if let central, central.isScanning {
-      central.stopScan()
+    func start(sendingTo sink: PigeonEventSink<BleScanEvent>) {
+        self.sink = sink
+        if let central {
+            apply(action: ScanAction(state: central.state))
+        } else {
+            // `queue: nil` makes CoreBluetooth call the delegate methods on the
+            // main queue, which the main-actor isolation above relies on. Its
+            // first state arrives in centralManagerDidUpdateState.
+            central = CBCentralManager(delegate: self, queue: nil)
+        }
     }
-  }
 
-  /// The name to show for a strap: the one in its advertisement, which is
-  /// current, or else the one iOS cached from an earlier connection.
-  nonisolated static func strapName(advertised: String?, cached: String?) -> String? {
-    advertised ?? cached
-  }
+    func stop() {
+        sink = nil
+        if let central,
+            central.isScanning
+        {
+            central.stopScan()
+        }
+    }
+
+    /// The name to show for a strap: the one in its advertisement, which is
+    /// current, or else the one iOS cached from an earlier connection.
+    nonisolated static func strapName(
+        advertised: String?,
+        cached: String?
+    ) -> String? {
+        advertised ?? cached
+    }
 }
 
+// CBCentralManagerDelegate sets these methods' parameter labels,
+// including `_`.
+// swiftlint:disable no_unnamed_parameters
 /// CoreBluetooth reports Bluetooth state changes and discovered straps here.
 /// See `CentralScan` for why each method checks the thread first.
 extension CentralScan: CBCentralManagerDelegate {
-  nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
-    // Also called when Bluetooth is turned off or on mid-scan. Turning it
-    // off stops the scan, so turning it back on starts it again here.
-    // CoreBluetooth calls this on the main queue because `start` passes
-    // `queue: nil`, but its delegate protocol has no actor isolation, so
-    // Swift can't know that. The guard checks it; see the class comment. If
-    // this were ever skipped, the scan would miss one Bluetooth state change.
-    guard isOnMainThread(reportingTo: tracker) else {
-      return
-    }
-    let action = ScanAction(central.state)
-    MainActor.assumeIsolated {
-      apply(action)
-    }
-  }
+    nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        // Also called when Bluetooth is turned off or on mid-scan. Turning it
+        // off stops the scan, so turning it back on starts it again here.
+        // CoreBluetooth calls this on the main queue because `start` passes
+        // `queue: nil`, but its delegate protocol has no actor isolation, so
+        // Swift can't know that. The guard checks it; see the class comment. If
+        // this were ever skipped, the scan would miss one Bluetooth state change.
+        guard isOnMainThread(reportingTo: tracker) else {
+            return
+        }
 
-  nonisolated func centralManager(
-    _ central: CBCentralManager,
-    didDiscover peripheral: CBPeripheral,
-    advertisementData: [String: Any],
-    rssi RSSI: NSNumber
-  ) {
-    // See centralManagerDidUpdateState. If this were ever skipped, the
-    // picker would miss one strap until CoreBluetooth reports it again.
-    guard isOnMainThread(reportingTo: tracker) else {
-      return
+        let action = ScanAction(state: central.state)
+        MainActor.assumeIsolated {
+            apply(action: action)
+        }
     }
-    let found = BleStrapFound(
-      id: peripheral.identifier.uuidString,
-      name: Self.strapName(
-        advertised: advertisementData[CBAdvertisementDataLocalNameKey] as? String,
-        cached: peripheral.name
-      ),
-      isConnected: false
-    )
-    MainActor.assumeIsolated {
-      sink?.success(found)
+
+    nonisolated func centralManager(
+        _ central: CBCentralManager,
+        didDiscover peripheral: CBPeripheral,
+        advertisementData: [String: Any],
+        rssi RSSI: NSNumber
+    ) {
+        // See centralManagerDidUpdateState. If this were ever skipped, the
+        // picker would miss one strap until CoreBluetooth reports it again.
+        guard isOnMainThread(reportingTo: tracker) else {
+            return
+        }
+
+        let found = BleStrapFound(
+            id: peripheral.identifier.uuidString,
+            name: Self.strapName(
+                advertised: advertisementData[CBAdvertisementDataLocalNameKey] as? String,
+                cached: peripheral.name
+            ),
+            isConnected: false
+        )
+        MainActor.assumeIsolated {
+            sink?.success(found)
+        }
     }
-  }
 }
 
+// swiftlint:enable no_unnamed_parameters
+
 private extension CentralScan {
-  /// Acts on a Bluetooth state: starts scanning, or tells Dart why it can't.
-  func apply(_ action: ScanAction) {
-    guard let sink, let central else {
-      // Dart isn't listening, or there's no central manager yet.
-      return
+    /// Acts on a Bluetooth state: starts scanning, or tells Dart why it can't.
+    func apply(action: ScanAction) {
+        guard let sink,
+            let central
+        else {
+            // Dart isn't listening, or there's no central manager yet.
+            return
+        }
+
+        switch action {
+        case .scan:
+            central.scanForPeripherals(withServices: [heartRateService])
+            sink.success(BleScanStarted())
+            // A strap that's already connected to this phone (to PulseLink, or
+            // to another app such as a fitness app) usually stops advertising,
+            // so the scan never finds it. iOS lists those separately. They have
+            // no advertisement, so the name is the one iOS cached.
+            for strap in central.retrieveConnectedPeripherals(withServices: [heartRateService]) {
+                sink.success(
+                    BleStrapFound(
+                        id: strap.identifier.uuidString,
+                        name: Self.strapName(advertised: nil, cached: strap.name),
+                        isConnected: true
+                    )
+                )
+            }
+
+        case .fail(let reason):
+            sink.success(BleScanFailed(reason: reason))
+
+        case .wait:
+            break
+        }
     }
-    switch action {
-    case .scan:
-      central.scanForPeripherals(withServices: [heartRateService])
-      sink.success(BleScanStarted())
-      // A strap that's already connected to this phone (to PulseLink, or
-      // to another app such as a fitness app) usually stops advertising,
-      // so the scan never finds it. iOS lists those separately. They have
-      // no advertisement, so the name is the one iOS cached.
-      for strap in central.retrieveConnectedPeripherals(withServices: [heartRateService]) {
-        sink.success(
-          BleStrapFound(
-            id: strap.identifier.uuidString,
-            name: Self.strapName(advertised: nil, cached: strap.name),
-            isConnected: true
-          )
-        )
-      }
-    case .fail(let reason):
-      sink.success(BleScanFailed(reason: reason))
-    case .wait:
-      break
-    }
-  }
 }

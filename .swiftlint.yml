@@ -6,7 +6,18 @@
 # tool/check_native_lints.sh proves each rule still reports.
 #
 # Only these rules run, so SwiftLint's style rules don't creep in unasked.
-# When adding a rule, add a violation for it to tool/check_native_lints.sh.
+# The style rules are the ones CLAUDE.md asks for: the multiline_parameters
+# rules put each parameter of a declaration with two or more on its own
+# line, switch_case_on_newline puts a case's body on the lines below it,
+# vertical_whitespace_between_cases leaves an empty line above each switch
+# case but the first, the blank_line_after_closing_brace custom rule
+# leaves an empty line after a closing brace, and the no_unnamed_parameters
+# custom rule gives every parameter an argument label.
+# tool/check_swift_layout.py (run by tool/lint_native.sh) checks the rest:
+# if and guard condition lists, case values, and the 4-space indent, in
+# place of SwiftLint's indentation_width rule, which can't allow case
+# values aligned under the first. When adding a rule, add a violation for
+# it to tool/check_native_lints.sh.
 
 # App code only. Test code is exempt from the no-assertions rule, as in Dart.
 included:
@@ -23,7 +34,33 @@ only_rules:
   - force_cast
   - force_try
   - implicitly_unwrapped_optional
+  - multiline_parameters
+  - multiline_parameters_brackets
+  - switch_case_on_newline
+  - vertical_whitespace_between_cases
   - custom_rules
+
+# A declaration with two or more parameters lists one per line. One
+# parameter can stay on the declaration's line.
+multiline_parameters:
+  allows_single_line: false
+  severity: error
+
+# When the parameters are on their own lines, so are the brackets: `(` ends
+# the declaration's first line and `)` starts the line after the last one.
+multiline_parameters_brackets:
+  severity: error
+
+# A case's body starts on the line below its `case` or `default`, never
+# after the colon, as in `case .debug: return "AppIcon-Debug"`.
+switch_case_on_newline:
+  severity: error
+
+# An empty line above each case and default of a switch, other than the
+# first. (It skips a case whose body shares its line, which
+# switch_case_on_newline rules out.)
+vertical_whitespace_between_cases:
+  severity: error
 
 custom_rules:
   no_assertions:
@@ -51,6 +88,48 @@ custom_rules:
       Report an error that shouldn't happen through ErrorTracker's
       logError, and a normal event through its logInfo (CLAUDE.md, "Error
       handling").
+    severity: error
+
+  blank_line_after_closing_brace:
+    name: Blank line after closing brace
+    # A `}` that ends its line, followed by a line that isn't blank. Exempt
+    # when the next line closes or continues something: another `}` (such
+    # as the end of the method), `)`, `]`, a `.modifier` chain, a `,`, or
+    # `#else`, `#elseif` or `#endif`. Braces in comments and strings (such
+    # as JSON in a multi-line string) don't count.
+    regex: '\}[ \t]*\n[ \t]*(?:(?=[^\s})\].,#])|#(?!else\b|elseif\b|endif\b))'
+    excluded_match_kinds:
+      - comment
+      - comment.mark
+      - comment.url
+      - doccomment
+      - doccomment.field
+      - string
+    message: >-
+      Leave an empty line after a closing brace, unless the next line
+      closes or continues something (CLAUDE.md, "Swift formatting").
+    severity: error
+
+  no_unnamed_parameters:
+    name: No unnamed parameters
+    # A `_` argument label on a function, initializer or subscript
+    # parameter, so callers must name each argument. multiline_parameters
+    # puts a parameter either on the declaration's line (when it's the only
+    # one) or on a line of its own, so these two forms cover every one.
+    regex: '(\b(func[ \t]+[^\s(<]+|init[?!]?|subscript)[ \t]*(<[^>]*>)?\([ \t]*|^[ \t]*)_[ \t]+[A-Za-z_]\w*[ \t]*:'
+    excluded_match_kinds:
+      - comment
+      - comment.mark
+      - comment.url
+      - doccomment
+      - doccomment.field
+      - string
+    message: >-
+      Give every parameter an argument label, so each call names its
+      arguments. Where a framework protocol requires `_` (such as a
+      CoreBluetooth or WatchConnectivity delegate method), disable this rule
+      around that conformance with a comment saying why (CLAUDE.md, "Swift
+      formatting").
     severity: error
 
   no_catch_all_cases:

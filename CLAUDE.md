@@ -73,6 +73,109 @@ protocol's members sit together, apart from the type's own. A conformance
 that adds nothing, such as `Equatable` synthesized for an enum, can stay
 on the type's declaration. No lint checks this, so reviews do.
 
+## Swift formatting
+
+Indent Swift with 4 spaces, as the Xcode project and `.editorconfig` set.
+A function, method or initializer with two or more parameters lists each
+on its own line, with `(` ending the first line and `)` starting the line
+after the last parameter:
+
+```swift
+func valueReceived(
+    id: UUID,
+    characteristicId: String,
+    value: Data?
+) {
+```
+
+One parameter can stay on the declaration's line.
+
+Every parameter of our own functions, methods, initializers and subscripts
+has an argument label, never `_`, so each call names its arguments:
+`finish(outcome: .connected)`, `ScanAction(state: central.state)`. Where a
+framework protocol sets the labels, such as a CoreBluetooth or
+WatchConnectivity delegate method, keep its `_` and disable
+`no_unnamed_parameters` around that conformance, with a comment naming the
+protocol:
+
+```swift
+// CBPeripheralDelegate sets these methods' parameter labels, including
+// `_`.
+// swiftlint:disable no_unnamed_parameters
+extension StrapConnection: CBPeripheralDelegate {
+    ...
+}
+
+// swiftlint:enable no_unnamed_parameters
+```
+
+The first condition of an `if` or `guard` starts on the keyword's line.
+One with two or more comma-separated conditions puts each later one on
+its own line, with `{` (for `if`) or `else` (for `guard`) starting the
+line after the last:
+
+```swift
+guard let sink,
+    let central
+else {
+    return
+}
+```
+
+A single condition can share the line with its `{` or `else`, and `&&`
+inside a condition doesn't make it two.
+
+Leave an empty line after a `}` that ends its line, unless the next line
+closes or continues something: another `}` (such as the end of the
+method), `)`, `]`, a `.modifier` chain, a `,`, or `#else`, `#elseif` or
+`#endif`:
+
+```swift
+guard let sink else {
+    return
+}
+
+switch action {
+case .scan:
+    for strap in connected {
+        sink.success(strap)
+    }
+
+case .wait:
+    break
+}
+```
+
+A `switch` case with two or more values puts each on its own line,
+aligned with the first. A case's body starts on the line below its `case`
+or `default`, never after the colon (`case .a: return 1`). Every `case` and
+`default` but the first has an empty line above it (above its comment, if
+it has one):
+
+```swift
+switch state {
+case .poweredOn:
+    self = .scan
+
+case .unknown,
+     .resetting:
+    self = .wait
+
+@unknown default:
+    // Swift requires this for an enum Apple may add cases to.
+    self = .wait
+}
+```
+
+SwiftLint's `multiline_parameters`, `multiline_parameters_brackets`,
+`switch_case_on_newline`, `vertical_whitespace_between_cases`,
+`blank_line_after_closing_brace` and `no_unnamed_parameters` rules check
+app code, and so does
+`tool/check_swift_layout.py`, for what SwiftLint can't: conditions, case
+values and the 4-space indent (its own `indentation_width`, since
+SwiftLint's can't allow aligned case values). Tests and `tool/` follow the
+same style unchecked. Pigeon's generated Swift is exempt.
+
 ## SwiftUI previews
 
 Preview code must never ship in a release build. Put every `#Preview`,
