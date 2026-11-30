@@ -36,9 +36,6 @@ func runOnMainThread(
         error: nil
     )
     DispatchQueue.main.async {
-        // The main queue runs on the main thread, so this can't fail.
-        MainActor.assumeIsolated {
-            operation()
-        }
+        operation()
     }
 }

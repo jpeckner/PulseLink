@@ -41,10 +41,7 @@ final class DartEvents<Event> {
     /// sent before it. Dropped if Dart isn't listening by then.
     nonisolated func send(event: @escaping @Sendable @MainActor () -> Event) {
         DispatchQueue.main.async {
-            // The main queue runs on the main thread, so this can't fail.
-            MainActor.assumeIsolated {
-                self.sink?.success(event())
-            }
+            self.sink?.success(event())
         }
     }
 }
