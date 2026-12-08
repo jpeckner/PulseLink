@@ -6,6 +6,13 @@ workout sessions for later review.
 
 > **For learning and fitness use only. Not a medical device.**
 
+<p align="center">
+  <img src="docs/images/demo-ios.gif" alt="PulseLink running on an iPhone" width="280">
+  &nbsp;&nbsp;
+  <img src="docs/images/demo-android.gif" alt="PulseLink running on an Android phone" width="280">
+</p>
+<p align="center"><em>iPhone (left) and Android (right)</em></p>
+
 ## Status
 
 Work in progress, built one milestone at a time. See the
