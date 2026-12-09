@@ -10,6 +10,7 @@ import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/strap_ble_identifier.dart';
 import 'package:pulselink/domain/watch_heart_rate_snapshot.dart';
 
+import '../helpers/app_version.dart';
 import '../helpers/beats_per_minute.dart';
 import '../helpers/discovered_strap.dart';
 import '../helpers/english.dart';
@@ -40,6 +41,7 @@ void main() {
             strapScanner: scanner,
             appSettings: StubAppSettings(),
             watchBridge: watch,
+            appVersion: appVersionOf('1.0.0', '2'),
             tracker: RecordingTrackerService(),
             createStrapSource: (strapId) {
               created.add(strapId);
@@ -50,6 +52,11 @@ void main() {
       );
       await tester.pump();
     }
+
+    testWidgets("shows the platform's app version", (tester) async {
+      await pumpReleaseApp(tester);
+      expect(find.text('App Version: 1.0.0 (2)'), findsOneWidget);
+    });
 
     testWidgets('starts with no strap, and nothing simulated or for '
         'debugging', (tester) async {

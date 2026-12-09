@@ -36,6 +36,7 @@ void main() {
           strapScanner: StubStrapScanner(),
           appSettings: StubAppSettings(),
           onStrapSelected: (_) {},
+          appVersion: null,
         ),
       );
 
@@ -74,6 +75,7 @@ void main() {
           strapScanner: scanner,
           appSettings: StubAppSettings(),
           onStrapSelected: (_) {},
+          appVersion: null,
         ),
       );
       await tester.tap(find.byTooltip('Find strap'));
@@ -104,6 +106,7 @@ void main() {
           strapScanner: StubStrapScanner(),
           appSettings: StubAppSettings(),
           onStrapSelected: (_) {},
+          appVersion: null,
           debugControls: DebugOverrideButtons(
             cubit: overrideCubit,
             heartRate: cubit,

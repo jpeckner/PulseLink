@@ -44,6 +44,7 @@ Widget debugApp(AppPlatform platform) {
     appSettings: platform.appSettings,
     // Not awaited; see releaseApp.
     onStrapSelected: (strap) => unawaited(selection.select(strap)),
+    appVersion: platform.appVersion,
     debugControls: DebugOverrideButtons(
       cubit: overrideCubit,
       heartRate: cubit,

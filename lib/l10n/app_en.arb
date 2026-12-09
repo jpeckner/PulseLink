@@ -9,6 +9,22 @@
   "@disclaimer": {
     "description": "The non-medical disclaimer at the bottom of every main screen."
   },
+  "appVersion": "App Version: {versionName} ({buildNumber})",
+  "@appVersion": {
+    "description": "The app's version and build number, in small text under the disclaimer on the live screen.",
+    "placeholders": {
+      "versionName": {"type": "String", "example": "1.0.0"},
+      "buildNumber": {"type": "String", "example": "2"}
+    }
+  },
+  "appVersionLabel": "App version {versionName}, build {buildNumber}",
+  "@appVersionLabel": {
+    "description": "Screen-reader label for the app's version and build number.",
+    "placeholders": {
+      "versionName": {"type": "String", "example": "1.0.0"},
+      "buildNumber": {"type": "String", "example": "2"}
+    }
+  },
 
   "findStrapTooltip": "Find strap",
   "@findStrapTooltip": {

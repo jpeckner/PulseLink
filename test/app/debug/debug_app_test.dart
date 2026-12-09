@@ -10,6 +10,7 @@ import 'package:pulselink/app/debug/debug_app.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/watch_heart_rate_snapshot.dart';
 
+import '../../helpers/app_version.dart';
 import '../../helpers/beats_per_minute.dart';
 import '../../helpers/discovered_strap.dart';
 import '../../helpers/english.dart';
@@ -38,6 +39,7 @@ void main() {
             strapScanner: scanner,
             appSettings: StubAppSettings(),
             watchBridge: watch,
+            appVersion: appVersionOf('1.0.0', '2'),
             tracker: RecordingTrackerService(),
             createStrapSource: (_) => strap,
           ),
@@ -73,6 +75,11 @@ void main() {
       await tester.longPress(find.text(english.appTitle));
       await tester.pump();
     }
+
+    testWidgets("shows the platform's app version", (tester) async {
+      await pumpDebugApp(tester);
+      expect(find.text('App Version: 1.0.0 (2)'), findsOneWidget);
+    });
 
     testWidgets('starts on real data, with no strap and no demo data', (
       tester,

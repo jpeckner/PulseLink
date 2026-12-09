@@ -17,6 +17,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'For learning and fitness use only. Not a medical device.';
 
   @override
+  String appVersion(String versionName, String buildNumber) {
+    return 'App Version: $versionName ($buildNumber)';
+  }
+
+  @override
+  String appVersionLabel(String versionName, String buildNumber) {
+    return 'App version $versionName, build $buildNumber';
+  }
+
+  @override
   String get findStrapTooltip => 'Find strap';
 
   @override

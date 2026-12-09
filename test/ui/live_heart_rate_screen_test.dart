@@ -12,13 +12,16 @@ import 'package:mocktail/mocktail.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_state.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
+import 'package:pulselink/domain/app_version.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/bluetooth_problem.dart';
 import 'package:pulselink/domain/discovered_strap.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 import 'package:pulselink/ui/live/live_heart_rate_screen.dart';
+import 'package:pulselink/ui/widgets/app_version_label.dart';
 
+import '../helpers/app_version.dart';
 import '../helpers/beats_per_minute.dart';
 import '../helpers/discovered_strap.dart';
 import '../helpers/english.dart';
@@ -77,7 +80,11 @@ void main() {
       when(() => battery.state).thenReturn(null);
     });
 
-    Future<void> pumpScreen(WidgetTester tester, LiveHeartRateState state) {
+    Future<void> pumpScreen(
+      WidgetTester tester,
+      LiveHeartRateState state, {
+      AppVersion? appVersion,
+    }) {
       when(() => cubit.state).thenReturn(state);
       // A new key gives a fresh BlocBuilder, which reads the new state. With
       // the same key, re-pumping keeps the first state it read, so tests that
@@ -91,6 +98,7 @@ void main() {
             appSettings: settings,
             buildStrapPicker: _noPicker,
             onStrapSelected: _noSelection,
+            appVersion: appVersion,
           ),
         ),
       );
@@ -99,6 +107,63 @@ void main() {
     testWidgets('always shows the disclaimer', (tester) async {
       await pumpScreen(tester, _reading());
       expect(find.text(english.disclaimer), findsOneWidget);
+    });
+
+    group('app version', () {
+      testWidgets('shows the version and build number under the disclaimer', (
+        tester,
+      ) async {
+        await pumpScreen(
+          tester,
+          _reading(),
+          appVersion: appVersionOf('1.0.0', '2'),
+        );
+        final version = find.text('App Version: 1.0.0 (2)');
+        expect(version, findsOneWidget);
+        final disclaimer = tester.getBottomLeft(find.text(english.disclaimer));
+        expect(tester.getTopLeft(version).dy, greaterThan(disclaimer.dy));
+      });
+
+      testWidgets('reads it out in words to screen readers', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpScreen(
+          tester,
+          _reading(),
+          appVersion: appVersionOf('1.0.0', '2'),
+        );
+        expect(
+          find.bySemanticsLabel('App version 1.0.0, build 2'),
+          findsOneWidget,
+        );
+        semantics.dispose();
+      });
+
+      testWidgets('shows it whatever the connection state', (tester) async {
+        for (final state in [
+          const LiveHeartRateState.noStrap(),
+          const LiveHeartRateState.waiting(isSimulated: false),
+          _reading(),
+        ]) {
+          await pumpScreen(
+            tester,
+            state,
+            appVersion: appVersionOf('1.0.0', '2'),
+          );
+          expect(
+            find.text('App Version: 1.0.0 (2)'),
+            findsOneWidget,
+            reason: '$state',
+          );
+        }
+      });
+
+      testWidgets('shows nothing there when the platform could not say', (
+        tester,
+      ) async {
+        await pumpScreen(tester, _reading());
+        expect(find.byType(AppVersionLabel), findsNothing);
+        expect(find.text(english.disclaimer), findsOneWidget);
+      });
     });
 
     group('no strap', () {
@@ -112,6 +177,7 @@ void main() {
               appSettings: settings,
               buildStrapPicker: (_) => const Text('strap picker'),
               onStrapSelected: _noSelection,
+              appVersion: null,
             ),
           ),
         );
@@ -419,6 +485,7 @@ void main() {
             appSettings: settings,
             buildStrapPicker: (_) => const Text('strap picker'),
             onStrapSelected: _noSelection,
+            appVersion: null,
           ),
         ),
       );
@@ -498,6 +565,7 @@ void main() {
                 child: const Text('close picker'),
               ),
               onStrapSelected: selected.add,
+              appVersion: null,
             ),
           ),
         );
@@ -560,6 +628,7 @@ void main() {
             appSettings: settings,
             buildStrapPicker: _noPicker,
             onStrapSelected: _noSelection,
+            appVersion: null,
           ),
         ),
       );
@@ -619,6 +688,7 @@ void main() {
               appSettings: settings,
               buildStrapPicker: _noPicker,
               onStrapSelected: _noSelection,
+              appVersion: null,
               debugControls: const Text('debug controls'),
             ),
           ),
@@ -639,6 +709,7 @@ void main() {
                 appSettings: settings,
                 buildStrapPicker: _noPicker,
                 onStrapSelected: _noSelection,
+                appVersion: null,
                 debugControls: debugControls,
               ),
             ),
@@ -670,6 +741,7 @@ void main() {
               appSettings: settings,
               buildStrapPicker: _noPicker,
               onStrapSelected: _noSelection,
+              appVersion: null,
               onTitleLongPress: () => longPresses++,
             ),
           ),

@@ -7,6 +7,7 @@ import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/data/app_settings.dart';
 import 'package:pulselink/data/strap_scanner.dart';
+import 'package:pulselink/domain/app_version.dart';
 import 'package:pulselink/domain/discovered_strap.dart';
 import 'package:pulselink/l10n/l10n.dart';
 import 'package:pulselink/ui/live/live_heart_rate_screen.dart';
@@ -21,6 +22,7 @@ class PulseLinkApp extends StatelessWidget {
     required this.strapScanner,
     required this.appSettings,
     required this.onStrapSelected,
+    required this.appVersion,
     this.debugControls,
     this.onTitleLongPress,
     super.key,
@@ -41,6 +43,10 @@ class PulseLinkApp extends StatelessWidget {
   /// Called with the strap picked in the strap picker.
   final ValueChanged<DiscoveredStrap> onStrapSelected;
 
+  /// Shown at the bottom of the live screen; null if the platform couldn't
+  /// say.
+  final AppVersion? appVersion;
+
   /// Debug tooling for the live screen. Only supplied in non-release builds.
   final Widget? debugControls;
   final VoidCallback? onTitleLongPress;
@@ -60,6 +66,7 @@ class PulseLinkApp extends StatelessWidget {
         buildStrapPicker: (_) =>
             StrapPickerScreen(scanner: strapScanner, appSettings: appSettings),
         onStrapSelected: onStrapSelected,
+        appVersion: appVersion,
         debugControls: debugControls,
         onTitleLongPress: onTitleLongPress,
       ),
