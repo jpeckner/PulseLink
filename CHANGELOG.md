@@ -14,4 +14,62 @@ Every branch that changes what the app's user sees adds a line under
 
 ## [Unreleased]
 
-[Unreleased]: https://github.com/jpeckner/PulseLink/commits/develop
+## [1.0.0] - 2026-12-08
+
+The first release: Milestones 1-6 of the
+[build plan](<BLE Heart-Rate Monitor Flutter + Apple Watch Build Plan.md>).
+Build number 2; earlier Ad Hoc builds were 0.1.0 (1).
+
+### Added
+
+- **Strap picker.** Scans for chest straps advertising the standard Heart
+  Rate Service, and lists straps already connected to the phone.
+- **Live screen.** Heart rate in bpm with the time of the last reading, and
+  skin contact and the strap's battery level, when the strap reports them.
+  When readings stop arriving, it says so and shows when the last one came.
+- **Every failure explained on screen:** Bluetooth off or unavailable,
+  Bluetooth permission denied (with a button that opens Settings), strap not
+  reachable, a device that isn't a heart-rate strap, and strap disconnected
+  (with Try again).
+- **iPhone:** native CoreBluetooth code in Swift, behind a Pigeon contract.
+- **Android:** native Bluetooth code in Kotlin behind the same contract, with
+  a GATT request queue, retries after GATT error 133 and scans kept under
+  Android's throttling limit. The Dart above it is shared with iOS.
+- **Apple Watch app.** Shows the phone's heart rate with how old it is, marks
+  it stale after 10 seconds, says why there's no heart rate, says when the
+  iPhone has been out of reach for 5 seconds, and shows the latest state as
+  soon as it opens.
+- **Real data only.** Release builds show heart rate only from a real strap.
+  Demo mode and the debug override are in debug and profile builds only.
+- **Side-by-side builds.** Debug, profile and release builds each have their
+  own bundle ID, name and icon, on iPhone, Apple Watch and Android.
+- **The app's version and build number,** under the disclaimer at the bottom
+  of the main screen.
+- **The app icon:** a red heart with a white ECG trace.
+
+### Requirements
+
+- iPhone with iOS 17.0 or later; Apple Watch with watchOS 10.0 or later.
+- Android phone with Android 12 (API 31) or later.
+- A Bluetooth chest strap that implements the standard Heart Rate Service.
+
+### Known limitations
+
+These are planned for later milestones, which are nice-to-haves.
+
+- **No automatic reconnect.** After the strap drops, tap Try again. Coming
+  in Milestone 7 (BLE Reliability).
+- **No streaming in the background.** Heart rate updates only while the app
+  is open. Milestone 7 adds iOS's background Bluetooth mode and an Android
+  foreground service.
+- **No sessions or history.** Recording and reviewing workouts come in
+  Milestone 9.
+- **iPhone builds are Ad Hoc only,** so they install only on devices
+  registered in the distribution profiles. See "iOS Ad Hoc builds" in the
+  [README](README.md).
+- **The Android release APK is signed with the debug key,** so it's for
+  sideloading only: it can't go on Google Play, and an APK built on another
+  computer can't update it.
+
+[Unreleased]: https://github.com/jpeckner/PulseLink/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/jpeckner/PulseLink/releases/tag/v1.0.0

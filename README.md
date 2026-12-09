@@ -1,8 +1,8 @@
 # PulseLink
 
 A Flutter app that connects to a standard Bluetooth heart-rate chest strap, shows
-live heart rate on an iPhone (or Android phone) and on an Apple Watch, and records
-workout sessions for later review.
+live heart rate on an iPhone (or Android phone) and on an Apple Watch.
+Recording workout sessions for later review is planned.
 
 > **For learning and fitness use only. Not a medical device.**
 
@@ -15,7 +15,9 @@ workout sessions for later review.
 
 ## Status
 
-Work in progress, built one milestone at a time. See the
+Version 1.0.0 covers Milestones 1-6; see the [changelog](CHANGELOG.md) for
+what it does, what it needs and its known limitations. Milestones 7-9 are
+still to come, built one at a time. See the
 [build plan](<BLE Heart-Rate Monitor Flutter + Apple Watch Build Plan.md>), the
 [learning log](docs/learning-log.md), the
 [architecture](docs/architecture.md) diagrams, and the
