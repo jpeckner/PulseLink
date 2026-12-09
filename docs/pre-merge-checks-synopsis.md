@@ -50,6 +50,22 @@ passes").
   skill's folder (unused-code finder, dependency check, release-binary
   checks, coverage of changed lines), each with a docstring saying what it
   does, its usage and its exit codes.
+- **Script it, so it runs the same way every time.** Put every step that
+  needs no judgment in one script, with tests, and keep the skill to the
+  judgment. In PulseLink that's `tool/pre_merge.py`. It runs the steps
+  below as phases and keeps each check's result (pass, fixed, fail, info,
+  skipped, review or stop) as a row in a state file. It also writes the
+  commits, so their messages always follow the format.
+
+  Claude then works through what's left:
+  - It settles `review` rows (an error-handling review, two rule files
+    that must agree) and records each judgment with a reason.
+  - It fixes what the run's own commits broke, and reruns only those
+    phases.
+  - It asks the user about each `stop`.
+
+  The report and the merge come from the state file. The merge refuses if
+  the branch changed since the report.
 
 ## Ground rules
 

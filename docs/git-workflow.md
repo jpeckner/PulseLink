@@ -172,8 +172,11 @@ refactor(heart_rate_monitor): Milestone 8 - layout
   into the release's own section, which also lists what it needs and its
   known limitations. Notes written when the work lands beat notes
   reconstructed from commit subjects later.
-- **One at a time:** only one release or hotfix branch is open at once.
-  One that's abandoned gets an `-OLD` suffix, like any branch set aside.
+- **One of each at a time:** at most one release branch and one hotfix
+  branch are open at once, so an urgent fix needn't wait for a release
+  in testing. When both are open, the hotfix finishes first, which
+  merges its fix into the release (see "Hotfixes"). One that's abandoned
+  gets an `-OLD` suffix, like any branch set aside.
 - **Steps** (PulseLink's `cut-release-or-hotfix` and
   `finish-release-or-hotfix` skills do them):
   1. Cut `release/<version>` from an up-to-date, clean `develop`, with a
@@ -211,8 +214,10 @@ For a fix that can't wait for the next release.
   merge it into `develop`, and into the open release branch if there is
   one, so that release doesn't ship without the fix. That release then
   needs a build number above the hotfix's.
-- A release branch cut before the hotfix must contain `main` before it's
-  finished: merge `main` into it.
+- While a hotfix is open, an open release waits for it: finishing the
+  release first would put `main` on the release's version, and the hotfix
+  would then take it back to an older one. Finishing the hotfix merges its
+  fix into the release, so the release then contains `main`.
 
 ## Reviews
 
