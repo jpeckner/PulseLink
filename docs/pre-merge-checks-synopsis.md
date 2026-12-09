@@ -38,6 +38,14 @@ passes").
   Empty or placeholder arguments mean "run every step".
 - **Base branch:** say which branch feature branches merge into (often
   `develop`, or a per-milestone epic branch), and let notes change it.
+- **Release and hotfix branches** need their own mode. They merge into
+  `main` but are compared with the branch they were cut from (`develop`
+  for a release, `main` for a hotfix), since that range is exactly their
+  own commits. Never rebase them, since others may have tested or pulled
+  them; instead check they contain `main`, and if a hotfix landed since the
+  cut, ask to merge `main` in. Check the version too: the branch name, the
+  version file, the changelog entry and the built apps must agree, and the
+  build number must be higher than any shipped one.
 - **Helper scripts:** keep project-specific checks as small scripts in the
   skill's folder (unused-code finder, dependency check, release-binary
   checks, coverage of changed lines), each with a docstring saying what it
@@ -230,6 +238,10 @@ Review the branch's diff against the project's written rules (its
   `CLAUDE.md` and a design doc, say), check that a change to one changed
   the other to match. Compare with lines flattened, since rewrapping makes
   identical text look different.
+- **Changelog:** if the project keeps one with an `[Unreleased]` section,
+  check that a branch with user-visible changes (`feat` and `fix` commits
+  are a good hint) added a line there. Judge the rest: a `feat` to tooling
+  needs no entry.
 - **Platform rules no lint can check:** threading (calling the
   cross-platform framework only from the main thread), release builds
   showing only real data, user-facing text going through localization.
