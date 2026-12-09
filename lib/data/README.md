@@ -1,0 +1,34 @@
+# data
+
+Everything that talks to the outside world, behind interfaces so it can be
+faked in tests: `StrapDataSource` (BLE or fake), `StrapScanner` (BLE),
+`AppSettings` (opens the app's page in Settings), `SessionRepository`
+(drift), and `WatchBridge` (WatchConnectivity via platform channels).
+`TrackerService` is where errors are reported from, and normal events
+noted, for now through `dart:developer`; a crash reporting service would
+plug in there.
+
+`ble/` holds the BLE implementations. They talk to native code (CoreBluetooth
+on iOS, Android's BLE APIs on Android) through Pigeon platform channels: the
+contract is `pigeons/ble_api.dart`, and `tool/pigeon.sh` generates
+`ble_api.pigeon.dart` and its Swift and Kotlin counterparts from it. Only this
+folder imports the generated code; everything above it sees domain types.
+The `keep_pigeon_imports_local` lint enforces that, since Pigeon can't make
+the generated fields private.
+
+`app_settings/` works the same way, with its own contract,
+`pigeons/app_settings_api.dart`. Pigeon allows one Swift or Kotlin error
+class per module, so that contract leaves it to `ble_api.dart`'s generated
+code.
+
+`app_version/` reads the installed app's version and build number through
+the `package_info_plus` plugin, rather than a Pigeon contract of its own:
+it's one read at launch, which needs no native code of PulseLink's.
+`main()` reads it once and passes the value down, so nothing above needs
+an interface to fake.
+
+`watch/` holds `PigeonWatchBridge`, which sends heart-rate snapshots to the
+Apple Watch app through the iPhone's WatchConnectivity code
+(`ios/Runner/Watch/`). Its contract is `pigeons/watch_api.dart`, which has no
+Android side: there's no watch app on Android. Only this folder imports
+`watch_api.pigeon.dart`.
