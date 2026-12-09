@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See the LICENSE file in the project root for the full license text.
 
+// Release's application ID. Debug and profile add a suffix to it.
+val releaseApplicationId = "com.jpeckner.pulselink"
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -21,9 +24,9 @@ android {
 
     defaultConfig {
         // Release's id and name. Debug and profile add a suffix and a name of
-        // their own (see buildTypes), so all three can be installed on one
-        // phone at once, as on iOS.
-        applicationId = "com.jpeckner.pulselink"
+        // their own (see buildTypes, and androidComponents below), so all
+        // three can be installed on one phone at once, as on iOS.
+        applicationId = releaseApplicationId
         manifestPlaceholders["appName"] = "PulseLink"
         manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher"
         // You can update the following values to match your application needs.
@@ -48,9 +51,14 @@ android {
             // An adaptive icon on grey (src/debug/res).
             manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher_build"
         }
-        // The Flutter Gradle plugin creates the profile build type.
+        // The Flutter Gradle plugin creates the profile build type. Its id
+        // suffix is set on its variant, in androidComponents below, not
+        // here: the plugin copies this build type onto each Flutter plugin's
+        // Android library that lacks one (with initWith), and a library
+        // can't set applicationIdSuffix, so a suffix here fails every
+        // Android build. Libraries already have debug and release, so those
+        // aren't copied.
         getByName("profile") {
-            applicationIdSuffix = ".profile"
             manifestPlaceholders["appName"] = "PulseLink Profile"
             // An adaptive icon on green (src/profile/res).
             manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher_build"
@@ -60,6 +68,14 @@ android {
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
         }
+    }
+}
+
+androidComponents {
+    // The profile build's id; see the profile build type for why it's set
+    // here.
+    onVariants(selector().withBuildType("profile")) { variant ->
+        variant.applicationId.set("$releaseApplicationId.profile")
     }
 }
 
