@@ -191,6 +191,14 @@ CI often doesn't build the apps, or builds them only on one platform.
   A failure usually means native code is broken. Show the first error.
 - If a toolchain is missing (no Xcode on Linux, no Android SDK), skip that
   build and say so.
+- **Known tooling flakes:** when a build tool has a known intermittent
+  failure that isn't the app's, such as a race in its own code
+  generation, order the steps to make it less likely, and retry the
+  build once only when its log shows that failure's exact message. Say
+  so in the report, and never retry other failures, so a real one can't
+  pass. (PulseLink's skill builds iOS before the Swift tests, and with
+  `-v`, since Flutter's tool sometimes rewrites its plugin package's
+  `Package.swift` while Xcode resolves it.)
 - **Check the release binaries, not just the source,** for things that
   must never ship:
   - **Debug-only code and tooling** (fake data sources, debug menus): if
