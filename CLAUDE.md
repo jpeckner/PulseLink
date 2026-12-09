@@ -299,3 +299,17 @@ without touching the widgets.
   user, ignore the lint with a comment saying why.
 
 The watch app's SwiftUI text isn't covered yet.
+
+## Changelog and releases
+
+A change the app's user can see (a feature, a fix they'd notice, a new
+requirement or limitation) adds a line under `[Unreleased]` in
+`CHANGELOG.md`, in the same branch, written for the user rather than about
+the code. Changes to tooling, tests and docs need none. The pre-merge checks
+look for it with `tool/release.py changelog-check`.
+
+Cut releases and hotfixes with the `cut-release-or-hotfix` skill and finish
+them with `finish-release-or-hotfix`; "Releases" and "Hotfixes" in
+`docs/git-workflow.md` describe the process. The version lives only in
+`pubspec.yaml`, and the build number goes up by one for every build that
+leaves this Mac.

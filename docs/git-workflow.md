@@ -132,6 +132,12 @@ refactor(heart_rate_monitor): Milestone 8 - layout
     and merge into it.
   - Feature branches (`feat/`, `fix/` and so on): cut from the base they'll
     merge into.
+  - `release/<version>`, such as `release/1.1.0`: cut from `develop` to
+    prepare a release, merged into `main` and back into `develop` (see
+    "Releases").
+  - `hotfix/<version>`, such as `hotfix/1.0.1`: cut from `main` to fix the
+    released app, merged into `main` and back into `develop` (see
+    "Hotfixes").
 - **Merges:**
   - Feature branches stay linear: rebase them onto their base before
     merging, when that's safe (no merge commits on the branch, and no
@@ -147,6 +153,63 @@ refactor(heart_rate_monitor): Milestone 8 - layout
   its branch, unmerged, with a note in the plan saying where it went.
   Branches kept after a restructure get an `-OLD` suffix rather than being
   deleted.
+
+## Releases
+
+- **Versions:** the version name follows Semantic Versioning
+  (`MAJOR.MINOR.PATCH`): a release bumps the minor version for new
+  features, or the major one for breaking or large changes, and a hotfix
+  bumps the patch. The build number goes up by one for every build that
+  leaves the machine, across releases and hotfixes, since app stores and
+  Android updates refuse a build number they've already seen. Keep both in
+  one place the native projects read from (in Flutter, `pubspec.yaml`'s
+  `version: 1.1.0+3`).
+- **Changelog:** `CHANGELOG.md` follows
+  [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Every branch
+  that changes what the app's user sees (a feature, a fix they'd notice, a
+  new requirement or limitation) adds a line under `[Unreleased]`, written
+  for the user, in the same branch. Cutting a release moves those lines
+  into the release's own section, which also lists what it needs and its
+  known limitations. Notes written when the work lands beat notes
+  reconstructed from commit subjects later.
+- **One at a time:** only one release or hotfix branch is open at once.
+  One that's abandoned gets an `-OLD` suffix, like any branch set aside.
+- **Steps** (PulseLink's `cut-release-or-hotfix` and
+  `finish-release-or-hotfix` skills do them):
+  1. Cut `release/<version>` from an up-to-date, clean `develop`, with a
+     version higher than the last release and the next unused build
+     number.
+  2. On it, make only what the release needs: the version bump, the
+     changelog entry, docs that describe unreleased work as done, and fixes
+     for what checking it turns up. New features wait for the next
+     release.
+  3. Run the pre-merge checks (comparing with `develop`, without rebasing),
+     and the manual test plan on real devices, with release builds.
+  4. Date the changelog entry, then **ask before merging into `main`.**
+     Merge with `--no-ff`, then tag the merge commit with an annotated tag
+     whose message is the changelog entry: `git tag -a v<version>`.
+  5. Merge the release branch back into `develop` with `--no-ff`, so its
+     fixes and version reach it, then delete it. `develop` keeps any
+     `[Unreleased]` lines added since the cut.
+  6. The user pushes `main`, `develop` and the tag, and publishes the
+     release notes.
+
+## Hotfixes
+
+For a fix that can't wait for the next release.
+
+- Cut `hotfix/<version>` from `main`, with the latest release's patch
+  bumped (`1.0.0` → `1.0.1`) and the next unused build number. Anything
+  bigger than a patch belongs in a release.
+- Make the fix, with a test, and its changelog entry under Fixed.
+- Run the pre-merge checks (comparing with `main`) and the relevant part of
+  the manual test plan.
+- Finish it as a release: ask, merge into `main` with `--no-ff`, tag it,
+  merge it into `develop`, and into the open release branch if there is
+  one, so that release doesn't ship without the fix. That release then
+  needs a build number above the hotfix's.
+- A release branch cut before the hotfix must contain `main` before it's
+  finished: merge `main` into it.
 
 ## Reviews
 
