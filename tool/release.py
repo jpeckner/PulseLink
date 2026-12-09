@@ -24,6 +24,11 @@ Usage:
       leaves [Unreleased] empty, and updates the links at the bottom.
   release.py changelog-date <X.Y.Z> <YYYY-MM-DD>
       Sets the date on CHANGELOG.md's [X.Y.Z] section.
+  release.py changelog-merge <branch>  (or <ours> <theirs> <base> files)
+      During a merge of branch into HEAD, conflicted or not, rebuilds
+      CHANGELOG.md from both sides and their merge base: every section,
+      newest first, the [Unreleased] entries added since the base, and the
+      links.
   release.py changelog-check <base>
       Whether the branch added to [Unreleased], and its feat and fix commits.
   release.py check-finish
@@ -345,6 +350,103 @@ def changelog_date(version_text: str, date: str, path: Path = Path("CHANGELOG.md
     return new != text
 
 
+def _parse_changelog(text: str) -> tuple[list[str], dict[str, list[str]], dict[str, str]]:
+    """Splits a changelog into its header, its sections (name to lines,
+    heading included, without trailing blank lines) and its links."""
+    lines = text.splitlines()
+    sections = changelog_sections(lines)
+    first = min((start for start, _ in sections.values()), default=len(lines))
+    parsed = {}
+    for name, (start, end) in sections.items():
+        body = lines[start:end]
+        while body and not body[-1].strip():
+            body.pop()
+        parsed[name] = body
+    links = {m.group(1): m.group(2) for line in lines if (m := LINK.match(line))}
+    return lines[:first], parsed, links
+
+
+def _entries(body: list[str]) -> list[tuple[str, list[str]]]:
+    """Splits an [Unreleased] body into (heading, entry lines) pairs: each
+    `- ` bullet with the indented lines that continue it, under the `###`
+    heading above it."""
+    entries = []
+    heading = ""
+    for line in body:
+        if line.startswith("### "):
+            heading = line
+        elif line.startswith("- "):
+            entries.append((heading, [line]))
+        elif line.strip() and entries and line.startswith(" "):
+            entries[-1][1].append(line)
+        elif line.strip():
+            entries.append((heading, [line]))
+    return entries
+
+
+def _unreleased_since(text: str, base: str) -> list[tuple[str, list[str]]]:
+    """The [Unreleased] entries in text that weren't there in base."""
+    _, sections, _ = _parse_changelog(text)
+    _, base_sections, _ = _parse_changelog(base)
+    before = {"\n".join(lines) for _, lines in _entries(base_sections.get("Unreleased", [])[1:])}
+    return [e for e in _entries(sections.get("Unreleased", [])[1:]) if "\n".join(e[1]) not in before]
+
+
+def changelog_merge(ours: str, theirs: str, base: str) -> str:
+    """Merges two branches' CHANGELOG.md from their merge base. Git's own
+    merge can't be trusted here: it can conflict, or worse, put an entry
+    added after the cut into the released section without a conflict.
+
+    Every section from both sides, newest first, with theirs winning where
+    both have one (it's the branch being merged in, with the released
+    entry). [Unreleased] keeps only the entries either side added since the
+    merge base, since the ones there at the cut were released. The links at
+    the bottom are rebuilt, so [Unreleased] compares from the newest
+    release and each release from the one before it."""
+    header, our_sections, our_links = _parse_changelog(ours)
+    _, their_sections, their_links = _parse_changelog(theirs)
+
+    grouped: dict[str, list[list[str]]] = {}
+    for heading, lines in _unreleased_since(ours, base) + _unreleased_since(theirs, base):
+        if lines not in grouped.setdefault(heading, []):
+            grouped[heading].append(lines)
+    unreleased = ["## [Unreleased]"]
+    for heading, entries in grouped.items():
+        unreleased += ["", heading, ""] if heading else [""]
+        for lines in entries:
+            unreleased += lines
+
+    versions = sorted(
+        {Version.parse(name) for name in [*our_sections, *their_sections]} - {None},
+        reverse=True,
+    )
+    others = [n for n in [*our_sections, *their_sections]
+              if n != "Unreleased" and Version.parse(n) is None]
+    out = header[:]
+    while out and not out[-1].strip():
+        out.pop()
+    out += ["", *unreleased]
+    for name in [str(v) for v in versions] + list(dict.fromkeys(others)):
+        out += ["", *(their_sections.get(name) or our_sections[name])]
+
+    links = {**our_links, **their_links}
+    url = repo_url([f"[x]: {link}" for link in links.values()])
+    rebuilt = {}
+    if versions:
+        rebuilt["Unreleased"] = f"{url}/compare/v{versions[0]}...HEAD"
+    elif "Unreleased" in links:
+        rebuilt["Unreleased"] = links["Unreleased"]
+    for n, version in enumerate(versions):
+        older = versions[n + 1] if n + 1 < len(versions) else None
+        rebuilt[str(version)] = (
+            f"{url}/compare/v{older}...v{version}" if older else f"{url}/releases/tag/v{version}"
+        )
+    for name, link in links.items():
+        rebuilt.setdefault(name, link)
+    out += [""] + [f"[{name}]: {link}" for name, link in rebuilt.items()]
+    return "\n".join(out) + "\n"
+
+
 def notes(version_text: str, path: Path = Path("CHANGELOG.md")) -> str:
     lines = path.read_text().splitlines()
     sections = changelog_sections(lines)
@@ -455,6 +557,17 @@ def main(argv: list[str]) -> int:
         if command == "changelog-date" and len(args) == 2:
             changed = changelog_date(args[0], args[1])
             print(f"CHANGELOG.md: [{args[0]}] dated {args[1]}" + ("" if changed else " (unchanged)"))
+            return 0
+        if command == "changelog-merge" and len(args) in (1, 3):
+            if len(args) == 3:
+                ours, theirs, base = (Path(arg).read_text() for arg in args)
+            else:
+                merge_base = git("merge-base", "HEAD", args[0])
+                ours = git("show", "HEAD:CHANGELOG.md")
+                theirs = git("show", f"{args[0]}:CHANGELOG.md")
+                base = git("show", f"{merge_base}:CHANGELOG.md", check=False)
+            Path("CHANGELOG.md").write_text(changelog_merge(ours, theirs, base))
+            print("CHANGELOG.md: merged; read it, then `git add CHANGELOG.md`")
             return 0
         if command == "changelog-check" and len(args) == 1:
             added, commits = changelog_check(args[0])

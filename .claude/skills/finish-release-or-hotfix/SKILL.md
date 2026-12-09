@@ -1,6 +1,6 @@
 ---
 name: finish-release-or-hotfix
-description: Finish the current PulseLink `release/X.Y.Z` or `hotfix/X.Y.Z` branch. Checks its version, changelog entry and build number, dates the changelog entry, runs the pre-merge checks, and after the user confirms the device tests and says go, merges it into `main` with `--no-ff`, tags the merge `vX.Y.Z`, merges it back into `develop` (and a hotfix into any open release branch), resolves the version and changelog conflicts that back-merges bring, deletes the branch and prints the release notes and the push commands. Use when asked to finish, ship, tag or merge a release or hotfix, even if the user doesn't name this skill. Cutting one is the cut-release-or-hotfix skill.
+description: Finish the current PulseLink `release/X.Y.Z` or `hotfix/X.Y.Z` branch. Checks its version, changelog entry and build number, dates the changelog entry, runs the pre-merge checks, and after the user confirms the device tests and says go, merges it into `main` with `--no-ff`, tags the merge `vX.Y.Z`, merges it back into `develop` (and a hotfix into any open release branch), rebuilds the changelog and resolves the version conflicts that back-merges bring, deletes the branch and prints the release notes and the push commands. Use when asked to finish, ship, tag or merge a release or hotfix, even if the user doesn't name this skill. Cutting one is the cut-release-or-hotfix skill.
 argument-hint: [notes, e.g. "skip checks"]
 ---
 
@@ -80,16 +80,19 @@ git tag -a v<X.Y.Z> -F <(printf 'PulseLink %s (build %s)\n\n' <X.Y.Z> <N>; cat "
 
 ```bash
 git switch develop
-git merge --no-ff <branch>
+git merge --no-ff --no-commit <branch>
+python3 tool/release.py changelog-merge <branch>
 ```
 
 For a hotfix, also merge it into the open release branch, if there is one (`git branch --list 'release/*'`, ignoring `-OLD` ones), the same way, so the release doesn't ship without the fix.
 
-Expect conflicts in two files, and resolve them like this:
-- **`CHANGELOG.md`:** the target branch may have new `[Unreleased]` entries. Keep them under `[Unreleased]`, then the released section from the branch, then the older sections, and keep every link from both sides, newest first.
-- **`pubspec.yaml`:** into `develop`, take the branch's version: `develop` always carries the latest released version, so the next cut counts from it. Into an open release branch, keep the release's version name, with a build number higher than the hotfix's: `python3 tool/release.py next-build` after the hotfix is tagged.
+**Always rebuild `CHANGELOG.md`** with `changelog-merge`, whether or not git reported a conflict there. Git's own merge of it can't be trusted: when the target branch added `[Unreleased]` entries after the cut, it either conflicts or, worse, puts them inside the released section without a conflict. `changelog-merge` rebuilds the file from both sides and their merge base: every section from both, newest first (the merged-in branch's copy wins where both have one), only the `[Unreleased]` entries added since the cut, and the links at the bottom, so `[Unreleased]` compares from the newest release. Read the result, then `git add CHANGELOG.md`.
 
-A conflict anywhere else means `develop` changed code the release also fixed. Stop, list the files and ask whether to resolve them or abort.
+Then resolve any other conflicts:
+- **`pubspec.yaml`:** into `develop`, take the branch's version: `develop` always carries the latest released version, so the next cut counts from it. Into an open release branch, keep the release's version name, with a build number higher than the hotfix's: `python3 tool/release.py next-build` after the hotfix is tagged.
+- **Anything else** means the target changed code the release also fixed. Stop, list the files and ask whether to resolve them or abort with `git merge --abort`.
+
+Check `git diff --cached --stat` shows what you expect, then `git commit --no-edit`.
 
 If the merge brought code changes into `develop` (the release had fixes, or anything conflicted), run `flutter analyze --fatal-infos --fatal-warnings` and `flutter test` there, with `export PATH="$HOME/development/flutter/bin:$PATH"` first. A failure means the fix and `develop`'s newer code disagree; report it.
 

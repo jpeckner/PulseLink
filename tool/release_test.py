@@ -239,6 +239,82 @@ Intro.
         self.assertEqual((code, out), (0, "### Added\n\n- A thing.\n"))
         self.assertEqual(self.repo.run("notes", "9.9.9")[0], 1)
 
+    def merge_changelogs(self, ours: str, theirs: str, base: str) -> tuple[int, str, str]:
+        self.repo.write("ours.md", ours)
+        self.repo.write("theirs.md", theirs)
+        self.repo.write("base.md", base)
+        code, out = self.repo.run("changelog-merge", "ours.md", "theirs.md", "base.md")
+        return code, out, self.repo.read("CHANGELOG.md")
+
+    def test_changelog_merge_release_into_develop(self):
+        self.repo.git("switch", "-q", "-c", "release/1.0.0")
+        self.repo.run("changelog-cut", "1.0.0", "2026-12-08")
+        released = self.repo.read("CHANGELOG.md")
+        develop = CHANGELOG.replace(
+            "- A thing.", "- A thing.\n- Landed after the cut,\n  on two lines."
+        ).replace("[Unreleased]:", "### Fixed\n\n- A fix after the cut.\n\n[Unreleased]:")
+        code, out, merged = self.merge_changelogs(develop, released, CHANGELOG)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(merged, """# Changelog
+
+Intro.
+
+## [Unreleased]
+
+### Added
+
+- Landed after the cut,
+  on two lines.
+
+### Fixed
+
+- A fix after the cut.
+
+## [1.0.0] - 2026-12-08
+
+### Added
+
+- A thing.
+
+[Unreleased]: https://github.com/owner/App/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/owner/App/releases/tag/v1.0.0
+""")
+
+    def test_changelog_merge_hotfix_into_release(self):
+        self.repo.release("1.0.0", 2)
+        base = self.repo.read("CHANGELOG.md")
+        self.repo.git("switch", "-q", "-c", "release/1.1.0")
+        self.repo.run("changelog-cut", "1.1.0", "2027-01-05")
+        release = self.repo.read("CHANGELOG.md")
+        self.repo.git("checkout", "-q", "--", "CHANGELOG.md")
+        self.repo.run("changelog-cut", "1.0.1", "2027-01-03")
+        hotfix = self.repo.read("CHANGELOG.md")
+        code, out, merged = self.merge_changelogs(release, hotfix, base)
+        self.assertEqual(code, 0, out)
+        self.assertIn("## [Unreleased]\n\n## [1.1.0] - 2027-01-05\n\n## [1.0.1] - 2027-01-03"
+                      "\n\n## [1.0.0] - 2026-12-08\n", merged)
+        self.assertIn("[Unreleased]: https://github.com/owner/App/compare/v1.1.0...HEAD\n"
+                      "[1.1.0]: https://github.com/owner/App/compare/v1.0.1...v1.1.0\n"
+                      "[1.0.1]: https://github.com/owner/App/compare/v1.0.0...v1.0.1\n"
+                      "[1.0.0]: https://github.com/owner/App/releases/tag/v1.0.0\n", merged)
+
+    def test_changelog_merge_fixes_gits_silent_merge(self):
+        # Git merges this without a conflict, but puts the later entry in
+        # the released section.
+        self.repo.git("switch", "-q", "-c", "release/1.0.0")
+        self.repo.run("changelog-cut", "1.0.0", "2026-12-08")
+        self.repo.commit("v1.0.0")
+        self.repo.git("switch", "-q", "develop")
+        self.repo.write("CHANGELOG.md", CHANGELOG.replace("- A thing.", "- A thing.\n- Later."))
+        self.repo.commit("later")
+        self.repo.git("merge", "--no-ff", "--no-commit", "release/1.0.0")
+        self.assertIn("- A thing.\n- Later.\n\n[Unreleased]", self.repo.read("CHANGELOG.md"))
+        code, out = self.repo.run("changelog-merge", "release/1.0.0")
+        self.assertEqual(code, 0, out)
+        merged = self.repo.read("CHANGELOG.md")
+        self.assertIn("## [Unreleased]\n\n### Added\n\n- Later.\n\n## [1.0.0] - 2026-12-08"
+                      "\n\n### Added\n\n- A thing.\n\n[Unreleased]", merged)
+
     def test_changelog_check(self):
         self.repo.git("switch", "-q", "-c", "feat/Thing")
         self.repo.write("code.txt", "x")

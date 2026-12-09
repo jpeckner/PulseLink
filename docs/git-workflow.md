@@ -190,7 +190,10 @@ refactor(heart_rate_monitor): Milestone 8 - layout
      whose message is the changelog entry: `git tag -a v<version>`.
   5. Merge the release branch back into `develop` with `--no-ff`, so its
      fixes and version reach it, then delete it. `develop` keeps any
-     `[Unreleased]` lines added since the cut.
+     `[Unreleased]` lines added since the cut. Don't trust git's merge of
+     the changelog: it can put those lines inside the released section
+     without a conflict. Rebuild it from both sides and the cut point
+     instead (PulseLink's `tool/release.py changelog-merge`).
   6. The user pushes `main`, `develop` and the tag, and publishes the
      release notes.
 
