@@ -106,6 +106,18 @@ abstract class AppLocalizations {
   /// **'For learning and fitness use only. Not a medical device.'**
   String get disclaimer;
 
+  /// The app's version and build number, in small text under the disclaimer on the live screen.
+  ///
+  /// In en, this message translates to:
+  /// **'App Version: {versionName} ({buildNumber})'**
+  String appVersion(String versionName, String buildNumber);
+
+  /// Screen-reader label for the app's version and build number.
+  ///
+  /// In en, this message translates to:
+  /// **'App version {versionName}, build {buildNumber}'**
+  String appVersionLabel(String versionName, String buildNumber);
+
   /// Tooltip and screen-reader label for the app bar button that opens the strap picker.
   ///
   /// In en, this message translates to:

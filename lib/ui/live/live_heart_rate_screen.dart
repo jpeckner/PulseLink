@@ -10,11 +10,13 @@ import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_state.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/data/app_settings.dart';
+import 'package:pulselink/domain/app_version.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/discovered_strap.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 import 'package:pulselink/l10n/l10n.dart';
+import 'package:pulselink/ui/widgets/app_version_label.dart';
 import 'package:pulselink/ui/widgets/disclaimer_banner.dart';
 import 'package:pulselink/ui/widgets/problem_view.dart';
 
@@ -27,6 +29,7 @@ class LiveHeartRateScreen extends StatelessWidget {
     required this.appSettings,
     required this.buildStrapPicker,
     required this.onStrapSelected,
+    required this.appVersion,
     this.debugControls,
     this.onTitleLongPress,
     super.key,
@@ -46,6 +49,10 @@ class LiveHeartRateScreen extends StatelessWidget {
 
   /// Called with the strap picked in the strap picker, if any.
   final ValueChanged<DiscoveredStrap> onStrapSelected;
+
+  /// Shown under the disclaimer; nothing is shown there if it's null,
+  /// because the platform couldn't say.
+  final AppVersion? appVersion;
 
   /// Shown just above the disclaimer, overlaid so it takes no layout space.
   /// Only supplied in non-release builds.
@@ -129,6 +136,10 @@ class LiveHeartRateScreen extends StatelessWidget {
                   ),
                 ),
                 const DisclaimerBanner(),
+                if (appVersion case final version?) ...[
+                  const SizedBox(height: 4),
+                  AppVersionLabel(version: version),
+                ],
               ],
             ),
           ),

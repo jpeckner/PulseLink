@@ -21,6 +21,12 @@ the generated fields private.
 class per module, so that contract leaves it to `ble_api.dart`'s generated
 code.
 
+`app_version/` reads the installed app's version and build number through
+the `package_info_plus` plugin, rather than a Pigeon contract of its own:
+it's one read at launch, which needs no native code of PulseLink's.
+`main()` reads it once and passes the value down, so nothing above needs
+an interface to fake.
+
 `watch/` holds `PigeonWatchBridge`, which sends heart-rate snapshots to the
 Apple Watch app through the iPhone's WatchConnectivity code
 (`ios/Runner/Watch/`). Its contract is `pigeons/watch_api.dart`, which has no

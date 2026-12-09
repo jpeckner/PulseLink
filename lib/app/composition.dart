@@ -16,6 +16,7 @@ import 'package:pulselink/data/strap_scanner.dart';
 import 'package:pulselink/data/switchable_strap_data_source.dart';
 import 'package:pulselink/data/tracker_service.dart';
 import 'package:pulselink/data/watch_bridge.dart';
+import 'package:pulselink/domain/app_version.dart';
 import 'package:pulselink/domain/strap_ble_identifier.dart';
 
 /// What the app needs from the platform, and the app's tracker. main()
@@ -26,6 +27,7 @@ class AppPlatform {
     required this.appSettings,
     required this.watchBridge,
     required this.createStrapSource,
+    required this.appVersion,
     required this.tracker,
   });
 
@@ -41,6 +43,10 @@ class AppPlatform {
   /// Makes the source for a picked strap: main() passes one that connects
   /// to a BLE strap; tests pass a stub.
   final StrapDataSource Function(StrapBleIdentifier strapId) createStrapSource;
+
+  /// The installed app's version, read once at launch; null if the platform
+  /// couldn't say.
+  final AppVersion? appVersion;
 
   /// The app's one tracker, which main() creates, for what the app itself
   /// creates and that reports to it, such as `WatchSync`.
@@ -74,6 +80,7 @@ Widget releaseApp(AppPlatform platform) {
     // that's left for the zone's error handler, and the strap is still
     // connected to.
     onStrapSelected: (strap) => unawaited(selection.select(strap)),
+    appVersion: platform.appVersion,
   );
 }
 
