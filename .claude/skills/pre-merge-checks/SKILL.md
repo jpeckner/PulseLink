@@ -1,17 +1,29 @@
 ---
 name: pre-merge-checks
-description: Run PulseLink's final checks on the current branch before it is merged into `develop`. Rebases the branch onto `develop` when it's safe, regenerates freezed code and lockfiles and commits the results, finds and removes unused code, fixes formatting, runs every CI check (analyze with all lints, shuffled tests with coverage, the lint plugin's own checks), builds iOS and Android release apps and checks no debug-only code is in them, runs the Swift tests, reviews the diff against the no-assertions and error-handling rules, checks the branch's commits for secrets, message format, WIP leftovers and debug prints, and reports pass/fail per check. Use when asked to run pre-merge checks, final checks, "get this branch ready to merge", or "check the branch before I merge it", even if the user doesn't name this skill.
+description: Run PulseLink's final checks on the current branch before it is merged into `develop` (or, for a `release/` or `hotfix/` branch, into `main`). Rebases a feature branch onto `develop` when it's safe, regenerates freezed code and lockfiles and commits the results, finds and removes unused code, fixes formatting, runs every CI check (analyze with all lints, shuffled tests with coverage, the lint plugin's own checks), builds iOS and Android release apps and checks no debug-only code is in them, runs the Swift tests, reviews the diff against the no-assertions and error-handling rules, checks the changelog and the branch's commits for secrets, message format, WIP leftovers and debug prints, and reports pass/fail per check. Use when asked to run pre-merge checks, final checks, "get this branch ready to merge", or "check the branch before I merge it", even if the user doesn't name this skill.
 argument-hint: [notes, e.g. "skip sync", "no commits", "skip builds"]
 ---
 
 # Pre-merge checks
 
-Get the current branch to a state the user can merge into `develop` without surprises. The skill fixes and commits three kinds of problems itself:
+Get the current branch to a state the user can merge into its base without surprises. The skill fixes and commits three kinds of problems itself:
 - generated files (freezed code, `pubspec.lock`) that regenerate differently;
 - formatting;
 - unused code.
 
-Everything else it reports. **It doesn't merge the branch into `develop` or push anything**; the user does that.
+Everything else it reports. **It doesn't merge the branch or push anything**; the user does that, or asks for the merge.
+
+## Branch kinds
+
+The branch's name sets its base, `$BASE` below, which is what steps 7 and 8 compare it with:
+
+| Branch | Cut from | Merges into | `$BASE` | Step 2 (sync) |
+|---|---|---|---|---|
+| Feature (`feat/`, `fix/`, `chore/` and so on) | `develop`, or an epic | the same | `develop`, or the epic the notes name | rebase onto `$BASE` when safe |
+| `release/X.Y.Z` | `develop` | `main`, then back into `develop` | `develop` | never rebase; must contain `main` |
+| `hotfix/X.Y.Z` | `main` | `main`, then back into `develop` | `main` | never rebase; must contain `main` |
+
+A release branch is compared with `develop` even though it merges into `main`: `develop...HEAD` is exactly the release's own commits, while `main...HEAD` would be everything since the last release. The finish-release-or-hotfix skill does the merges.
 
 ## Input
 
@@ -29,13 +41,23 @@ Anything given is a note from the user, and notes override this skill's defaults
 
 ## 1. Preconditions
 
-1. `git branch --show-current` must not be `develop` or `main`. If it is, stop and say so. Note `git rev-parse HEAD` as the starting HEAD for the report; `git reset --hard <starting HEAD>` undoes everything this run does.
+1. `git branch --show-current` must not be `develop` or `main`. If it is, stop and say so. Set `$BASE` from the table above. Note `git rev-parse HEAD` as the starting HEAD for the report; `git reset --hard <starting HEAD>` undoes everything this run does.
 2. `git status --porcelain` must print nothing. If anything is modified or untracked, stop and ask the user. The skill's commits would otherwise pick up their unfinished work, or its fixes would get mixed in with it.
 3. Note whether the branch has the lint plugin: `git ls-files --error-unmatch tool/pulselink_lints/pubspec.yaml`. Steps 3 and 5 use it only if it's there.
 
-## 2. Sync with `develop`
+## 2. Sync with the base
 
-Run the checks against the code that will actually be merged.
+Run the checks against the code that will actually be merged. **For a release or hotfix branch**, skip the rest of this step and do this instead:
+
+```bash
+# Only if `git remote` lists origin; both fail rather than rewriting if diverged
+git fetch origin main:main develop:develop
+git rev-list --count HEAD..main
+```
+
+The count must be `0`. If it isn't, a hotfix reached `main` after this branch was cut: stop and ask whether to merge `main` into the branch (`git merge --no-ff main`). Never rebase a release or hotfix branch: others may have tested or pulled it. Also run `python3 tool/release.py check-finish` and report its `error:` lines as fails in the "release version" row; on a hotfix, ignore an error saying the branch doesn't contain `main` only if you've already reported that above.
+
+For a feature branch:
 
 ```bash
 # Only if `git remote` lists origin: fast-forward develop; fails rather than rewriting if they've diverged
@@ -185,6 +207,12 @@ If the branch has `tool/pulselink_lints`, run its own checks, as CI does:
 
 If the branch changed `.claude/skills/pre-merge-checks/find_unused_code/`, run `dart test` there too.
 
+Then the tests of the Python tools in `tool/` (such as `release.py`), as CI does:
+
+```bash
+python3 -m unittest discover -s tool -p '*_test.py'
+```
+
 ### 5f. Native lints
 
 If the branch has `tool/lint_native.sh`, run it and its probe, as CI does:
@@ -250,6 +278,15 @@ python3 .claude/skills/pre-merge-checks/check_release_previews.py \
 
 Preview code goes inside `#if DEBUG` (see "SwiftUI previews" in `CLAUDE.md`), and step 5f's native lint checks the source. This checks the build: it fails if either binary mentions `PreviewRegistry` or `PreviewProvider`, which Swift keeps for every compiled preview. Find the preview, or the `#if` around it, and report it. Skip this with the iOS build.
 
+On a release or hotfix branch, also check both apps carry `pubspec.yaml`'s version, in the "release version" row:
+
+```bash
+/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' -c 'Print CFBundleVersion' build/ios/iphoneos/Runner.app/Info.plist
+"$(ls -d ~/Library/Android/sdk/build-tools/*/ | tail -1)aapt2" dump badging build/app/outputs/flutter-apk/app-release.apk | head -1
+```
+
+The first prints the version name and build number; the second's `versionName` and `versionCode` must match them too.
+
 ### 6c. Swift tests
 
 CI doesn't run these yet; it runs on Linux until Milestone 8 adds a macOS job. If the branch has `tool/test_swift.sh`, run it in the background, after the release builds, not before them (see step 6a):
@@ -268,7 +305,7 @@ Review the branch's diff against the rules in `CLAUDE.md`.
 **No assertions.** If `analysis_options.yaml` enables `no_assertions`, step 5c already failed on any assertion, so review the exceptions instead. List the ignores the branch added:
 
 ```bash
-git diff develop...HEAD -- 'lib/*.dart' | grep -nE '^\+.*ignore(_for_file)?:.*no_assertions'
+git diff $BASE...HEAD -- 'lib/*.dart' | grep -nE '^\+.*ignore(_for_file)?:.*no_assertions'
 ```
 
 Each must have a comment next to it explaining why it's needed, which means the user signed it off. One without a reason, or an `ignore_for_file`, is a fail.
@@ -276,34 +313,42 @@ Each must have a comment next to it explaining why it's needed, which means the 
 On a branch without the rule, list the added lines in `lib/` that might be assertions:
 
 ```bash
-git diff develop...HEAD -- 'lib/*.dart' ':!*.freezed.dart' ':!*.g.dart' ':!*.pigeon.dart' \
+git diff $BASE...HEAD -- 'lib/*.dart' ':!*.freezed.dart' ':!*.g.dart' ':!*.pigeon.dart' \
   | grep -nE '^\+.*(\bassert\(|@Assert|\blate\b|throw (ArgumentError|StateError|RangeError|UnsupportedError|UnimplementedError|Exception)|[A-Za-z0-9_)\]]![.;,)\[ ]| as [A-Z])' \
   | grep -vE "^\+\s*(//|import )"
 ```
 
 Read each hit in context, since the pattern catches some false positives, e.g. `!` in a string. A real assertion passes only if the comment next to it explains why it's needed, which means the user signed it off. Otherwise it's a fail. Don't remove it yourself, because the rule needs the user's decision.
 
-**Error handling.** If the diff adds async calls, cleanup code (`close`, `dispose`, `stop`, `cancel`), catch blocks, stream subscriptions or `lib/data/` implementations, run the `error-handling-review` skill on `develop...HEAD`. Include its findings in the report. Don't fix them unless the user asks.
+**Error handling.** If the diff adds async calls, cleanup code (`close`, `dispose`, `stop`, `cancel`), catch blocks, stream subscriptions or `lib/data/` implementations, run the `error-handling-review` skill on `$BASE...HEAD`. Include its findings in the report. Don't fix them unless the user asks.
+
+**Changelog.** If the branch has `CHANGELOG.md`:
+
+```bash
+python3 tool/release.py changelog-check $BASE
+```
+
+It prints `unreleased=added` if the branch added entries under `[Unreleased]`, and the branch's `feat` and `fix` commits. It fails if there are such commits and no new entry. Then judge: a change the user of the app can see (a feature, a fix they'd notice, a new requirement or limitation) needs an entry, so it's a fail; report the commits and suggest the entry's wording. A `feat` or `fix` to tooling, tests or docs needs none, so it's a pass with a note saying why. A release or hotfix branch moved `[Unreleased]` into its own section instead, so skip this there; step 2's `check-finish` covers its changelog.
 
 **Rules kept in sync.** `CLAUDE.md` repeats rules from the build plan's "Instructions for Claude" section, and both must say the same thing. If the branch changes the rules in one, check the other changed to match:
 ```bash
-git diff --stat develop...HEAD -- CLAUDE.md 'BLE Heart-Rate Monitor Flutter + Apple Watch Build Plan.md'
+git diff --stat $BASE...HEAD -- CLAUDE.md 'BLE Heart-Rate Monitor Flutter + Apple Watch Build Plan.md'
 ```
 
 ## 8. Branch hygiene
 
-After step 2 the branch contains `develop`, so `develop..HEAD` is exactly what the user is about to merge.
+After step 2 a feature branch contains `$BASE`, and a release or hotfix branch was cut from it, so `$BASE..HEAD` is exactly the branch's own work.
 
 **Secrets.** There are no API keys in this project yet, so this check looks for anything that shouldn't be committed:
 
 ```bash
-git diff develop...HEAD | grep -nE '^\+.*((api[_-]?key|secret|token|password)\s*[:=]\s*["'"'"'][^"'"'"']{8,}|BEGIN [A-Z ]*PRIVATE KEY)' -i
-git diff --name-only --diff-filter=A develop...HEAD | grep -E '\.(jks|keystore|p12|p8|pem|mobileprovision)$|key\.properties$|google-services\.json$|GoogleService-Info\.plist$|\.env$'
+git diff $BASE...HEAD | grep -nE '^\+.*((api[_-]?key|secret|token|password)\s*[:=]\s*["'"'"'][^"'"'"']{8,}|BEGIN [A-Z ]*PRIVATE KEY)' -i
+git diff --name-only --diff-filter=A $BASE...HEAD | grep -E '\.(jks|keystore|p12|p8|pem|mobileprovision)$|key\.properties$|google-services\.json$|GoogleService-Info\.plist$|\.env$'
 ```
 
 Both must print nothing. If either finds something, stop and tell the user which commits contain it. Removing it means rewriting history, which is their decision. Remind them that a secret should be rotated once it has been pushed anywhere.
 
-**Commit messages.** For each commit in `git log --format='%h%x00%B%x00' develop..HEAD`, check:
+**Commit messages.** For each commit in `git log --format='%h%x00%B%x00' $BASE..HEAD`, check:
 - the subject matches `^(feat|fix|refactor|style|docs|test|chore)\(heart_rate_monitor\): Milestone [0-9]+ - .+` and is 50 characters or less;
 - line 2 is blank;
 - no body line is longer than 72 characters.
@@ -312,19 +357,19 @@ Report each problem with the commit. Don't reword the commits yourself.
 
 **WIP commits.**
 ```bash
-git log --format='%h %s' develop..HEAD | grep -iE '\bwip\b|^[0-9a-f]+ (fixup|squash|amend)!|\b(tmp|temp|todo)\b'
+git log --format='%h %s' $BASE..HEAD | grep -iE '\bwip\b|^[0-9a-f]+ (fixup|squash|amend)!|\b(tmp|temp|todo)\b'
 ```
 
 **Leftovers in the diff.** These are added lines only, with generated code excluded:
 ```bash
-git diff develop...HEAD -- '*.dart' ':!*.freezed.dart' ':!*.g.dart' ':!*.pigeon.dart' \
+git diff $BASE...HEAD -- '*.dart' ':!*.freezed.dart' ':!*.g.dart' ':!*.pigeon.dart' \
   | grep -nE '^\+.*(TODO|FIXME|XXX|HACK|\bprint\(|debugPrint\(|debugger\(|\bsolo: true|\bskip: (true|'"'"'))'
 ```
 `print` and `debugPrint` don't belong in app code, and `solo:` or `skip:` in a test hides other tests. Report each match with its file. Some may be intentional, so don't remove them.
 
 **Large files.**
 ```bash
-git diff --name-only --diff-filter=AM develop...HEAD | while read -r f; do [ -f "$f" ] && [ "$(wc -c < "$f")" -gt 1000000 ] && echo "$f"; done
+git diff --name-only --diff-filter=AM $BASE...HEAD | while read -r f; do [ -f "$f" ] && [ "$(wc -c < "$f")" -gt 1000000 ] && echo "$f"; done
 ```
 
 For WIP commits, leftovers and large files, report each one so the user can decide. Don't rewrite commits yourself.
@@ -349,7 +394,7 @@ Then a table with one row per check, giving its status (pass / fixed / fail / in
 - native lints
 - tests (with totals and the seed)
 - Swift tests (with the number of tests)
-- lint plugin
+- lint plugin (with the Python tool tests)
 - coverage of changes
 - iOS release build (say if it passed only after step 6a's retry)
 - Android release build
@@ -358,6 +403,8 @@ Then a table with one row per check, giving its status (pass / fixed / fail / in
 - no assertions
 - error handling
 - rules in sync
+- changelog
+- release version (release and hotfix branches only)
 - secrets
 - commit messages
 - WIP commits
@@ -373,4 +420,4 @@ Then:
 - for each commit you cherry-picked, the original commit and the branches that contain it. Say that merging those branches later won't conflict, and that the user can drop the cherry-pick if they'd rather merge one of those branches first;
 - a reminder: **"If you'd like a review before merging, run `/code-review`."** Don't run it yourself.
 
-Don't push, and don't merge into `develop`.
+Don't push, and don't merge, unless the user's notes ask for the merge.

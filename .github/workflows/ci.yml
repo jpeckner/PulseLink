@@ -109,5 +109,10 @@ jobs:
           dart analyze --fatal-infos --fatal-warnings
           dart test --test-randomize-ordering-seed random
 
+      # Tests for the Python tools in tool/, such as release.py, which the
+      # release skills run. Each builds a throwaway git repository.
+      - name: Test the Python tools
+        run: python3 -m unittest discover -s tool -p '*_test.py'
+
   # Android (Ubuntu) and iOS (macOS, no code signing) build jobs are added in
   # Milestone 8.
