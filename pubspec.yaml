@@ -1,7 +1,7 @@
 name: pulselink
 description: "BLE heart-rate monitor with Apple Watch companion. For learning and fitness use only. Not a medical device."
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+2
 
 environment:
   sdk: ^3.14.0
