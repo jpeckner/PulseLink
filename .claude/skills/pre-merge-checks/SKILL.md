@@ -1,6 +1,6 @@
 ---
 name: pre-merge-checks
-description: Run PulseLink's final checks on the current branch before it is merged into `develop`. Rebases the branch onto `develop` when it's safe, regenerates freezed code and lockfiles and commits the results, finds and removes unused code, fixes formatting, runs every CI check (analyze with all lints, shuffled tests with coverage, the lint plugin's own checks) and the Swift tests, builds iOS and Android release apps and checks no debug-only code is in them, reviews the diff against the no-assertions and error-handling rules, checks the branch's commits for secrets, message format, WIP leftovers and debug prints, and reports pass/fail per check. Use when asked to run pre-merge checks, final checks, "get this branch ready to merge", or "check the branch before I merge it", even if the user doesn't name this skill.
+description: Run PulseLink's final checks on the current branch before it is merged into `develop`. Rebases the branch onto `develop` when it's safe, regenerates freezed code and lockfiles and commits the results, finds and removes unused code, fixes formatting, runs every CI check (analyze with all lints, shuffled tests with coverage, the lint plugin's own checks), builds iOS and Android release apps and checks no debug-only code is in them, runs the Swift tests, reviews the diff against the no-assertions and error-handling rules, checks the branch's commits for secrets, message format, WIP leftovers and debug prints, and reports pass/fail per check. Use when asked to run pre-merge checks, final checks, "get this branch ready to merge", or "check the branch before I merge it", even if the user doesn't name this skill.
 argument-hint: [notes, e.g. "skip sync", "no commits", "skip builds"]
 ---
 
@@ -196,18 +196,7 @@ tool/check_native_lints.sh > "$LOGS/check-native-lints.log" 2>&1
 
 The first runs SwiftLint and the SwiftUI preview check on the hand-written Swift, and detekt (through Gradle) on the hand-written Kotlin, for `CLAUDE.md`'s native-code and preview rules, and the Kotlin unit tests in `android/app/src/test` (through Gradle, on the computer's JVM). It fails on any finding or failing test, and if either linter checked no files or no tests ran. Report the Kotlin test count it prints. The second plants a violation of every rule and fails unless each one reports, so a linter that silently did nothing can't pass. Both download their linter the first time (SwiftLint into `~/.cache/pulselink`, detekt into Gradle's cache), and Gradle needs a JDK: the script uses `JAVA_HOME`, `java` on the `PATH`, or Android Studio's. A failure in either is a fail; report each finding with its file, line and rule. Don't fix findings in code the branch didn't change.
 
-### 5g. Swift tests
-
-CI doesn't run these yet; it runs on Linux until Milestone 8 adds a macOS job. If the branch has `tool/test_swift.sh`, run it in the background, after the Flutter tests:
-
-```bash
-tool/test_swift.sh > "$LOGS/test-swift.log" 2>&1
-tail -5 "$LOGS/test-swift.log"
-```
-
-It runs `ios/RunnerTests` (Swift Testing) on the first available iPhone simulator on the newest iOS runtime, then `ios/PulseLinkWatchTests` on the first available Apple Watch simulator on the newest watchOS runtime. It fails if any test fails, or if either target ran none. It needs the iOS project config that step 3's `tool/regenerate.sh` writes. A failing test is a fail: report each `Test case '...' failed` line. If a failure was caused by this run's commits, fix it and commit the fix; otherwise report it. If no iPhone or Apple Watch simulator is available, skip this check and say so.
-
-### 5h. Coverage of the branch's changes (informational)
+### 5g. Coverage of the branch's changes (informational)
 
 ```bash
 python3 .claude/skills/pre-merge-checks/changed_line_coverage.py coverage/lcov.info
@@ -215,19 +204,33 @@ python3 .claude/skills/pre-merge-checks/changed_line_coverage.py coverage/lcov.i
 
 This lists lines the branch added or changed in `lib/` that no test runs, and changed lib files missing from the coverage report (no test loads them, or they only declare types). It doesn't affect the verdict. Point out uncovered lines in logic: parsers, cubits, data sources. Rendering code reached only through `kReleaseMode` is expected to be uncovered.
 
-## 6. Release builds
+## 6. Release builds and Swift tests
 
-CI doesn't build the apps yet; that comes in Milestone 8. Build both release apps, one after the other, in the background:
+CI doesn't build the apps yet; that comes in Milestone 8. Build both release apps, one after the other, in the background. Build iOS first, before step 6c's Swift tests (see the race below):
 
 ```bash
-flutter build ios --release --no-codesign > "$LOGS/build-ios.log" 2>&1
+flutter build ios --release --no-codesign -v > "$LOGS/build-ios.log" 2>&1
 flutter build apk --release > "$LOGS/build-android.log" 2>&1
 ```
 
-- A failure here usually means native code is broken: Swift, Gradle, Swift Package Manager or a plugin. Show the first error in the log.
+- A failure here usually means native code is broken: Swift, Gradle, Swift Package Manager or a plugin. Show the first error in the log; for iOS, `grep -n -m1 'error:' "$LOGS/build-ios.log"` finds it. The iOS build runs with `-v`, since without it Flutter hides the message that identifies the race below.
 - If `flutter doctor` reports the Android or Xcode toolchain as missing, skip that build and say so.
 
-Then check that no debug-only code is in either binary:
+### 6a. Flutter's Swift Package Manager race
+
+`flutter build ios` rewrites `ios/Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage/Package.swift` twice on every build, while it's already running `xcodebuild` to read build settings: once when it regenerates the plugin package, with the template's default iOS version, and again to raise that to the project's iOS 17.0. Now and then the Xcode build then fails within seconds with `error: input file '.../Package.swift' was modified during the build` and `xcodebuild encountered an error (74)`. That's Flutter's tooling, not the app: the same build passes when run again. It happened most often right after `tool/test_swift.sh`, which is why the Swift tests run after the builds.
+
+If the iOS build fails, check for the race:
+
+```bash
+grep -qE "input file '.*/Package\.swift' was modified during the build" "$LOGS/build-ios.log" && echo race
+```
+
+If it prints `race`, run the same build command once more, logging to `$LOGS/build-ios-retry.log`, and use that run's result. The report then says the iOS release build passed only after a retry for this race, or failed if the retry failed too. Retry once, and only for this message: any other iOS build failure is a fail, so don't rerun it.
+
+### 6b. Release binaries
+
+Check that no debug-only code is in either binary:
 
 ```bash
 python3 .claude/skills/pre-merge-checks/check_release_binary.py \
@@ -246,6 +249,17 @@ python3 .claude/skills/pre-merge-checks/check_release_previews.py \
 ```
 
 Preview code goes inside `#if DEBUG` (see "SwiftUI previews" in `CLAUDE.md`), and step 5f's native lint checks the source. This checks the build: it fails if either binary mentions `PreviewRegistry` or `PreviewProvider`, which Swift keeps for every compiled preview. Find the preview, or the `#if` around it, and report it. Skip this with the iOS build.
+
+### 6c. Swift tests
+
+CI doesn't run these yet; it runs on Linux until Milestone 8 adds a macOS job. If the branch has `tool/test_swift.sh`, run it in the background, after the release builds, not before them (see step 6a):
+
+```bash
+tool/test_swift.sh > "$LOGS/test-swift.log" 2>&1
+tail -5 "$LOGS/test-swift.log"
+```
+
+It runs `ios/RunnerTests` (Swift Testing) on the first available iPhone simulator on the newest iOS runtime, then `ios/PulseLinkWatchTests` on the first available Apple Watch simulator on the newest watchOS runtime. It fails if any test fails, or if either target ran none. It needs the iOS project config that step 3's `tool/regenerate.sh` writes. A failing test is a fail: report each `Test case '...' failed` line. If a failure was caused by this run's commits, fix it and commit the fix; otherwise report it. If no iPhone or Apple Watch simulator is available, skip this check and say so.
 
 ## 7. Project rules
 
@@ -337,7 +351,7 @@ Then a table with one row per check, giving its status (pass / fixed / fail / in
 - Swift tests (with the number of tests)
 - lint plugin
 - coverage of changes
-- iOS release build
+- iOS release build (say if it passed only after step 6a's retry)
 - Android release build
 - debug code in release
 - previews in release
