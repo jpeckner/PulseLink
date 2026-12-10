@@ -6,7 +6,9 @@ argument-hint: [notes, e.g. "skip checks"]
 
 # Finish a release or hotfix
 
-Merge a checked release or hotfix into `main`, tag it, and merge it back, so `develop` gets its fixes and its version. docs/git-workflow.md's "Releases" and "Hotfixes" sections describe the whole process; this skill is its second half. **It never pushes**: the user pushes `main`, `develop` and the tag.
+Merge a checked release or hotfix into `main`, tag it, and merge it back, so `develop` gets its fixes and its version. docs/git-workflow.md's "Releases" and "Hotfixes" sections describe the whole process; this skill is its second half.
+
+`tool/release.py` does every step: the checks, the dated entry and its commit, the merges, the tag, the changelog and version resolution, the analyze and tests after, the branch deletion, and the push commands. Your part is running the pre-merge checks and asking the user. **Never merge, tag, resolve `CHANGELOG.md` or `pubspec.yaml`, or push by hand.**
 
 ## Input
 
@@ -14,105 +16,49 @@ Arguments: `$ARGUMENTS`
 
 Anything given is a note from the user, and notes override this skill's defaults, e.g. "skip checks" (when they've just run). Run it on the release or hotfix branch itself.
 
-## Ground rules
-
-- `tool/release.py` does the mechanical parts; its docstring lists its commands.
-- Stage files by path, never with `git add -A`, `git add .` or `git commit -a`.
-- Commit messages follow `.gitmessage` and the branch's commits: `<type>(heart_rate_monitor): Milestone <N> - <topic>`, with `<N>` from the branch's latest commit, a subject of 50 characters or less (measure it), a bullet body wrapped at 72, and `[AI-Generated 100% Claude <model>]` at the end. Don't add a `Co-Authored-By` line. Merge commits keep git's default message.
-- **Ask before merging into `main`,** every time, even when the user asked to finish the release: step 4's question is that ask.
-- Never push, force anything, or delete a branch with `-D`. If a merge goes wrong before it's committed, `git merge --abort` and stop.
-
-## 1. Check the branch
+## 1. Prepare
 
 ```bash
-git remote | grep -qx origin && git fetch origin --prune --tags
-python3 tool/release.py check-finish
+python3 tool/release.py finish-prepare --ai-model "Claude <model>"
 ```
 
-It prints `kind`, `branch`, `tag` and `version` (`X.Y.Z+N`), and fails with `error:` lines if:
-- the branch isn't `release/X.Y.Z` or `hotfix/X.Y.Z`, or the working tree isn't clean;
-- `pubspec.yaml`'s version isn't `X.Y.Z`, or its build number isn't higher than every build on `main` and the tags;
-- `CHANGELOG.md` has no non-empty `[X.Y.Z]` section, or no `[X.Y.Z]` link at the bottom;
-- the tag already exists;
-- the branch doesn't contain `main`: a hotfix landed after this release was cut.
+It fetches, checks the branch is ready (its version, build number, changelog entry and requirements, no tag yet, contains `main`, `main` and `develop` not behind `origin`), then dates the entry today and commits that. It prints `kind`, `branch`, `tag` and `version`.
 
-Stop on any error and report it, except these two, which you can offer to fix (ask first):
-- **Doesn't contain `main`:** merge it in, `git merge --no-ff main`, resolving conflicts as in step 6. Then run `check-finish` again.
-- **Build number not higher:** `python3 tool/release.py set-version X.Y.Z+$(python3 tool/release.py next-build)`, committed as `chore(heart_rate_monitor): Milestone <N> - build <N>`.
+On `error:` lines (exit 1), stop and report them, except these two, which you can offer to fix (ask first):
+- **Doesn't contain `main`** (a hotfix landed after the cut): `git merge --no-ff --no-commit main`, then `python3 tool/release.py changelog-merge main`, and `git add CHANGELOG.md`. If anything else conflicts, list it and ask. Commit with `git commit --no-edit`, then rerun `finish-prepare`.
+- **Build number not higher:** `python3 tool/release.py set-version X.Y.Z+$(python3 tool/release.py next-build)`, then `python3 tool/pre_merge.py commit --type chore --topic "build <N>" --bullet "Raise the build number to <N>, above every build that has shipped." --ai-model "Claude <model>" pubspec.yaml`, and rerun `finish-prepare`.
 
-Also check `main` and `develop` aren't behind `origin`: `git rev-list --count main..origin/main` and the same for `develop` must print `0`. If either is behind, stop: the user pulls first.
+A branch `main` or `develop` behind `origin` means the user pulls first. A release refused because a hotfix is open waits for it: finish the hotfix first, which merges its fix into the release, then rerun `finish-prepare` here.
 
-## 2. Date the changelog entry
+## 2. Pre-merge checks
 
-The entry is dated when the release ships:
+Run the `pre-merge-checks` skill on the branch, unless the user's notes say to skip it. If it reports **not ready**, stop and give its report.
 
-```bash
-python3 tool/release.py changelog-date <X.Y.Z> $(date +%F)
-```
+## 3. Ask to go ahead
 
-If it says the date changed, commit `CHANGELOG.md`: `docs(heart_rate_monitor): Milestone <N> - release date`.
-
-## 3. Pre-merge checks
-
-Run the `pre-merge-checks` skill on the branch, unless the user's notes say to skip it. It knows release and hotfix branches: it doesn't rebase them, checks they contain `main`, and reviews only their own commits. If it reports **not ready**, stop and give its report.
-
-## 4. Ask to go ahead
-
-Ask the user, in one question, showing:
+**Ask before merging into `main`, every time,** even when the user asked to finish the release. One question, showing:
 - the branch, version and build number, and the tag it will get;
 - the pre-merge verdict;
-- what will happen: merge into `main`, tag `vX.Y.Z`, merge into `develop` (and, for a hotfix, into the open release branch, naming it), delete the branch.
+- what happens next: merge into `main`, tag `vX.Y.Z`, merge into `develop` (and, for a hotfix, into the open release branch, naming it: `git branch --list 'release/*'`, ignoring `-OLD` ones), delete the branch;
+- whether the manual test plan (`docs/test-plan.md`) passed on real devices with release builds of this branch. If not, suggest finishing after it has.
 
-Also ask whether the manual test plan (`docs/test-plan.md`) passed on real devices with release builds of this branch; if not, suggest finishing after it has. Go on only on a clear yes.
+Go on only on a clear yes.
 
-## 5. Merge into `main` and tag
-
-```bash
-git switch main
-git merge --no-ff <branch>
-python3 tool/release.py notes <X.Y.Z> > "$SCRATCH/notes-<X.Y.Z>.md"
-git tag -a v<X.Y.Z> -F <(printf 'PulseLink %s (build %s)\n\n' <X.Y.Z> <N>; cat "$SCRATCH/notes-<X.Y.Z>.md")
-```
-
-(`$SCRATCH` is your scratchpad directory.) The merge can't conflict, since step 1 checked the branch contains `main`; if it does, abort and stop. The annotated tag goes on the merge commit, and its message is the changelog entry. Check with `git describe --exact-match HEAD`, which must print `v<X.Y.Z>`.
-
-## 6. Merge back
+## 4. Merge, tag and merge back
 
 ```bash
-git switch develop
-git merge --no-ff --no-commit <branch>
-python3 tool/release.py changelog-merge <branch>
+python3 tool/release.py finish-merge --confirmed --notes-out "$SCRATCH/notes-<X.Y.Z>.md"
 ```
 
-For a hotfix, also merge it into the open release branch, if there is one (`git branch --list 'release/*'`, ignoring `-OLD` ones), the same way, so the release doesn't ship without the fix.
+(`$SCRATCH` is your scratchpad directory.) It merges into `main` with `--no-ff` and tags the merge `vX.Y.Z` with the changelog entry. Then it merges back into `develop` (and a hotfix into the open release), rebuilding `CHANGELOG.md` from both sides and their merge base, since git's own merge of it can put new `[Unreleased]` entries inside the released section without a conflict. It sets `pubspec.yaml`'s version: the branch's into `develop`, and the release's name with a higher build number into a release. If the merge brought code into `develop`, it runs analyze and the tests there. Last, it deletes the branch and prints the push commands.
 
-**Always rebuild `CHANGELOG.md`** with `changelog-merge`, whether or not git reported a conflict there. Git's own merge of it can't be trusted: when the target branch added `[Unreleased]` entries after the cut, it either conflicts or, worse, puts them inside the released section without a conflict. `changelog-merge` rebuilds the file from both sides and their merge base: every section from both, newest first (the merged-in branch's copy wins where both have one), only the `[Unreleased]` entries added since the cut, and the links at the bottom, so `[Unreleased]` compares from the newest release. Read the result, then `git add CHANGELOG.md`.
+- **Exit 0:** done.
+- **Exit 2:** a merge needed a person. If it's `main`'s, nothing changed. If it's a merge back, it aborted that merge: `main` is merged and tagged, and the branch is kept. Report the conflicting files and ask whether to resolve them by hand: `git merge --no-ff --no-commit <branch>`, then `python3 tool/release.py changelog-merge <branch>`, and resolve the rest. Then `git branch -d <branch>`.
+- **Exit 4:** merged, but analyze or the tests failed on `develop` afterwards: the fix and `develop`'s newer code disagree. Report the output.
 
-Then resolve any other conflicts:
-- **`pubspec.yaml`:** into `develop`, take the branch's version: `develop` always carries the latest released version, so the next cut counts from it. Into an open release branch, keep the release's version name, with a build number higher than the hotfix's: `python3 tool/release.py next-build` after the hotfix is tagged.
-- **Anything else** means the target changed code the release also fixed. Stop, list the files and ask whether to resolve them or abort with `git merge --abort`.
-
-Check `git diff --cached --stat` shows what you expect, then `git commit --no-edit`.
-
-If the merge brought code changes into `develop` (the release had fixes, or anything conflicted), run `flutter analyze --fatal-infos --fatal-warnings` and `flutter test` there, with `export PATH="$HOME/development/flutter/bin:$PATH"` first. A failure means the fix and `develop`'s newer code disagree; report it.
-
-## 7. Delete the branch
-
-```bash
-git branch -d <branch>
-```
-
-`-d` refuses if it isn't merged; if it refuses, stop and say so. If `origin` has the branch, tell the user to delete it there when they push.
-
-## 8. Report
+## 5. Report
 
 - The merge commits on `main` and `develop` (and the release branch, for a hotfix), the tag, and the version and build number.
-- Any conflicts and how you resolved them, and the analyze and test results if you ran them.
-- How far each branch is ahead of `origin`, and the commands for the user to run:
-  ```bash
-  git push origin main develop v<X.Y.Z>
-  ```
-  plus `git push origin --delete <branch>` if `origin` had it.
-- The release notes, from `python3 tool/release.py notes <X.Y.Z>`, ready to paste into a GitHub release once the tag is pushed (`gh release create v<X.Y.Z> --notes-file <file>`). Don't create the release yourself; it's public.
-
-Don't push.
+- Anything that needed a person and how it was resolved, and the analyze and test results if it ran them.
+- How far each branch is ahead of `origin`, and the push commands it printed, in their own code blocks.
+- The release notes file, for `gh release create` once the tag is pushed. Don't create the release yourself; it's public.

@@ -3,19 +3,43 @@
 # SPDX-License-Identifier: MIT
 # See the LICENSE file in the project root for the full license text.
 
-"""The mechanical half of cutting and finishing releases and hotfixes.
+"""Cutting and finishing releases and hotfixes, as deterministically as
+possible.
 
 The `cut-release-or-hotfix` and `finish-release-or-hotfix` skills
 (`.claude/skills/`) run this; docs/git-workflow.md's "Releases" and
-"Hotfixes" sections describe the process. It never commits, merges, tags or
-pushes: it checks, computes and edits files, and the skills do the rest.
+"Hotfixes" sections describe the process. Claude only writes the changelog
+entry's wording and asks the user before anything reaches `main`. This
+script commits, merges and tags, but never pushes.
 
-Usage:
+The whole flow:
+  release.py cut <release|hotfix> <X.Y.Z> [--accept-warnings]
+      Fetches, checks the cut can start (as `plan`), cuts the branch, sets
+      the version, moves [Unreleased] into a new section, updates the
+      README's status version, and prints what the entry still needs: the
+      history since the last release, the requirements from the code, and
+      docs that mention the previous version. Exits 3 on warnings until
+      rerun with --accept-warnings.
+  release.py commit-cut --ai-model <name> [<doc> ...]
+      Checks only the version, changelog, README and the named docs
+      changed and the entry is complete, then commits them.
+  release.py verify-config
+      Checks the iOS build config carries pubspec.yaml's version.
+  release.py finish-prepare --ai-model <name>
+      Fetches, checks the branch (as `check-finish`) and that main and
+      develop aren't behind origin, and dates and commits the entry.
+  release.py finish-merge --confirmed [--notes-out <file>]
+      Only after the user said yes: merges into main, tags vX.Y.Z with the
+      entry, merges back into develop (and a hotfix into an open release),
+      resolving the changelog and version, runs analyze and tests there if
+      code came with it, deletes the branch, and prints the push commands.
+
+Its parts:
   release.py suggest <release|hotfix>
       The next patch, minor and major versions, and which fit the kind.
   release.py plan <release|hotfix> <X.Y.Z>
       Checks a cut can start here (branch, clean tree, not behind origin,
-      no other release or hotfix open, a version higher than the last one)
+      no other branch of the same kind open, a version higher than the last one)
       and prints the branch name and the next build number.
   release.py set-version <X.Y.Z+N>
       Sets `version:` in pubspec.yaml.
@@ -33,6 +57,12 @@ Usage:
       Whether the branch added to [Unreleased], and its feat and fix commits.
   release.py check-finish
       Checks the current release or hotfix branch is ready to finish.
+  release.py history [<since>]
+      Merges and feat and fix commits since a tag (default: the latest).
+  release.py requirements
+      The minimum iOS, watchOS and Android versions, from the projects.
+  release.py stale-docs <X.Y.Z>
+      Lines in the docs (not the changelog or learning log) that mention it.
   release.py notes <X.Y.Z>
       Prints CHANGELOG.md's [X.Y.Z] section, for the GitHub release.
   release.py next-build
@@ -42,7 +72,8 @@ Branches whose names end in `-OLD` were set aside (see "Shelving" in
 docs/git-workflow.md), so they don't count as open releases, and their
 build numbers never shipped.
 
-Exit codes: 0 ok (warnings may be printed), 1 a check failed, 2 bad usage.
+Exit codes: 0 ok, 1 a check failed, 2 bad usage or a merge needs a person,
+3 warnings to accept, 4 merged but analyze or tests failed after.
 """
 
 from __future__ import annotations
@@ -62,6 +93,11 @@ SECTION = re.compile(r"^## \[([^\]]+)\]")
 LINK = re.compile(r"^\[([^\]]+)\]: (\S+)\s*$")
 REPO_URL = re.compile(r"^(https://github\.com/[^/]+/[^/]+)/")
 COMMIT_TYPE = re.compile(r"^(feat|fix)\(")
+SCOPE = "heart_rate_monitor"
+MILESTONE = re.compile(r"Milestone (\d+) - ")
+ANDROID_RELEASES = {31: "12", 32: "12L", 33: "13", 34: "14", 35: "15", 36: "16"}
+# Paths whose changes in a merge back aren't code, so need no analyze or tests.
+NOT_CODE = re.compile(r"(\.md$|^docs/|^pubspec\.yaml$|^CHANGELOG\.md$)")
 
 
 @dataclass(frozen=True, order=True)
@@ -111,6 +147,14 @@ def is_ancestor(ancestor: str, descendant: str) -> bool:
     return subprocess.run(
         ["git", "merge-base", "--is-ancestor", ancestor, descendant], capture_output=True
     ).returncode == 0
+
+
+def missing_from_main(ref: str = "HEAD") -> list[str]:
+    """main's commits that ref lacks, other than its merge commits. Those
+    merge a release or hotfix into main, and stay on main: develop gets the
+    same work by merging the branch itself, so a release cut from develop
+    never contains them."""
+    return git("rev-list", "--no-merges", f"{ref}..main", check=False).splitlines()
 
 
 def pubspec_version(ref: str | None = None) -> tuple[Version, int] | None:
@@ -216,10 +260,13 @@ def plan(kind: str, version_text: str) -> tuple[list[str], list[str], list[str]]
             errors.append(f"{base} is {behind} commit(s) behind origin/{base}; pull first.")
 
     branch = f"{kind}/{version}"
-    others = open_branches()
+    # One release and one hotfix may be open at once, so an urgent fix
+    # needn't wait for a release in testing; finishing the hotfix merges it
+    # into the release. Two of the same kind may not.
+    others = [ref for ref in open_branches() if ref.split("/")[-2] == kind]
     if others:
         errors.append(
-            "Another release or hotfix is open: " + ", ".join(others)
+            f"Another {kind} is open: " + ", ".join(others)
             + ". Finish it, or rename it with an -OLD suffix if it's abandoned."
         )
     if ref_exists(f"refs/heads/{branch}") or ref_exists(f"refs/remotes/origin/{branch}"):
@@ -517,15 +564,501 @@ def check_finish() -> tuple[list[str], list[str]]:
             errors.append(f"CHANGELOG.md has no [{version}] section.")
         elif not notes(str(version), path):
             errors.append(f"CHANGELOG.md's [{version}] section is empty.")
+        elif kind == "release":
+            errors += requirement_errors(notes(str(version), path))
         if not any((m := LINK.match(line)) and m.group(1) == str(version) for line in lines):
             errors.append(f"CHANGELOG.md has no [{version}] link at the bottom.")
 
     if ref_exists(f"refs/tags/v{version}"):
         errors.append(f"The tag v{version} already exists.")
-    if ref_exists("main") and not is_ancestor("main", "HEAD"):
+    if ref_exists("main") and missing_from_main():
         errors.append("The branch doesn't contain main: merge main into it first (a hotfix landed).")
     info += [f"kind={kind}", f"branch={branch}", f"tag=v{version}"]
     return errors, info
+
+
+def milestone() -> str:
+    """The milestone number in the latest commit subject that has one."""
+    for subject in git("log", "-50", "--format=%s", check=False).splitlines():
+        match = MILESTONE.search(subject)
+        if match:
+            return match.group(1)
+    raise Failed("No recent commit says `Milestone <N> - `, so the commit can't be named.")
+
+
+def wrap_bullet(text: str) -> list[str]:
+    import textwrap
+    # No breaks at hyphens, which would split names like finish-merge.
+    return textwrap.wrap(text, width=72, initial_indent="- ", subsequent_indent="  ",
+                         break_on_hyphens=False, break_long_words=False)
+
+
+def commit(paths: list[str], kind: str, topic: str, bullets: list[str], ai_model: str) -> str:
+    """Commits exactly these paths with a message in .gitmessage's format, and
+    returns the new commit's short hash."""
+    subject = f"{kind}({SCOPE}): Milestone {milestone()} - {topic}"
+    if len(subject) > 50:
+        raise Failed(f"The subject {subject!r} is {len(subject)} characters; the limit is 50.")
+    if not ai_model.strip():
+        raise Failed("--ai-model is required, such as 'Claude Opus'.")
+    body = [line for bullet in bullets for line in wrap_bullet(bullet)]
+    message = "\n".join([subject, "", *body, "", f"[AI-Generated 100% {ai_model.strip()}]"]) + "\n"
+    git("add", "--", *paths)
+    result = subprocess.run(["git", "commit", "-q", "-F", "-"], input=message, text=True,
+                            capture_output=True)
+    if result.returncode != 0:
+        raise Failed(f"git commit failed: {result.stderr.strip() or result.stdout.strip()}")
+    return git("rev-parse", "--short", "HEAD")
+
+
+def changed_paths() -> list[str]:
+    """Paths `git status` reports, untracked ones included."""
+    # -z: unquoted paths, and a rename's new path first with its old one as
+    # the next entry, which is skipped. git() strips output, which would eat
+    # the first entry's leading status space, so this runs git directly.
+    result = subprocess.run(["git", "status", "--porcelain", "-z", "--untracked-files=all"],
+                            capture_output=True, text=True, check=False)
+    entries = result.stdout.split("\0")
+    paths = []
+    i = 0
+    while i < len(entries):
+        entry = entries[i]
+        if len(entry) > 3:
+            paths.append(entry[3:])
+            if entry[0] in "RC":
+                i += 1
+        i += 1
+    return paths
+
+
+def history(since: str | None = None) -> list[str]:
+    tags = release_tags()
+    since = since or (tags[-1][1] if tags else None)
+    span = f"{since}..HEAD" if since else "HEAD"
+    merges = [line for line in git("log", "--first-parent", "--merges", "--format=%h %s", span).splitlines()
+              if not re.search(r"Merge branch '(release|hotfix)/", line)]
+    changes = [line for line in git("log", "--no-merges", "--format=%h %s", span).splitlines()
+               if COMMIT_TYPE.match(line.split(" ", 1)[-1])]
+    lines = [f"Since {since or 'the first commit'}:", "", "Merges:"]
+    lines += [f"  {line}" for line in merges] or ["  (none)"]
+    lines += ["", "feat and fix commits:"]
+    lines += [f"  {line}" for line in changes] or ["  (none)"]
+    return lines
+
+
+def deployment_targets() -> dict[str, str]:
+    """The minimum versions the projects set: iOS, watchOS and Android's
+    minSdk. A value that differs between targets is reported as such."""
+    found: dict[str, str] = {}
+    pbxproj = Path("ios/Runner.xcodeproj/project.pbxproj")
+    if pbxproj.exists():
+        text = pbxproj.read_text()
+        for key, name in (("IPHONEOS_DEPLOYMENT_TARGET", "ios"), ("WATCHOS_DEPLOYMENT_TARGET", "watchos")):
+            values = set(re.findall(rf"{key} = ([0-9.]+);", text))
+            if len(values) == 1:
+                found[name] = values.pop()
+            elif values:
+                found[name] = "differs: " + ", ".join(sorted(values))
+    gradle = Path("android/app/build.gradle.kts")
+    if gradle.exists():
+        match = re.search(r"^\s*minSdk\s*=\s*(\d+)", gradle.read_text(), re.MULTILINE)
+        if match:
+            found["android"] = match.group(1)
+    return found
+
+
+def requirements() -> list[str]:
+    targets = deployment_targets()
+    lines = []
+    if "ios" in targets or "watchos" in targets:
+        phone = f"iPhone with iOS {targets.get('ios', '?')} or later"
+        watch = f"Apple Watch with watchOS {targets['watchos']} or later" if "watchos" in targets else ""
+        lines.append(f"- {phone}" + (f"; {watch}." if watch else "."))
+    if "android" in targets:
+        api = int(targets["android"])
+        release = ANDROID_RELEASES.get(api, "?")
+        lines.append(f"- Android phone with Android {release} (API {api}) or later.")
+    return lines
+
+
+def requirement_errors(section: str) -> list[str]:
+    """What a release section's Requirements say that the projects don't."""
+    targets = deployment_targets()
+    errors = []
+    for key, label in (("ios", "iOS"), ("watchos", "watchOS")):
+        if key in targets and f"{label} {targets[key]} or later" not in section:
+            errors.append(f"The changelog entry doesn't say {label} {targets[key]} or later, "
+                          "as the Xcode project requires.")
+    if "android" in targets and f"(API {targets['android']})" not in section:
+        errors.append(f"The changelog entry doesn't say API {targets['android']}, "
+                      "as android/app/build.gradle.kts's minSdk requires.")
+    return errors
+
+
+def stale_docs(previous: str) -> list[str]:
+    if not previous:
+        return []
+    # Whole version numbers only: 1.0.0 isn't in 11.0.0 or 1.0.01.
+    pattern = r"(^|[^0-9.])" + re.escape(previous).replace("\\.", "[.]") + r"([^0-9]|$)"
+    return git("grep", "-nE", pattern, "--", "*.md", ":!CHANGELOG.md", ":!docs/learning-log.md",
+               ":!.claude/**", check=False).splitlines()
+
+
+def readme_status(version: str, path: Path = Path("README.md")) -> bool:
+    """Sets the version in README.md's Status section ("Version X.Y.Z ...");
+    returns False if the section has no such sentence."""
+    if not path.exists():
+        return False
+    text = path.read_text()
+    match = re.search(r"^## Status\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
+    if match is None:
+        return False
+    section = match.group(1)
+    new_section, count = re.subn(r"\bVersion \d+\.\d+\.\d+\b", f"Version {version}", section, count=1)
+    if count == 0:
+        return False
+    path.write_text(text[:match.start(1)] + new_section + text[match.end(1):])
+    return True
+
+
+def parse_info(lines: list[str]) -> dict[str, str]:
+    return dict(line.split("=", 1) for line in lines if "=" in line)
+
+
+def fetch() -> None:
+    if "origin" in git("remote").splitlines():
+        git("fetch", "-q", "origin", "--prune", "--tags", check=False)
+
+
+def cut(kind: str, version_text: str, date: str, accept_warnings: bool) -> int:
+    fetch()
+    errors, warnings, info_lines = plan(kind, version_text)
+    for line in errors:
+        print(f"error: {line}")
+    for line in warnings:
+        print(f"warning: {line}")
+    if errors:
+        return 1
+    if warnings and not accept_warnings:
+        print("Show the user each warning; rerun with --accept-warnings if they want this version.")
+        return 3
+    info = parse_info(info_lines)
+    git("switch", "-q", "-c", info["branch"])
+    set_version(info["version"])
+    cut_warnings = changelog_cut(version_text, date)
+    readme = readme_status(version_text)
+    print("\n".join(info_lines))
+    print(f"Cut {info['branch']} from {info['base']} at {git('rev-parse', '--short', 'HEAD')}.")
+    print(f"pubspec.yaml: version: {info['version']}")
+    print(f"CHANGELOG.md: [Unreleased] moved into [{version_text}] - {date}")
+    print("README.md: " + ("Status version set" if readme else
+                           "no `Version X.Y.Z` sentence in its Status section; write one"))
+    print("")
+    if cut_warnings:
+        print("The [Unreleased] section was empty, so write the entry from this history:")
+        print("\n".join(history(info.get("previous_tag") or None)))
+        print("")
+    print("Requirements, from the projects:")
+    print("\n".join(requirements()) or "  (none found)")
+    print("")
+    stale = stale_docs(info.get("previous", ""))
+    print(f"Docs that mention {info.get('previous') or 'the previous version'}:")
+    print("\n".join(f"  {line}" for line in stale) or "  (none)")
+    return 0
+
+
+def release_branch() -> tuple[str, str, Version]:
+    branch = git("branch", "--show-current")
+    match = re.match(r"^(release|hotfix)/(.+)$", branch)
+    version = Version.parse(match.group(2)) if match else None
+    if match is None or version is None:
+        raise Failed(f"{branch or 'A detached HEAD'} isn't a release/X.Y.Z or hotfix/X.Y.Z branch.")
+    return branch, match.group(1), version
+
+
+def commit_cut(ai_model: str, docs: list[str]) -> int:
+    branch, kind, version = release_branch()
+    allowed = {"pubspec.yaml", "CHANGELOG.md", "README.md", *docs}
+    changed = changed_paths()
+    unexpected = [path for path in changed if path not in allowed]
+    if unexpected:
+        print("error: Only the version, changelog, README and named docs may change in a cut; "
+              "also changed: " + ", ".join(unexpected))
+        return 1
+    current = pubspec_version()
+    if current is None or current[0] != version:
+        print(f"error: pubspec.yaml's version isn't {version}.")
+        return 1
+    body = notes(str(version))
+    errors = []
+    if not body:
+        errors.append(f"CHANGELOG.md's [{version}] section is empty.")
+    if kind == "release":
+        for heading in ("### Requirements", "### Known limitations"):
+            if heading not in body:
+                errors.append(f"CHANGELOG.md's [{version}] section has no `{heading}`.")
+        errors += requirement_errors(body)
+    for line in errors:
+        print(f"error: {line}")
+    if errors:
+        return 1
+    base = KINDS[kind]
+    had_entries = bool(unreleased_body(git("show", f"{git('merge-base', base, 'HEAD')}:CHANGELOG.md",
+                                           check=False)))
+    bullets = [
+        f"Set the version to {current[0]}+{current[1]}, with the next unused build number.",
+        (f"Move the Unreleased changelog entries into {version}'s section" if had_entries
+         else f"Write {version}'s changelog entry")
+        + (", with its requirements and known limitations." if kind == "release" else "."),
+    ]
+    if "README.md" in changed:
+        bullets.append(f"Update the README's status to {version}.")
+    other_docs = [path for path in changed if path in docs]
+    if other_docs:
+        bullets.append("Update " + ", ".join(other_docs) + f" for {version}.")
+    sha = commit([path for path in changed], "chore", f"v{version}", bullets, ai_model)
+    print(f"Committed {sha}: v{version} on {branch}.")
+    return 0
+
+
+def flutter_env() -> dict[str, str]:
+    import os
+    env = dict(os.environ)
+    env["PATH"] = f"{Path.home() / 'development/flutter/bin'}:{env.get('PATH', '')}"
+    return env
+
+
+def verify_config() -> int:
+    current = pubspec_version()
+    if current is None:
+        print("error: pubspec.yaml has no valid version.")
+        return 1
+    result = subprocess.run(["flutter", "build", "ios", "--config-only"], capture_output=True,
+                            text=True, env=flutter_env())
+    if result.returncode != 0:
+        print("error: flutter build ios --config-only failed:")
+        print(result.stdout[-2000:] + result.stderr[-2000:])
+        return 1
+    config = Path("ios/Flutter/Generated.xcconfig").read_text()
+    found = dict(re.findall(r"^(FLUTTER_BUILD_(?:NAME|NUMBER))=(.*)$", config, re.MULTILINE))
+    expected = {"FLUTTER_BUILD_NAME": str(current[0]), "FLUTTER_BUILD_NUMBER": str(current[1])}
+    for key, value in expected.items():
+        print(f"{key}={found.get(key, '(missing)')}")
+    if any(found.get(key) != value for key, value in expected.items()):
+        print(f"error: the iOS config doesn't carry {current[0]}+{current[1]}.")
+        return 1
+    return 0
+
+
+def hotfix_first() -> list[str]:
+    """Refuses to finish a release while a hotfix is open. Finishing the
+    release first would put main on X.Y.Z, and the hotfix would then take
+    main back to an older version. The pre-merge checks don't use this:
+    testing a release can go on meanwhile."""
+    branch = git("branch", "--show-current")
+    if not branch.startswith("release/"):
+        return []
+    hotfixes = [ref for ref in open_branches() if ref.split("/")[-2] == "hotfix"]
+    if not hotfixes:
+        return []
+    return [f"{', '.join(hotfixes)} is open: finish it first, which merges its fix into this release."]
+
+
+def finish_prepare(ai_model: str, date: str) -> int:
+    fetch()
+    errors, info_lines = check_finish()
+    errors += hotfix_first()
+    for ref in ("main", "develop"):
+        if ref_exists(f"origin/{ref}") and ref_exists(ref):
+            behind = git("rev-list", "--count", f"{ref}..origin/{ref}")
+            if behind != "0":
+                errors.append(f"{ref} is {behind} commit(s) behind origin/{ref}; the user pulls first.")
+    for line in errors:
+        print(f"error: {line}")
+    if errors:
+        return 1
+    info = parse_info(info_lines)
+    version = info["tag"][1:]
+    if changelog_date(version, date):
+        sha = commit(["CHANGELOG.md"], "docs", "release date",
+                     [f"Date {version}'s changelog entry {date}, the day it's released."], ai_model)
+        print(f"Committed {sha}: dated {version}'s entry {date}.")
+    else:
+        print(f"CHANGELOG.md: [{version}] already dated {date}.")
+    print("\n".join(info_lines))
+    return 0
+
+
+def merge_version_file(target_version: str, branch: str) -> bool:
+    """Resolves pubspec.yaml in a merge of branch into HEAD: sets the version
+    line on all three sides to target_version, then merges the rest, so
+    other changes (a dependency added on either side) survive. Returns
+    False if the rest conflicts."""
+    import tempfile
+    base = git("merge-base", "HEAD", branch)
+    sides = []
+    with tempfile.TemporaryDirectory() as folder:
+        for name, ref in (("ours", "HEAD"), ("base", base), ("theirs", branch)):
+            text = git("show", f"{ref}:pubspec.yaml", check=False) + "\n"
+            text = VERSION_LINE.sub(f"version: {target_version}", text, count=1)
+            path = Path(folder) / name
+            path.write_text(text)
+            sides.append(str(path))
+        result = subprocess.run(["git", "merge-file", "-p", *sides], capture_output=True, text=True)
+    if result.returncode != 0:
+        return False
+    Path("pubspec.yaml").write_text(result.stdout)
+    return True
+
+
+def merge_back(branch: str, target: str, kind: str, version: Version, build: int) -> tuple[str, list[str]]:
+    """Merges branch into target. Returns (commit, code paths it brought);
+    raises Failed after aborting the merge if anything needs a person."""
+    git("switch", "-q", target)
+    subprocess.run(["git", "merge", "--no-ff", "--no-commit", branch], capture_output=True, text=True)
+    if not git("rev-parse", "-q", "--verify", "MERGE_HEAD", check=False):
+        raise Failed(f"git merge of {branch} into {target} didn't start.")
+
+    merge_base = git("merge-base", "HEAD", branch)
+    Path("CHANGELOG.md").write_text(changelog_merge(
+        git("show", "HEAD:CHANGELOG.md"), git("show", f"{branch}:CHANGELOG.md"),
+        git("show", f"{merge_base}:CHANGELOG.md", check=False)))
+    git("add", "CHANGELOG.md")
+
+    if target == "develop":
+        target_version = f"{version}+{build}"
+    else:
+        ours = pubspec_version("HEAD")
+        if ours is None:
+            git("merge", "--abort", check=False)
+            raise Failed(f"{target}'s pubspec.yaml has no valid version.")
+        # The release keeps its version name, with a build number above the
+        # hotfix's, which has just shipped.
+        target_version = f"{ours[0]}+{ours[1] if ours[1] > build else highest_build() + 1}"
+    if not merge_version_file(target_version, branch):
+        git("merge", "--abort", check=False)
+        raise Failed(f"pubspec.yaml conflicts beyond the version in {target}; merge by hand.")
+    git("add", "pubspec.yaml")
+
+    conflicts = git("diff", "--name-only", "--diff-filter=U").splitlines()
+    if conflicts:
+        git("merge", "--abort", check=False)
+        raise Failed(f"Merging {branch} into {target} conflicts in " + ", ".join(conflicts)
+                     + f": {target} changed code the {kind} also changed. Aborted; merge by hand.")
+    git("commit", "-q", "--no-edit")
+    code = [path for path in git("diff", "--name-only", "HEAD^1", "HEAD").splitlines()
+            if not NOT_CODE.search(path)]
+    return git("rev-parse", "--short", "HEAD"), code
+
+
+def verify_code() -> list[str]:
+    """Runs analyze and the tests; returns what failed."""
+    failed = []
+    for command in (["flutter", "analyze", "--fatal-infos", "--fatal-warnings"],
+                    ["flutter", "test"]):
+        result = subprocess.run(command, capture_output=True, text=True, env=flutter_env())
+        status = "passed" if result.returncode == 0 else "FAILED"
+        print(f"{' '.join(command)}: {status}")
+        if result.returncode != 0:
+            failed.append(" ".join(command))
+            print((result.stdout + result.stderr)[-3000:])
+    return failed
+
+
+def finish_merge(confirmed: bool, notes_out: str | None) -> int:
+    if not confirmed:
+        print("error: pass --confirmed only after the user said yes to merging into main.")
+        return 1
+    errors, info_lines = check_finish()
+    errors += hotfix_first()
+    for line in errors:
+        print(f"error: {line}")
+    if errors:
+        return 1
+    branch, kind, version = release_branch()
+    current = pubspec_version()
+    if current is None:
+        return 1
+    build = current[1]
+    on_origin = ref_exists(f"refs/remotes/origin/{branch}")
+    entry = notes(str(version))
+    import tempfile
+    notes_path = Path(notes_out) if notes_out else Path(tempfile.gettempdir()) / f"pulselink-notes-{version}.md"
+
+    git("switch", "-q", "main")
+    result = subprocess.run(["git", "merge", "--no-ff", "--no-edit", branch], capture_output=True,
+                            text=True)
+    if result.returncode != 0:
+        git("merge", "--abort", check=False)
+        git("switch", "-q", branch)
+        print(f"error: merging into main failed, so it was aborted: {result.stdout}{result.stderr}")
+        return 2
+    main_commit = git("rev-parse", "--short", "HEAD")
+    tag_message = f"PulseLink {version} (build {build})\n\n{entry}\n"
+    subprocess.run(["git", "tag", "-a", f"v{version}", "-F", "-"], input=tag_message, text=True,
+                   check=True, capture_output=True)
+    if git("describe", "--exact-match", "HEAD", check=False) != f"v{version}":
+        print(f"error: v{version} isn't on main's merge commit.")
+        return 1
+    notes_path.write_text(entry + "\n")
+    print(f"main: merged {branch} as {main_commit}, tagged v{version}.")
+
+    targets = ["develop"]
+    if kind == "hotfix":
+        targets += [ref for ref in open_branches() if ref.startswith("release/") and ref != branch]
+    pushes = ["main"]
+    code_changed = False
+    for target in targets:
+        try:
+            sha, code = merge_back(branch, target, kind, version, build)
+        except Failed as failure:
+            print(f"error: {failure}")
+            print(f"main is merged and tagged; {target} isn't. {branch} is kept.")
+            return 2
+        print(f"{target}: merged {branch} as {sha}"
+              + (f"; it brought code: {', '.join(code)}" if code else "; no code changes."))
+        pushes.append(target)
+        if target == "develop" and code:
+            code_changed = True
+
+    git("switch", "-q", "develop")
+    failed = verify_code() if code_changed else []
+    deleted = subprocess.run(["git", "branch", "-d", branch], capture_output=True, text=True)
+    if deleted.returncode == 0:
+        print(f"Deleted {branch}.")
+    else:
+        # Such as when its upstream on origin is behind it: git won't
+        # delete it until that's pushed. Everything else is done.
+        print(f"Kept {branch}: git branch -d refused: {deleted.stderr.strip().splitlines()[0]}")
+        print(f"Delete it with `git branch -d {branch}` once origin has it.")
+    print("")
+    for ref in pushes:
+        ahead = git("rev-list", "--count", f"origin/{ref}..{ref}", check=False) if ref_exists(f"origin/{ref}") else "all"
+        print(f"{ref}: {ahead} commit(s) ahead of origin.")
+    print("")
+    print("For the user to run:")
+    print(f"  git push origin {' '.join(pushes)} v{version}")
+    if on_origin:
+        print(f"  git push origin --delete {branch}")
+    print(f"  gh release create v{version} --title \"PulseLink {version}\" --notes-file {notes_path}")
+    print(f"Release notes: {notes_path}")
+    return 4 if failed else 0
+
+
+def today() -> str:
+    import datetime
+    return datetime.date.today().isoformat()
+
+
+def option(args: list[str], name: str, required: bool = True) -> tuple[str, list[str]]:
+    """Takes `name value` out of args; returns (value, the rest)."""
+    if name in args:
+        i = args.index(name)
+        if i + 1 < len(args):
+            return args[i + 1], args[:i] + args[i + 2:]
+    if required:
+        raise Failed(f"{name} <value> is required.")
+    return "", args
 
 
 def main(argv: list[str]) -> int:
@@ -583,6 +1116,39 @@ def main(argv: list[str]) -> int:
             return 1 if errors else 0
         if command == "notes" and len(args) == 1:
             print(notes(args[0]))
+            return 0
+        if command == "cut" and len(args) in (2, 3) and args[0] in KINDS:
+            accept = "--accept-warnings" in args[2:]
+            if args[2:] and not accept:
+                print(__doc__)
+                return 2
+            return cut(args[0], args[1], today(), accept)
+        if command == "commit-cut":
+            model, rest = option(args, "--ai-model")
+            return commit_cut(model, rest)
+        if command == "verify-config" and not args:
+            return verify_config()
+        if command == "finish-prepare":
+            model, rest = option(args, "--ai-model")
+            if rest:
+                print(__doc__)
+                return 2
+            return finish_prepare(model, today())
+        if command == "finish-merge":
+            notes_out, rest = option(args, "--notes-out", required=False)
+            confirmed = "--confirmed" in rest
+            if [arg for arg in rest if arg != "--confirmed"]:
+                print(__doc__)
+                return 2
+            return finish_merge(confirmed, notes_out)
+        if command == "history" and len(args) <= 1:
+            print("\n".join(history(args[0] if args else None)))
+            return 0
+        if command == "requirements" and not args:
+            print("\n".join(requirements()))
+            return 0
+        if command == "stale-docs" and len(args) == 1:
+            print("\n".join(stale_docs(args[0])))
             return 0
         if command == "next-build" and not args:
             print(highest_build() + 1)
