@@ -72,7 +72,7 @@ Flutter can't build watchOS apps, so the watch app is native SwiftUI. It talks t
 | Text | gen-l10n (`flutter_localizations`, `intl`) | Every string in `lib/l10n/app_en.arb`, read through the generated, typed `AppLocalizations` |
 | Errors and logs | `TrackerService` (Dart), `ErrorTracker` (Swift and Kotlin) | The one place each language logs, through `dart:developer`, the unified log and Logcat for now; a crash reporting service plugs in there |
 | Tests | `flutter_test`, `mocktail`, bloc\_test, Swift Testing, JUnit | Fakes for BLE and watch |
-| CI | GitHub Actions | Analyze, format, test and lint; app builds come in Milestone 8 |
+| CI | GitHub Actions | Analyze, format, test and lint; app builds come in Milestone 10 |
 
 Layers in the Flutter app, top to bottom:
 
@@ -141,12 +141,14 @@ Each milestone ends with something I can run on a device and a commit. Each one 
    - Done when: the epic passes every pre-merge check, the release builds run on an iPhone (with the watch) and an Android phone, and it merges into `develop`.
 7. **BLE Reliability** (nice-to-have). Connection state machine (a Bloc), automatic reconnect with backoff, Bluetooth off and on, app backgrounded, remembering the last device, and the in-app debug log; on iOS, one shared `CBCentralManager` and the `bluetooth-central` background mode; on Android, the `connectedDevice` foreground service shelved in Milestone 4. Most of it is shared Dart, so Android runs it too, but only the iPhone is checked for the rest.
    - Done when: on an iPhone, I can walk out of range and back, toggle Bluetooth, background the app, and kill and reopen it, and it always recovers or explains itself; and on an Android phone, streaming carries on in the background.
-8. **Polish and portfolio** (nice-to-have). Tests filled in, CI building iOS and Android, README with screenshots and a demo GIF, architecture doc, hazard table.
-   - Done when: the repo is public and I can walk through it in an interview in 5 minutes.
+8. **Polish and portfolio** (nice-to-have). Tests filled in, README with screenshots and a demo GIF, architecture doc, hazard table. The repo is already public. CI building the apps moved to Milestone 10.
+   - Done when: I can walk through the repo in an interview in 5 minutes.
 9. **Sessions and history** (nice-to-have). drift schema, recording, history list, session detail with chart and stats, and start and stop buttons on the watch that control the phone. Navigation moves to `go_router`, following the navigation plan below.
    - Done when: a 20-minute session saves and charts correctly, and the watch can start and stop it.
+10. **CI builds** (nice-to-have). CI builds the Android app on Ubuntu and the iOS app, with the watch app, on macOS (no code signing), and runs the Swift tests on macOS. Moved from Milestone 8. Until then, the pre-merge checks build both apps and run the Swift tests locally.
+   - Done when: a push builds both apps and runs the Swift tests in CI, and a broken native build fails CI.
 
-Milestones 7-9 are nice-to-haves: plan as if the project may be shown in interviews without them, so Milestones 1-6 must stand on their own.
+Milestones 7-10 are nice-to-haves: plan as if the project may be shown in interviews without them, so Milestones 1-6 must stand on their own.
 
 Then pick stretch items, starting with the watch complication.
 
@@ -212,7 +214,7 @@ Testing:
 - Native: Swift Testing in `RunnerTests` (iPhone app, including the shared message encoding and decoding) and `PulseLinkWatchTests` (watch app), and JUnit for the Kotlin; `tool/test_swift.sh` runs the Swift tests on simulators.
 - Manual test checklist in `docs/test-plan.md`: out of range, Bluetooth toggled, app killed, phone locked, watch unreachable, strap battery low.
 
-CI (GitHub Actions): `flutter analyze`, `dart format --set-exit-if-changed`, `flutter test` with coverage on every push; an Android build on Ubuntu and an iOS build on macOS (no code signing). As of Milestone 6 it runs analyze, format, the tests in a random order, the lint plugin's own checks and the native lints, with the Flutter version pinned in `pubspec.yaml`; the builds, and the Swift tests on macOS, come in Milestone 8.
+CI (GitHub Actions): `flutter analyze`, `dart format --set-exit-if-changed`, `flutter test` with coverage on every push; an Android build on Ubuntu and an iOS build on macOS (no code signing). As of Milestone 6 it runs analyze, format, the tests in a random order, the lint plugin's own checks and the native lints, with the Flutter version pinned in `pubspec.yaml`; the builds, and the Swift tests on macOS, come in Milestone 10.
 
 Docs to commit:
 

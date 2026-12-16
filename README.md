@@ -16,7 +16,7 @@ Recording workout sessions for later review is planned.
 ## Status
 
 Version 1.0.0 covers Milestones 1-6; see the [changelog](CHANGELOG.md) for
-what it does, what it needs and its known limitations. Milestones 7-9 are
+what it does, what it needs and its known limitations. Milestones 7-10 are
 still to come, built one at a time. See the
 [build plan](<BLE Heart-Rate Monitor Flutter + Apple Watch Build Plan.md>), the
 [learning log](docs/learning-log.md), the
@@ -33,6 +33,7 @@ strap or watch.
 - [ ] 7. BLE Reliability (nice-to-have)
 - [ ] 8. Polish and portfolio (nice-to-have)
 - [ ] 9. Sessions and history (nice-to-have)
+- [ ] 10. CI builds (nice-to-have)
 
 ## Tech stack
 
@@ -151,7 +152,7 @@ flutter test
 
 The Swift tests run on simulators: `ios/RunnerTests` on an iPhone and
 `ios/PulseLinkWatchTests` on an Apple Watch (macOS only; CI doesn't run them
-until Milestone 8):
+until Milestone 10):
 
 ```bash
 tool/test_swift.sh
