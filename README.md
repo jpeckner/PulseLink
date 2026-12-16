@@ -12,6 +12,10 @@ Recording workout sessions for later review is planned.
   <img src="docs/images/demo-android.gif" alt="PulseLink running on an Android phone" width="280">
 </p>
 <p align="center"><em>iPhone (left) and Android (right)</em></p>
+<p align="center">
+  <img src="docs/images/watch.png" alt="PulseLink on an Apple Watch, showing 80 bpm and when it was updated" width="220">
+</p>
+<p align="center"><em>Apple Watch, showing the iPhone's reading</em></p>
 
 ## A 5-minute tour
 
