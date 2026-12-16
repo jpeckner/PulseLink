@@ -204,8 +204,10 @@ flowchart LR
 
 There's no native swap-in in the app itself. Swift Testing and JUnit tests
 exercise the pure decision types (`ScanAction`, `ConnectAction`,
-`WatchSessionState` and the delivery actions, `GattQueue`, `ScanThrottle`)
-without a phone, and Swift tests pass `RecordingErrorTracker` to check what's
+`WatchSessionState` and the delivery actions, `GattQueue`, `ScanThrottle`,
+and the connection's steps: what to do when Bluetooth's state changes,
+when services are discovered, when notifications turn on, when a value
+arrives and when the strap disconnects) without a phone, and Swift tests pass `RecordingErrorTracker` to check what's
 reported, such as when `runOnMainThread` or `BleActor.runOnQueue` has to
 move a call to the right thread. They also check that `DartEvents` delivers
 events in order, on the main thread.

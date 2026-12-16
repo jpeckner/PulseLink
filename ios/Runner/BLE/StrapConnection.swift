@@ -35,10 +35,10 @@ final class StrapConnection: NSObject {
     private static let connectTimeoutNanoseconds: UInt64 = 10_000_000_000
 
     private let heartRateService = CBUUID(string: "180D")
-    private let heartRateMeasurement = CBUUID(string: "2A37")
+    private let heartRateMeasurement = StrapCharacteristic.heartRateMeasurementId
     // Optional: a strap without it connects the same, with no battery level.
     private let batteryService = CBUUID(string: "180F")
-    private let batteryLevel = CBUUID(string: "2A19")
+    private let batteryLevel = StrapCharacteristic.batteryLevelId
 
     /// Created on the first connection rather than at launch, like
     /// `CentralScan`'s.
@@ -267,39 +267,33 @@ private extension StrapConnection {
             return
         }
 
-        let action = ConnectAction(state: central.state)
-        if let pending {
-            switch action {
-            case .connect:
-                if strap == nil {
-                    startConnecting(to: pending.strapId, with: central)
-                }
-
-            case .fail(let reason):
-                finish(outcome: .failed(reason))
-
-            case .wait:
-                break
-
-            case .reset:
-                // The strap iOS gave is no longer valid, so let go of it, and the
-                // attempt starts over once Bluetooth is back. The timeout still
-                // bounds the whole attempt.
-                strap = nil
+        let step = BluetoothStateStep(
+            action: ConnectAction(state: central.state),
+            isConnecting: pending != nil,
+            hasStrap: strap != nil
+        )
+        switch step {
+        case .startConnecting:
+            if let pending {
+                startConnecting(to: pending.strapId, with: central)
             }
 
-            return
-        }
+        case .fail(let reason):
+            finish(outcome: .failed(reason))
 
-        // Bluetooth going off or restarting drops the connection without a
-        // disconnect callback.
-        if action.dropsConnection,
-            strap != nil
-        {
+        case .forgetStrap:
+            strap = nil
+
+        case .reportDrop:
+            // Bluetooth going off or restarting drops the connection without
+            // a disconnect callback.
             strap = nil
             events.send {
                 BleStrapDisconnected()
             }
+
+        case .nothing:
+            break
         }
     }
 
@@ -394,21 +388,26 @@ private extension StrapConnection {
         hadError: Bool,
         isNotifying: Bool
     ) {
-        guard isCurrentStrap(id: id),
-            characteristicId == heartRateMeasurement.uuidString
-        else {
+        guard isCurrentStrap(id: id) else {
             return
         }
 
-        guard !hadError,
-            isNotifying
-        else {
-            finish(outcome: .failed(Self.discoveryFailure(hadError: hadError)))
-            return
-        }
+        let step = NotificationsStep(
+            characteristic: StrapCharacteristic(id: characteristicId),
+            hadError: hadError,
+            isNotifying: isNotifying
+        )
+        switch step {
+        case .connected:
+            finish(outcome: .connected)
+            readBatteryLevel()
 
-        finish(outcome: .connected)
-        readBatteryLevel()
+        case .fail(let reason):
+            finish(outcome: .failed(reason))
+
+        case .ignore:
+            break
+        }
     }
 
     /// Starts reading the battery level, if the strap has the Battery
@@ -453,40 +452,44 @@ private extension StrapConnection {
         characteristicId: String,
         value: Data?
     ) {
-        guard pending == nil,
-            isCurrentStrap(id: id),
-            let value
-        else {
+        guard isCurrentStrap(id: id) else {
             return
         }
 
-        if characteristicId == heartRateMeasurement.uuidString {
+        let strapValue = StrapValue(
+            characteristic: StrapCharacteristic(id: characteristicId),
+            value: value,
+            isConnecting: pending != nil
+        )
+        switch strapValue {
+        case .heartRate(let bytes):
             events.send {
-                BleHeartRateMeasurement(value: FlutterStandardTypedData(bytes: value))
+                BleHeartRateMeasurement(value: FlutterStandardTypedData(bytes: bytes))
             }
-        } else if characteristicId == batteryLevel.uuidString,
-            let percent = Self.batteryPercent(from: value)
-        {
+
+        case .batteryLevel(let percent):
             events.send {
                 BleBatteryLevel(percent: Int64(percent))
             }
+
+        case .ignore:
+            break
         }
     }
 
     func strapDisconnected(id: UUID) {
-        guard isCurrentStrap(id: id) else {
-            // A strap this already let go of; nothing to report.
-            return
-        }
+        switch DisconnectStep(isCurrentStrap: isCurrentStrap(id: id), isConnecting: pending != nil) {
+        case .ignore:
+            break
 
-        if pending != nil {
+        case .failConnecting:
             finish(outcome: .failed(.unreachable))
-            return
-        }
 
-        strap = nil
-        events.send {
-            BleStrapDisconnected()
+        case .reportDrop:
+            strap = nil
+            events.send {
+                BleStrapDisconnected()
+            }
         }
     }
 

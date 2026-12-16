@@ -316,23 +316,29 @@ class LeConnection(
         if (pending == null) {
             return
         }
-        val hadError = status != BluetoothGatt.GATT_SUCCESS
         val measurement =
             gatt
                 .getService(StrapUuids.HEART_RATE_SERVICE)
                 ?.getCharacteristic(StrapUuids.HEART_RATE_MEASUREMENT)
-        if (hadError || measurement == null || !ConnectAction.canNotify(measurement.properties)) {
-            tracker.logWarning(TAG, "No heart rate notifications found (status $status)")
-            finish(BleConnectFailed(ConnectAction.discoveryFailure(hadError)))
-            return
+        val step =
+            DiscoveryStep.of(
+                hadError = status != BluetoothGatt.GATT_SUCCESS,
+                measurementProperties = measurement?.properties,
+            )
+        when (step) {
+            DiscoveryStep.EnableNotifications ->
+                // Finishes in notificationsEnabled.
+                queue.enqueue(
+                    GattOperation.EnableNotifications(
+                        service = StrapUuids.HEART_RATE_SERVICE,
+                        characteristic = StrapUuids.HEART_RATE_MEASUREMENT,
+                    ),
+                )
+            is DiscoveryStep.Fail -> {
+                tracker.logWarning(TAG, "No heart rate notifications found (status $status)")
+                finish(BleConnectFailed(step.reason))
+            }
         }
-        // Finishes in notificationsEnabled.
-        queue.enqueue(
-            GattOperation.EnableNotifications(
-                service = StrapUuids.HEART_RATE_SERVICE,
-                characteristic = StrapUuids.HEART_RATE_MEASUREMENT,
-            ),
-        )
     }
 
     private fun descriptorWritten(
@@ -368,25 +374,25 @@ class LeConnection(
         op: GattOperation.EnableNotifications,
         status: Int,
     ) {
-        val isSuccess = status == BluetoothGatt.GATT_SUCCESS
-        if (op.characteristic != StrapUuids.HEART_RATE_MEASUREMENT) {
-            if (!isSuccess) {
-                // The level read after connecting still shows; it just
-                // won't update.
-                tracker.logInfo(TAG, "Turning on battery notifications failed with status $status")
+        val step =
+            NotificationsStep.of(
+                characteristic = op.characteristic,
+                isSuccess = status == BluetoothGatt.GATT_SUCCESS,
+                isConnecting = pending != null,
+            )
+        when (step) {
+            NotificationsStep.Connected -> {
+                finish(BleConnected())
+                readBatteryLevel()
             }
-            return
+            is NotificationsStep.Fail -> {
+                tracker.logWarning(TAG, "Turning on heart rate notifications failed with status $status")
+                finish(BleConnectFailed(step.reason))
+            }
+            NotificationsStep.BatteryNotificationsFailed ->
+                tracker.logInfo(TAG, "Turning on battery notifications failed with status $status")
+            NotificationsStep.Ignore -> Unit
         }
-        if (pending == null) {
-            return
-        }
-        if (!isSuccess) {
-            tracker.logWarning(TAG, "Turning on heart rate notifications failed with status $status")
-            finish(BleConnectFailed(ConnectAction.discoveryFailure(hadError = true)))
-            return
-        }
-        finish(BleConnected())
-        readBatteryLevel()
     }
 
     /**
@@ -465,16 +471,10 @@ class LeConnection(
         characteristic: UUID,
         value: ByteArray,
     ) {
-        // Values before connecting finished don't count, as on iOS.
-        if (pending != null) {
-            return
-        }
-        if (characteristic == StrapUuids.HEART_RATE_MEASUREMENT) {
-            sink?.success(BleHeartRateMeasurement(value))
-            return
-        }
-        if (characteristic == StrapUuids.BATTERY_LEVEL) {
-            BatteryValue.percent(value)?.let { sink?.success(BleBatteryLevel(it.toLong())) }
+        when (val strapValue = StrapValue.of(characteristic, value, isConnecting = pending != null)) {
+            is StrapValue.HeartRate -> sink?.success(BleHeartRateMeasurement(strapValue.bytes))
+            is StrapValue.BatteryLevel -> sink?.success(BleBatteryLevel(strapValue.percent.toLong()))
+            StrapValue.Ignore -> Unit
         }
     }
 
