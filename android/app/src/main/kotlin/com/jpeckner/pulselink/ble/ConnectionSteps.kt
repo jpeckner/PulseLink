@@ -8,6 +8,30 @@ import com.jpeckner.pulselink.pigeon.BleConnectFailureReason
 import java.util.UUID
 
 /**
+ * The strap's characteristics that [LeConnection] reads, so each decision
+ * about one lists every case, and a new one is a compile error until it's
+ * handled. Android's counterpart of iOS's StrapCharacteristic.
+ */
+enum class StrapCharacteristic {
+    HEART_RATE_MEASUREMENT,
+    BATTERY_LEVEL,
+
+    /** Any other characteristic, which the app doesn't use. */
+    OTHER,
+    ;
+
+    companion object {
+        fun of(uuid: UUID): StrapCharacteristic =
+            when (uuid) {
+                StrapUuids.HEART_RATE_MEASUREMENT -> HEART_RATE_MEASUREMENT
+                StrapUuids.BATTERY_LEVEL -> BATTERY_LEVEL
+                // A UUID can't list its values.
+                else -> OTHER
+            }
+    }
+}
+
+/**
  * What [LeConnection] does once the strap's services are discovered.
  *
  * Pure, so it's unit-tested without a phone.
@@ -51,7 +75,9 @@ sealed interface NotificationsStep {
 
     /**
      * Battery notifications failed. The level read after connecting still
-     * shows; it just won't update, so this is only noted.
+     * shows; it just won't update, so this is only noted. Battery
+     * notifications are only turned on after connecting, so they never
+     * affect it.
      */
     data object BatteryNotificationsFailed : NotificationsStep
 
@@ -61,21 +87,24 @@ sealed interface NotificationsStep {
     companion object {
         /**
          * [isConnecting] is whether a connection attempt is still waiting
-         * for this. Battery notifications are only turned on after
-         * connecting, so they never affect it.
+         * for this.
          */
         fun of(
-            characteristic: UUID,
+            characteristic: StrapCharacteristic,
             isSuccess: Boolean,
             isConnecting: Boolean,
         ): NotificationsStep =
-            when {
-                characteristic != StrapUuids.HEART_RATE_MEASUREMENT ->
-                    if (isSuccess) Ignore else BatteryNotificationsFailed
-                // A late answer, after the attempt ended.
-                !isConnecting -> Ignore
-                isSuccess -> Connected
-                else -> Fail(ConnectAction.discoveryFailure(hadError = true))
+            when (characteristic) {
+                StrapCharacteristic.HEART_RATE_MEASUREMENT ->
+                    when {
+                        // A late answer, after the attempt ended.
+                        !isConnecting -> Ignore
+                        isSuccess -> Connected
+                        else -> Fail(ConnectAction.discoveryFailure(hadError = true))
+                    }
+                StrapCharacteristic.BATTERY_LEVEL -> if (isSuccess) Ignore else BatteryNotificationsFailed
+                // LeConnection turns on no others' notifications.
+                StrapCharacteristic.OTHER -> Ignore
             }
     }
 }
@@ -101,16 +130,18 @@ sealed interface StrapValue {
          * iOS: connecting finishes first.
          */
         fun of(
-            characteristic: UUID,
+            characteristic: StrapCharacteristic,
             value: ByteArray,
             isConnecting: Boolean,
-        ): StrapValue =
-            when {
-                isConnecting -> Ignore
-                characteristic == StrapUuids.HEART_RATE_MEASUREMENT -> HeartRate(value)
-                characteristic == StrapUuids.BATTERY_LEVEL ->
-                    BatteryValue.percent(value)?.let { BatteryLevel(it) } ?: Ignore
-                else -> Ignore
+        ): StrapValue {
+            if (isConnecting) {
+                return Ignore
             }
+            return when (characteristic) {
+                StrapCharacteristic.HEART_RATE_MEASUREMENT -> HeartRate(value)
+                StrapCharacteristic.BATTERY_LEVEL -> BatteryValue.percent(value)?.let { BatteryLevel(it) } ?: Ignore
+                StrapCharacteristic.OTHER -> Ignore
+            }
+        }
     }
 }

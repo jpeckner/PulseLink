@@ -16,6 +16,24 @@ private const val NOTIFY = BluetoothGattCharacteristic.PROPERTY_NOTIFY
 private const val READ = BluetoothGattCharacteristic.PROPERTY_READ
 private val OTHER_CHARACTERISTIC: UUID = UUID.fromString("00002a00-0000-1000-8000-00805f9b34fb")
 
+class StrapCharacteristicTest {
+    @Test
+    fun recognizesTheCharacteristicsTheAppReads() {
+        assertEquals(
+            StrapCharacteristic.HEART_RATE_MEASUREMENT,
+            StrapCharacteristic.of(StrapUuids.HEART_RATE_MEASUREMENT),
+        )
+        assertEquals(StrapCharacteristic.BATTERY_LEVEL, StrapCharacteristic.of(StrapUuids.BATTERY_LEVEL))
+    }
+
+    @Test
+    fun anyOtherUuidIsOther() {
+        for (uuid in listOf(OTHER_CHARACTERISTIC, StrapUuids.HEART_RATE_SERVICE, StrapUuids.BATTERY_SERVICE)) {
+            assertEquals(StrapCharacteristic.OTHER, StrapCharacteristic.of(uuid))
+        }
+    }
+}
+
 class DiscoveryStepTest {
     @Test
     fun aMeasurementThatNotifiesTurnsNotificationsOn() {
@@ -57,7 +75,7 @@ class NotificationsStepTest {
     fun heartRateNotificationsOnWhileConnectingConnects() {
         assertEquals(
             NotificationsStep.Connected,
-            NotificationsStep.of(StrapUuids.HEART_RATE_MEASUREMENT, isSuccess = true, isConnecting = true),
+            NotificationsStep.of(StrapCharacteristic.HEART_RATE_MEASUREMENT, isSuccess = true, isConnecting = true),
         )
     }
 
@@ -65,7 +83,7 @@ class NotificationsStepTest {
     fun heartRateNotificationsFailingWhileConnectingFailsAsUnreachable() {
         assertEquals(
             NotificationsStep.Fail(BleConnectFailureReason.UNREACHABLE),
-            NotificationsStep.of(StrapUuids.HEART_RATE_MEASUREMENT, isSuccess = false, isConnecting = true),
+            NotificationsStep.of(StrapCharacteristic.HEART_RATE_MEASUREMENT, isSuccess = false, isConnecting = true),
         )
     }
 
@@ -74,7 +92,7 @@ class NotificationsStepTest {
         for (isSuccess in listOf(true, false)) {
             assertEquals(
                 NotificationsStep.Ignore,
-                NotificationsStep.of(StrapUuids.HEART_RATE_MEASUREMENT, isSuccess, isConnecting = false),
+                NotificationsStep.of(StrapCharacteristic.HEART_RATE_MEASUREMENT, isSuccess, isConnecting = false),
             )
         }
     }
@@ -84,12 +102,24 @@ class NotificationsStepTest {
         for (isConnecting in listOf(true, false)) {
             assertEquals(
                 NotificationsStep.BatteryNotificationsFailed,
-                NotificationsStep.of(StrapUuids.BATTERY_LEVEL, isSuccess = false, isConnecting = isConnecting),
+                NotificationsStep.of(StrapCharacteristic.BATTERY_LEVEL, isSuccess = false, isConnecting = isConnecting),
             )
             assertEquals(
                 NotificationsStep.Ignore,
-                NotificationsStep.of(StrapUuids.BATTERY_LEVEL, isSuccess = true, isConnecting = isConnecting),
+                NotificationsStep.of(StrapCharacteristic.BATTERY_LEVEL, isSuccess = true, isConnecting = isConnecting),
             )
+        }
+    }
+
+    @Test
+    fun anotherCharacteristicIsIgnoredWhateverHappened() {
+        for (isSuccess in listOf(true, false)) {
+            for (isConnecting in listOf(true, false)) {
+                assertEquals(
+                    NotificationsStep.Ignore,
+                    NotificationsStep.of(StrapCharacteristic.OTHER, isSuccess, isConnecting),
+                )
+            }
         }
     }
 }
@@ -99,7 +129,7 @@ class StrapValueTest {
     fun aMeasurementPassesItsBytesThroughUntouched() {
         val bytes = byteArrayOf(0x16, 72, 0x10, 0x03)
 
-        val value = StrapValue.of(StrapUuids.HEART_RATE_MEASUREMENT, bytes, isConnecting = false)
+        val value = StrapValue.of(StrapCharacteristic.HEART_RATE_MEASUREMENT, bytes, isConnecting = false)
 
         assertTrue(value is StrapValue.HeartRate)
         assertArrayEquals(bytes, (value as StrapValue.HeartRate).bytes)
@@ -109,7 +139,7 @@ class StrapValueTest {
     fun aBatteryLevelBecomesItsPercentage() {
         assertEquals(
             StrapValue.BatteryLevel(85),
-            StrapValue.of(StrapUuids.BATTERY_LEVEL, byteArrayOf(85), isConnecting = false),
+            StrapValue.of(StrapCharacteristic.BATTERY_LEVEL, byteArrayOf(85), isConnecting = false),
         )
     }
 
@@ -117,13 +147,13 @@ class StrapValueTest {
     fun anEmptyBatteryLevelIsIgnored() {
         assertEquals(
             StrapValue.Ignore,
-            StrapValue.of(StrapUuids.BATTERY_LEVEL, byteArrayOf(), isConnecting = false),
+            StrapValue.of(StrapCharacteristic.BATTERY_LEVEL, byteArrayOf(), isConnecting = false),
         )
     }
 
     @Test
     fun valuesWhileStillConnectingAreIgnored() {
-        for (characteristic in listOf(StrapUuids.HEART_RATE_MEASUREMENT, StrapUuids.BATTERY_LEVEL)) {
+        for (characteristic in listOf(StrapCharacteristic.HEART_RATE_MEASUREMENT, StrapCharacteristic.BATTERY_LEVEL)) {
             assertEquals(
                 StrapValue.Ignore,
                 StrapValue.of(characteristic, byteArrayOf(0, 72), isConnecting = true),
@@ -135,7 +165,7 @@ class StrapValueTest {
     fun anotherCharacteristicIsIgnored() {
         assertEquals(
             StrapValue.Ignore,
-            StrapValue.of(OTHER_CHARACTERISTIC, byteArrayOf(1), isConnecting = false),
+            StrapValue.of(StrapCharacteristic.OTHER, byteArrayOf(1), isConnecting = false),
         )
     }
 }

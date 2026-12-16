@@ -376,7 +376,7 @@ class LeConnection(
     ) {
         val step =
             NotificationsStep.of(
-                characteristic = op.characteristic,
+                characteristic = StrapCharacteristic.of(op.characteristic),
                 isSuccess = status == BluetoothGatt.GATT_SUCCESS,
                 isConnecting = pending != null,
             )
@@ -471,7 +471,7 @@ class LeConnection(
         characteristic: UUID,
         value: ByteArray,
     ) {
-        when (val strapValue = StrapValue.of(characteristic, value, isConnecting = pending != null)) {
+        when (val strapValue = StrapValue.of(StrapCharacteristic.of(characteristic), value, isConnecting = pending != null)) {
             is StrapValue.HeartRate -> sink?.success(BleHeartRateMeasurement(strapValue.bytes))
             is StrapValue.BatteryLevel -> sink?.success(BleBatteryLevel(strapValue.percent.toLong()))
             StrapValue.Ignore -> Unit
