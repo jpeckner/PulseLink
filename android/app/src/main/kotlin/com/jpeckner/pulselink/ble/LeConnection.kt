@@ -374,24 +374,40 @@ class LeConnection(
         op: GattOperation.EnableNotifications,
         status: Int,
     ) {
-        val step =
-            NotificationsStep.of(
-                characteristic = StrapCharacteristic.of(op.characteristic),
-                isSuccess = status == BluetoothGatt.GATT_SUCCESS,
-                isConnecting = pending != null,
-            )
-        when (step) {
-            NotificationsStep.Connected -> {
+        val isSuccess = status == BluetoothGatt.GATT_SUCCESS
+        when (StrapCharacteristic.of(op.characteristic)) {
+            StrapCharacteristic.HEART_RATE_MEASUREMENT -> heartRateNotificationsEnabled(isSuccess, status)
+            StrapCharacteristic.BATTERY_LEVEL -> batteryNotificationsEnabled(isSuccess, status)
+            // LeConnection turns on no others' notifications.
+            StrapCharacteristic.OTHER -> Unit
+        }
+    }
+
+    private fun heartRateNotificationsEnabled(
+        isSuccess: Boolean,
+        status: Int,
+    ) {
+        when (val step = HeartRateNotificationsStep.of(isSuccess, isConnecting = pending != null)) {
+            HeartRateNotificationsStep.Connected -> {
                 finish(BleConnected())
                 readBatteryLevel()
             }
-            is NotificationsStep.Fail -> {
+            is HeartRateNotificationsStep.Fail -> {
                 tracker.logWarning(TAG, "Turning on heart rate notifications failed with status $status")
                 finish(BleConnectFailed(step.reason))
             }
-            NotificationsStep.BatteryNotificationsFailed ->
+            HeartRateNotificationsStep.Ignore -> Unit
+        }
+    }
+
+    private fun batteryNotificationsEnabled(
+        isSuccess: Boolean,
+        status: Int,
+    ) {
+        when (BatteryNotificationsStep.of(isSuccess)) {
+            BatteryNotificationsStep.On -> Unit
+            BatteryNotificationsStep.Failed ->
                 tracker.logInfo(TAG, "Turning on battery notifications failed with status $status")
-            NotificationsStep.Ignore -> Unit
         }
     }
 

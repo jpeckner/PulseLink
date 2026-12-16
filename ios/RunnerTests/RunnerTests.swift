@@ -166,28 +166,19 @@ struct StrapCharacteristicTests {
     }
 }
 
-struct NotificationsStepTests {
-    @Test func heartRateNotificationsOnConnects() {
-        let step = NotificationsStep(characteristic: .heartRateMeasurement, hadError: false, isNotifying: true)
-        #expect(step == .connected)
+struct HeartRateNotificationsStepTests {
+    @Test func notificationsOnConnects() {
+        #expect(HeartRateNotificationsStep(hadError: false, isNotifying: true) == .connected)
     }
 
     @Test func anErrorFailsAsUnreachable() {
-        let step = NotificationsStep(characteristic: .heartRateMeasurement, hadError: true, isNotifying: false)
-        #expect(step == .fail(.unreachable))
+        for isNotifying in [false, true] {
+            #expect(HeartRateNotificationsStep(hadError: true, isNotifying: isNotifying) == .fail(.unreachable))
+        }
     }
 
     @Test func notificationsStillOffWithoutAnErrorFailAsNotAHeartRateStrap() {
-        let step = NotificationsStep(characteristic: .heartRateMeasurement, hadError: false, isNotifying: false)
-        #expect(step == .fail(.notAHeartRateStrap))
-    }
-
-    @Test(arguments: [StrapCharacteristic.batteryLevel, .other])
-    func otherCharacteristicsNeverAffectConnecting(characteristic: StrapCharacteristic) {
-        for hadError in [false, true] {
-            let step = NotificationsStep(characteristic: characteristic, hadError: hadError, isNotifying: false)
-            #expect(step == .ignore)
-        }
+        #expect(HeartRateNotificationsStep(hadError: false, isNotifying: false) == .fail(.notAHeartRateStrap))
     }
 }
 

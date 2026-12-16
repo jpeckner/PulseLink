@@ -61,28 +61,25 @@ sealed interface DiscoveryStep {
 }
 
 /**
- * What [LeConnection] does once a characteristic's notifications have been
- * turned on, or failed to be.
+ * What [LeConnection] does once heart-rate notifications have been turned
+ * on, or failed to be: the last step of connecting.
  *
  * Pure, so it's unit-tested without a phone.
  */
-sealed interface NotificationsStep {
-    /** Heart-rate notifications are on: connecting succeeded. */
-    data object Connected : NotificationsStep
+sealed interface HeartRateNotificationsStep {
+    /** Notifications are on: connecting succeeded. */
+    data object Connected : HeartRateNotificationsStep
 
-    /** Heart-rate notifications failed, so connecting fails, for [reason]. */
-    data class Fail(val reason: BleConnectFailureReason) : NotificationsStep
+    /** Notifications failed, so connecting fails, for [reason]. */
+    data class Fail(val reason: BleConnectFailureReason) : HeartRateNotificationsStep
 
     /**
-     * Battery notifications failed. The level read after connecting still
-     * shows; it just won't update, so this is only noted. Battery
-     * notifications are only turned on after connecting, so they never
-     * affect it.
+     * A late answer, after the attempt ended. It can't happen: the
+     * operation is queued once per connection, and an ended attempt's
+     * callbacks are dropped before they get here. Ignoring it is the safe
+     * choice if one ever did.
      */
-    data object BatteryNotificationsFailed : NotificationsStep
-
-    /** Nothing to do. */
-    data object Ignore : NotificationsStep
+    data object Ignore : HeartRateNotificationsStep
 
     companion object {
         /**
@@ -90,22 +87,36 @@ sealed interface NotificationsStep {
          * for this.
          */
         fun of(
-            characteristic: StrapCharacteristic,
             isSuccess: Boolean,
             isConnecting: Boolean,
-        ): NotificationsStep =
-            when (characteristic) {
-                StrapCharacteristic.HEART_RATE_MEASUREMENT ->
-                    when {
-                        // A late answer, after the attempt ended.
-                        !isConnecting -> Ignore
-                        isSuccess -> Connected
-                        else -> Fail(ConnectAction.discoveryFailure(hadError = true))
-                    }
-                StrapCharacteristic.BATTERY_LEVEL -> if (isSuccess) Ignore else BatteryNotificationsFailed
-                // LeConnection turns on no others' notifications.
-                StrapCharacteristic.OTHER -> Ignore
+        ): HeartRateNotificationsStep =
+            when {
+                !isConnecting -> Ignore
+                isSuccess -> Connected
+                else -> Fail(ConnectAction.discoveryFailure(hadError = true))
             }
+    }
+}
+
+/**
+ * What [LeConnection] does once battery-level notifications have been
+ * turned on, or failed to be. They're only turned on after connecting, so
+ * they never affect it.
+ *
+ * Pure, so it's unit-tested without a phone.
+ */
+sealed interface BatteryNotificationsStep {
+    /** Notifications are on: later levels arrive as they change. */
+    data object On : BatteryNotificationsStep
+
+    /**
+     * Notifications failed. The level read after connecting still shows;
+     * it just won't update, so this is only noted.
+     */
+    data object Failed : BatteryNotificationsStep
+
+    companion object {
+        fun of(isSuccess: Boolean): BatteryNotificationsStep = if (isSuccess) On else Failed
     }
 }
 

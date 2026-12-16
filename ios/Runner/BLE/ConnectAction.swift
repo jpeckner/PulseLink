@@ -153,33 +153,21 @@ enum StrapCharacteristic: Equatable {
     }
 }
 
-/// What `StrapConnection` does once a characteristic's notifications are
-/// turned on, or fail to be.
-enum NotificationsStep: Equatable {
-    /// Heart-rate notifications are on: connecting succeeded.
+/// What `StrapConnection` does once heart-rate notifications are turned
+/// on, or fail to be: the last step of connecting.
+enum HeartRateNotificationsStep: Equatable {
+    /// Notifications are on: connecting succeeded.
     case connected
-    /// Heart-rate notifications failed, so connecting fails, for this
-    /// reason.
+    /// Notifications failed, so connecting fails, for this reason.
     case fail(BleConnectFailureReason)
-    /// Another characteristic's, such as the battery level's, which never
-    /// affects connecting.
-    case ignore
 
     init(
-        characteristic: StrapCharacteristic,
         hadError: Bool,
         isNotifying: Bool
     ) {
-        switch characteristic {
-        case .heartRateMeasurement:
-            self = !hadError && isNotifying
-                ? .connected
-                : .fail(StrapConnection.discoveryFailure(hadError: hadError))
-
-        case .batteryLevel,
-             .other:
-            self = .ignore
-        }
+        self = !hadError && isNotifying
+            ? .connected
+            : .fail(StrapConnection.discoveryFailure(hadError: hadError))
     }
 }
 

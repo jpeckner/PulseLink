@@ -392,20 +392,22 @@ private extension StrapConnection {
             return
         }
 
-        let step = NotificationsStep(
-            characteristic: StrapCharacteristic(id: characteristicId),
-            hadError: hadError,
-            isNotifying: isNotifying
-        )
-        switch step {
-        case .connected:
-            finish(outcome: .connected)
-            readBatteryLevel()
+        switch StrapCharacteristic(id: characteristicId) {
+        case .heartRateMeasurement:
+            switch HeartRateNotificationsStep(hadError: hadError, isNotifying: isNotifying) {
+            case .connected:
+                finish(outcome: .connected)
+                readBatteryLevel()
 
-        case .fail(let reason):
-            finish(outcome: .failed(reason))
+            case .fail(let reason):
+                finish(outcome: .failed(reason))
+            }
 
-        case .ignore:
+        case .batteryLevel,
+             .other:
+            // Battery notifications are only turned on after connecting, so
+            // they never affect it, and a failure just means the level
+            // won't update. No others are turned on.
             break
         }
     }

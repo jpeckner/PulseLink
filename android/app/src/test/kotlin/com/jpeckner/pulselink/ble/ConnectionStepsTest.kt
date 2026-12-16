@@ -70,57 +70,43 @@ class DiscoveryStepTest {
     }
 }
 
-class NotificationsStepTest {
+class HeartRateNotificationsStepTest {
     @Test
-    fun heartRateNotificationsOnWhileConnectingConnects() {
+    fun notificationsOnWhileConnectingConnects() {
         assertEquals(
-            NotificationsStep.Connected,
-            NotificationsStep.of(StrapCharacteristic.HEART_RATE_MEASUREMENT, isSuccess = true, isConnecting = true),
+            HeartRateNotificationsStep.Connected,
+            HeartRateNotificationsStep.of(isSuccess = true, isConnecting = true),
         )
     }
 
     @Test
-    fun heartRateNotificationsFailingWhileConnectingFailsAsUnreachable() {
+    fun notificationsFailingWhileConnectingFailsAsUnreachable() {
         assertEquals(
-            NotificationsStep.Fail(BleConnectFailureReason.UNREACHABLE),
-            NotificationsStep.of(StrapCharacteristic.HEART_RATE_MEASUREMENT, isSuccess = false, isConnecting = true),
+            HeartRateNotificationsStep.Fail(BleConnectFailureReason.UNREACHABLE),
+            HeartRateNotificationsStep.of(isSuccess = false, isConnecting = true),
         )
     }
 
     @Test
-    fun aHeartRateAnswerAfterTheAttemptEndedIsIgnored() {
+    fun anAnswerAfterTheAttemptEndedIsIgnored() {
         for (isSuccess in listOf(true, false)) {
             assertEquals(
-                NotificationsStep.Ignore,
-                NotificationsStep.of(StrapCharacteristic.HEART_RATE_MEASUREMENT, isSuccess, isConnecting = false),
+                HeartRateNotificationsStep.Ignore,
+                HeartRateNotificationsStep.of(isSuccess, isConnecting = false),
             )
         }
     }
+}
 
+class BatteryNotificationsStepTest {
     @Test
-    fun batteryNotificationsFailingIsOnlyNotedAndNeverAffectsConnecting() {
-        for (isConnecting in listOf(true, false)) {
-            assertEquals(
-                NotificationsStep.BatteryNotificationsFailed,
-                NotificationsStep.of(StrapCharacteristic.BATTERY_LEVEL, isSuccess = false, isConnecting = isConnecting),
-            )
-            assertEquals(
-                NotificationsStep.Ignore,
-                NotificationsStep.of(StrapCharacteristic.BATTERY_LEVEL, isSuccess = true, isConnecting = isConnecting),
-            )
-        }
+    fun successTurnsThemOn() {
+        assertEquals(BatteryNotificationsStep.On, BatteryNotificationsStep.of(isSuccess = true))
     }
 
     @Test
-    fun anotherCharacteristicIsIgnoredWhateverHappened() {
-        for (isSuccess in listOf(true, false)) {
-            for (isConnecting in listOf(true, false)) {
-                assertEquals(
-                    NotificationsStep.Ignore,
-                    NotificationsStep.of(StrapCharacteristic.OTHER, isSuccess, isConnecting),
-                )
-            }
-        }
+    fun aFailureIsReportedAsFailed() {
+        assertEquals(BatteryNotificationsStep.Failed, BatteryNotificationsStep.of(isSuccess = false))
     }
 }
 
