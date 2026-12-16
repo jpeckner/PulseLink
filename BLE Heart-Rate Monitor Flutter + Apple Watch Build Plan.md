@@ -220,7 +220,7 @@ Docs to commit:
 
 - `README.md`: what it does, screenshots, demo GIF, how to run, demo mode, disclaimer.
 - `docs/architecture.md`: layers, the phone-watch design, and Mermaid sequence diagrams for connect-and-stream and watch start/stop. Started in Milestone 5 with the phone app, the watch app and the messages between them; connect-and-stream and watch start/stop are still to come.
-- `docs/hazards.md`: a lightweight hazard table (hazard, cause, mitigation), such as stale bpm shown as current, or a session lost on crash. It mirrors how regulated teams think without claiming compliance.
+- `docs/hazards.md`: a lightweight hazard table (hazard, cause, mitigation, remaining risk), such as stale bpm shown as current, or a session lost on crash. It mirrors how regulated teams think without claiming compliance. Added in Milestone 8, with each mitigation pointing to its code and test; sessions add their rows in Milestone 9.
 - `docs/learning-log.md`: what I learned per milestone, with Flutter-vs-native notes. Useful interview material.
 - `docs/swift-vs-dart-safety.md`: where Swift's compiler is safer than Dart's, and how PulseLink makes up for each. Added in Milestone 6.
 
