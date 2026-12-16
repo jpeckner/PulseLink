@@ -283,18 +283,36 @@ One-way for now: the phone sends snapshots and the watch only listens.
 Start and stop commands from the watch are planned for Milestone 9, and the
 message's `kind` field leaves room for them.
 
+Which app each component belongs to:
+
+| Side | Components |
+| --- | --- |
+| iPhone app, Flutter (Dart) | `LiveHeartRateCubit`, `WatchSync`, `PigeonWatchBridge` |
+| iPhone app, native (Swift, `ios/Runner`) | `WatchLink`, `PhoneWatchSession` |
+| Both, from Apple | WatchConnectivity: a `WCSession` on each device carries messages between them |
+| Watch app (Swift, `ios/PulseLinkWatch`) | `PhoneConnection`, `HeartRateScreen` |
+| Both, compiled into each (`ios/Shared`) | `HeartRateSnapshot`, `BeatsPerMinute` |
+
 ### One change, end to end
 
 ```mermaid
 sequenceDiagram
-  participant Cubit as LiveHeartRateCubit
-  participant Sync as WatchSync
-  participant Bridge as PigeonWatchBridge
-  participant WLink as WatchLink
-  participant Session as PhoneWatchSession
-  participant WC as WatchConnectivity
-  participant Conn as PhoneConnection
-  participant Screen as HeartRateScreen
+  box iPhone app, Flutter (Dart)
+    participant Cubit as LiveHeartRateCubit
+    participant Sync as WatchSync
+    participant Bridge as PigeonWatchBridge
+  end
+  box iPhone app, native (Swift)
+    participant WLink as WatchLink
+    participant Session as PhoneWatchSession
+  end
+  box Apple, on both devices
+    participant WC as WatchConnectivity
+  end
+  box Watch app (Swift)
+    participant Conn as PhoneConnection
+    participant Screen as HeartRateScreen
+  end
 
   Cubit->>Sync: new LiveHeartRateState
   Note over Sync: build a snapshot, keep the last reading,<br/>skip it if only sentAt or staleness changed
@@ -327,7 +345,7 @@ sequenceDiagram
 
 ### Delivery decisions on the phone
 
-`PhoneWatchSession` reduces the `WCSession`'s properties to one state, then
+`PhoneWatchSession`, in the iPhone app's Swift, reduces the `WCSession`'s properties to one state, then
 decides each send from it.
 
 | `WatchSessionState` | Live message | Application context |
@@ -345,7 +363,7 @@ decides each send from it.
 Because Dart only sends on a change, the phone also keeps the latest
 snapshot and sends it again when the watch side changes:
 
-| Event on the phone | What `PhoneWatchSession` does |
+| Event on the iPhone | What `PhoneWatchSession` (iPhone app, Swift) does |
 | --- | --- |
 | Activation completes | Sets the latest snapshot as the application context |
 | `sessionWatchStateDidChange`: a watch paired or unpaired, the app installed or removed | Sets the latest snapshot as the application context |
@@ -354,7 +372,7 @@ snapshot and sends it again when the watch side changes:
 
 And on the watch:
 
-| Event on the watch | What `PhoneConnection` does |
+| Event on the watch | What `PhoneConnection` (watch app) does |
 | --- | --- |
 | Activation completes | Reads `receivedApplicationContext`, if any, and `isReachable` |
 | Context or message arrives | Decodes it. Keeps it only if its `sentAt` is newer than the one shown; the same snapshot often arrives both ways. |
@@ -367,7 +385,7 @@ The same snapshot changes type at each boundary. Every conversion is
 failable on the receiving side, so a malformed message is rejected, not
 shown.
 
-| Field | Dart domain `WatchHeartRateSnapshot` | Pigeon `WatchHeartRateSnapshot` | Swift `HeartRateSnapshot` | Wire dictionary |
+| Field | iPhone, Dart domain: `WatchHeartRateSnapshot` | iPhone, Dart to Swift: Pigeon `WatchHeartRateSnapshot` | Both apps' Swift, `ios/Shared`: `HeartRateSnapshot` | Between devices: wire dictionary |
 | --- | --- | --- | --- | --- |
 | Format | | | | `version`: 1, `kind`: `"heartRateSnapshot"` |
 | Sent | `sentAt: DateTime` | `sentAtMillis: int` | `sentAt: Date` | `sentAt`: seconds since 1970, a Double |
@@ -412,7 +430,7 @@ unknown code, a missing or mistyped field, or a bpm outside 1 to 250.
 
 ### Delivery results
 
-What comes back to Dart for each send. `WatchSync` logs a result only when
+What comes back to Dart, on the iPhone, for each send. `WatchSync` logs a result only when
 it differs from the last one, so a closed watch app doesn't log every
 second.
 
