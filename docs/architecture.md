@@ -455,13 +455,19 @@ and native code is a Pigeon message on `ble_api` (section 2).
 ```mermaid
 sequenceDiagram
   actor User
-  participant Live as LiveHeartRateScreen
-  participant Sel as StrapSelection
-  participant Cubit as LiveHeartRateCubit
-  participant Src as BleStrapDataSource
-  participant Conn as StrapConnection (Swift, BleActor)
-  participant Events as DartEvents (main thread)
-  participant Strap as Heart-rate strap
+  box iPhone app, Flutter (Dart)
+    participant Live as LiveHeartRateScreen
+    participant Sel as StrapSelection
+    participant Cubit as LiveHeartRateCubit
+    participant Src as BleStrapDataSource
+  end
+  box iPhone app, native (Swift)
+    participant Conn as StrapConnection (BleActor)
+    participant Events as DartEvents (main thread)
+  end
+  box The strap
+    participant Strap as Heart-rate strap
+  end
 
   User->>Live: picks a strap in StrapPickerScreen
   Live->>Sel: select(strap)
