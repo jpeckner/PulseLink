@@ -786,3 +786,99 @@ crash reporting go. A regulated team would also:
 - define what counts as personal information in a log, such as a strap's
   address, and test that redaction removes it;
 - keep the release-binary checks as a documented step of every release.
+
+## Milestone 8: Polish and portfolio (2026-11-29 to 2026-12-15)
+
+Built: no new features beyond a version label, but a repo that can be
+walked through in five minutes. The Swift was reformatted to one checked
+style, and Bluetooth work moved off the main thread. Releases got a
+process, a changelog and scripts, and 1.0.0 shipped on 2026-12-08. The
+README gained demo GIFs, a watch screenshot and a 5-minute tour, the docs
+a hazard table and a connect-and-stream diagram, and the native code's
+remaining Bluetooth decisions became pure, tested types. CI building the
+apps moved to Milestone 10. 431 Dart tests, 96 Swift tests (68 for the
+iPhone app, 28 for the watch), 48 Kotlin tests and 131 lint plugin tests.
+
+### Swift: style and threads
+
+- **One layout, checked on every build.** Four-space indents, one
+  parameter per line, one condition per line, blank lines between cases
+  and after closing braces, and an argument label on every parameter.
+  SwiftLint covers most of it; `tool/check_swift_layout.py` reads Swift
+  as tokens for the rest, such as aligned case values, which SwiftLint's
+  own indentation rule can't allow. The probe plants a violation of each.
+- **Bluetooth runs on a global actor whose executor is a serial queue.**
+  `BleActor` owns `BleActor.queue`, and the CoreBluetooth managers are
+  created on it, so their delegate calls arrive already isolated, and
+  Swift 6's checker can see it. Getting there meant raising the minimum to
+  iOS 17, for `DispatchSerialQueue`, which can serve as an actor's
+  executor.
+- **Flutter only takes calls on the main thread,** so every event to Dart
+  goes through `DartEvents`, which builds it from `Sendable` values and
+  hops to the main queue in order at the last moment. Swift already treats
+  a block on the main queue as main-actor isolated, so no
+  `assumeIsolated` is needed there.
+
+### Releases
+
+- **Git flow, written down and scripted.** `tool/release.py` does the
+  mechanical half: checks a cut can start, picks the next build number,
+  sets the version, moves the changelog's entries, merges and tags. Two
+  skills drive it. Deterministic scripts, not instructions, decide
+  anything that can be decided, so a release can't be cut differently
+  twice.
+- **Git silently mis-merges a changelog.** Two branches adding under
+  `[Unreleased]` merge "cleanly" into the wrong section, so the release
+  script merges the changelog itself, three-way, by section.
+- **"Develop contains main" can't mean every commit.** Develop never
+  gets main's own merge commits, so the check is that no non-merge commit
+  on main is missing from develop.
+- **The Flutter Gradle plugin copies the app's profile build type onto
+  each plugin's library,** which can't set `applicationIdSuffix`. The
+  first plugin with Android code broke every build until the profile ID
+  moved onto the variant.
+
+### Docs for a reader
+
+- **A hazard table makes the safety work checkable.** Each hazard names
+  its causes, the code that mitigates it and the test that proves it, and
+  says honestly what's left open. Checking each one against the code
+  corrected two claims in the first draft.
+- **Sequence diagrams need their sides.** Boxes grouping each
+  participant into the iPhone's Dart, its Swift, Apple's frameworks and
+  the watch show at a glance where every arrow crosses a boundary.
+- **A guided tour beats a feature list** for a five-minute walkthrough:
+  six stops, each linking the files to open.
+
+### Tests
+
+- **Coverage numbers need reading.** Dart's hand-written code is at
+  99.3%, and the remaining lines are either `||` pattern alternatives the
+  coverage tool always marks, or cases that can't be reached. Swift's is
+  about 50% per app, because the glue that calls CoreBluetooth,
+  WatchConnectivity and SwiftUI can't run in a unit test.
+  `tool/test_swift.sh` now prints it.
+- **Test the decisions, not the framework.** Rather than adding Robolectric
+  or a mocking library, each remaining decision in `LeConnection`,
+  `LeScan` and `StrapConnection` became a small pure type: what to do
+  after discovery, when notifications turn on, when a value arrives, when
+  Bluetooth's state changes, and when the strap disconnects. What's left
+  is thin glue, which the manual test plan covers.
+- **Switch on a closed type, even for UUIDs.** A `when` on a UUID quietly
+  treated "not the heart rate" as "the battery". A `StrapCharacteristic`
+  enum, with every case listed, makes a new characteristic a compile
+  error until it's handled, and splitting the notification step into
+  heart-rate and battery types gave each one job.
+
+Regulated-app notes: every mitigation in the hazard table points to the
+code and the test that prove it, which is how a risk file earns trust.
+Each release is cut and finished by script, with its build number,
+changelog and tag decided the same way every time, and the release builds
+checked for debug code. Moving decisions into pure types makes the logic
+that decides what the user sees verifiable without hardware. A regulated
+team would also:
+- rate each hazard's severity and likelihood, and agree the acceptable
+  level;
+- trace each hazard to requirements, and keep signed evidence of each
+  manual test run;
+- record each release's verification as part of the release itself.

@@ -12,15 +12,73 @@ Recording workout sessions for later review is planned.
   <img src="docs/images/demo-android.gif" alt="PulseLink running on an Android phone" width="280">
 </p>
 <p align="center"><em>iPhone (left) and Android (right)</em></p>
+<p align="center">
+  <img src="docs/images/watch.png" alt="PulseLink on an Apple Watch, showing 80 bpm and when it was updated" width="220">
+</p>
+<p align="center"><em>Apple Watch, showing the iPhone's reading</em></p>
+
+## A 5-minute tour
+
+Where to look, in order, to see how the app works and how it's kept safe.
+Each stop takes about a minute.
+
+1. **The shape of it.** [Architecture](docs/architecture.md), sections 1
+   and 5: the four Dart layers, then one strap from picking it to a bpm on
+   screen, through the native code and back. Everything is built once, in
+   [`lib/app/composition.dart`](lib/app/composition.dart), and passed in
+   through constructors, so any part can be swapped for a fake in tests.
+2. **Readings you can trust.** The strap's raw bytes are parsed in one
+   place, which never throws:
+   [`heart_rate_measurement_parser.dart`](lib/domain/heart_rate_measurement_parser.dart),
+   with its [tests](test/domain/heart_rate_measurement_parser_test.dart). A
+   bpm exists only from 1 to 250
+   ([`BeatsPerMinute`](lib/domain/beats_per_minute.dart)), and
+   [`LiveHeartRateCubit`](lib/blocs/live_heart_rate/live_heart_rate_cubit.dart)
+   marks a reading out of date 10 seconds after it was measured. The
+   [hazard table](docs/hazards.md) lists what could mislead the user, and
+   the code and test that prevent each.
+3. **Native Bluetooth, on the right threads.** On iOS,
+   [`StrapConnection`](ios/Runner/BLE/StrapConnection.swift) connects on a
+   global actor, [`BleActor`](ios/Runner/BLE/BleActor.swift), and sends to
+   Dart only through [`DartEvents`](ios/Runner/Components/DartEvents.swift),
+   which hops to the main thread in order. On Android,
+   [`LeConnection`](android/app/src/main/kotlin/com/jpeckner/pulselink/ble/LeConnection.kt)
+   runs one GATT operation at a time through
+   [`GattQueue`](android/app/src/main/kotlin/com/jpeckner/pulselink/ble/GattQueue.kt).
+   The [Pigeon contracts](pigeons/) type every message between Dart and
+   native code.
+4. **The watch judges for itself.** The phone sends snapshots over
+   WatchConnectivity ([architecture](docs/architecture.md), section 4), and
+   the watch works out what to show, staleness included, by its own clock,
+   in one pure, tested type:
+   [`WatchHeartRateDisplay`](ios/PulseLinkWatch/UI/WatchHeartRateDisplay.swift).
+   [`HeartRateSnapshot`](ios/Shared/HeartRateSnapshot.swift) decodes each
+   message completely or rejects it.
+5. **Guardrails that run on every change.** The project's own lints
+   ([`tool/pulselink_lints`](tool/pulselink_lints), SwiftLint and detekt)
+   ban assertions, catch-all switches and ignored results in all three
+   languages, so whole kinds of crashes, bugs, and unhandled cases can't
+   be written.
+   [`tool/pre_merge.py`](tool/pre_merge.py) runs every check before a
+   merge, including building the release apps and proving no demo or debug
+   code is in them ([synopsis](docs/pre-merge-checks-synopsis.md)).
+6. **How it was built.** The
+   [build plan](<BLE Heart-Rate Monitor Flutter + Apple Watch Build Plan.md>)
+   splits the work into milestones, the
+   [learning log](docs/learning-log.md) records what each taught and what a
+   regulated team would add, and the [changelog](CHANGELOG.md) and
+   [git workflow](docs/git-workflow.md) show how releases are cut.
 
 ## Status
 
-Version 1.0.0 covers Milestones 1-6; see the [changelog](CHANGELOG.md) for
-what it does, what it needs and its known limitations. Milestones 7-9 are
+Version 1.0.0 covers Milestones 1-6, plus Milestone 8's version label; see
+the [changelog](CHANGELOG.md) for what it does, what it needs and its known
+limitations. Milestone 8 is now done too, and Milestones 7, 9 and 10 are
 still to come, built one at a time. See the
 [build plan](<BLE Heart-Rate Monitor Flutter + Apple Watch Build Plan.md>), the
 [learning log](docs/learning-log.md), the
-[architecture](docs/architecture.md) diagrams, and the
+[architecture](docs/architecture.md) diagrams, the
+[hazard table](docs/hazards.md), and the
 [manual test plan](docs/test-plan.md) for checks that need a real phone,
 strap or watch.
 
@@ -31,8 +89,9 @@ strap or watch.
 - [x] 5. Apple Watch app
 - [x] 6. Hardening and Enhancements
 - [ ] 7. BLE Reliability (nice-to-have)
-- [ ] 8. Polish and portfolio (nice-to-have)
+- [x] 8. Polish and portfolio (nice-to-have)
 - [ ] 9. Sessions and history (nice-to-have)
+- [ ] 10. CI builds (nice-to-have)
 
 ## Tech stack
 
@@ -151,7 +210,8 @@ flutter test
 
 The Swift tests run on simulators: `ios/RunnerTests` on an iPhone and
 `ios/PulseLinkWatchTests` on an Apple Watch (macOS only; CI doesn't run them
-until Milestone 8):
+until Milestone 10). The script prints each app's line coverage, and its
+files below 100%:
 
 ```bash
 tool/test_swift.sh

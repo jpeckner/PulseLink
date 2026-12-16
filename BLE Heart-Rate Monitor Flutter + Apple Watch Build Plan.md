@@ -72,7 +72,7 @@ Flutter can't build watchOS apps, so the watch app is native SwiftUI. It talks t
 | Text | gen-l10n (`flutter_localizations`, `intl`) | Every string in `lib/l10n/app_en.arb`, read through the generated, typed `AppLocalizations` |
 | Errors and logs | `TrackerService` (Dart), `ErrorTracker` (Swift and Kotlin) | The one place each language logs, through `dart:developer`, the unified log and Logcat for now; a crash reporting service plugs in there |
 | Tests | `flutter_test`, `mocktail`, bloc\_test, Swift Testing, JUnit | Fakes for BLE and watch |
-| CI | GitHub Actions | Analyze, format, test and lint; app builds come in Milestone 8 |
+| CI | GitHub Actions | Analyze, format, test and lint; app builds come in Milestone 10 |
 
 Layers in the Flutter app, top to bottom:
 
@@ -141,12 +141,14 @@ Each milestone ends with something I can run on a device and a commit. Each one 
    - Done when: the epic passes every pre-merge check, the release builds run on an iPhone (with the watch) and an Android phone, and it merges into `develop`.
 7. **BLE Reliability** (nice-to-have). Connection state machine (a Bloc), automatic reconnect with backoff, Bluetooth off and on, app backgrounded, remembering the last device, and the in-app debug log; on iOS, one shared `CBCentralManager` and the `bluetooth-central` background mode; on Android, the `connectedDevice` foreground service shelved in Milestone 4. Most of it is shared Dart, so Android runs it too, but only the iPhone is checked for the rest.
    - Done when: on an iPhone, I can walk out of range and back, toggle Bluetooth, background the app, and kill and reopen it, and it always recovers or explains itself; and on an Android phone, streaming carries on in the background.
-8. **Polish and portfolio** (nice-to-have). Tests filled in, CI building iOS and Android, README with screenshots and a demo GIF, architecture doc, hazard table.
-   - Done when: the repo is public and I can walk through it in an interview in 5 minutes.
+8. **Polish and portfolio** (nice-to-have). Done. Made the repo ready to walk through: the Swift reformatted to one checked style, with Bluetooth work moved onto `BleActor`, off the main thread (iOS 17 or later); portable guides to the project's conventions; a release process with `tool/release.py`, a changelog and skills, and the 1.0.0 release with a version label; demo GIFs and a watch screenshot in the README, with a 5-minute tour; the hazard table; the connect-and-stream diagram; and tests filled in, with the native Bluetooth decisions moved into pure, tested types and Swift coverage reported. The repo was already public. CI building the apps moved to Milestone 10.
+   - Done when: I can walk through the repo in an interview in 5 minutes.
 9. **Sessions and history** (nice-to-have). drift schema, recording, history list, session detail with chart and stats, and start and stop buttons on the watch that control the phone. Navigation moves to `go_router`, following the navigation plan below.
    - Done when: a 20-minute session saves and charts correctly, and the watch can start and stop it.
+10. **CI builds** (nice-to-have). CI builds the Android app on Ubuntu and the iOS app, with the watch app, on macOS (no code signing), and runs the Swift tests on macOS. Moved from Milestone 8. Until then, the pre-merge checks build both apps and run the Swift tests locally.
+   - Done when: a push builds both apps and runs the Swift tests in CI, and a broken native build fails CI.
 
-Milestones 7-9 are nice-to-haves: plan as if the project may be shown in interviews without them, so Milestones 1-6 must stand on their own.
+Milestones 7-10 are nice-to-haves: plan as if the project may be shown in interviews without them, so Milestones 1-6 must stand on their own.
 
 Then pick stretch items, starting with the watch complication.
 
@@ -209,16 +211,16 @@ Testing:
 - Unit tests: packet parser (fixtures above), connection state machine Bloc (every transition, using bloc\_test), session stats.
 - Widget tests: live screen in each connection state, including stale data.
 - Fakes: `FakeStrapDataSource` with scripted drops and reconnects; `FakeWatchBridge`.
-- Native: Swift Testing in `RunnerTests` (iPhone app, including the shared message encoding and decoding) and `PulseLinkWatchTests` (watch app), and JUnit for the Kotlin; `tool/test_swift.sh` runs the Swift tests on simulators.
+- Native: Swift Testing in `RunnerTests` (iPhone app, including the shared message encoding and decoding) and `PulseLinkWatchTests` (watch app), and JUnit for the Kotlin; `tool/test_swift.sh` runs the Swift tests on simulators and prints each app's coverage. Each decision in the native Bluetooth code is a pure type with its own tests, leaving only thin glue to the frameworks, which the manual checklist covers.
 - Manual test checklist in `docs/test-plan.md`: out of range, Bluetooth toggled, app killed, phone locked, watch unreachable, strap battery low.
 
-CI (GitHub Actions): `flutter analyze`, `dart format --set-exit-if-changed`, `flutter test` with coverage on every push; an Android build on Ubuntu and an iOS build on macOS (no code signing). As of Milestone 6 it runs analyze, format, the tests in a random order, the lint plugin's own checks and the native lints, with the Flutter version pinned in `pubspec.yaml`; the builds, and the Swift tests on macOS, come in Milestone 8.
+CI (GitHub Actions): `flutter analyze`, `dart format --set-exit-if-changed`, `flutter test` with coverage on every push; an Android build on Ubuntu and an iOS build on macOS (no code signing). As of Milestone 6 it runs analyze, format, the tests in a random order, the lint plugin's own checks and the native lints, with the Flutter version pinned in `pubspec.yaml`; the builds, and the Swift tests on macOS, come in Milestone 10.
 
 Docs to commit:
 
 - `README.md`: what it does, screenshots, demo GIF, how to run, demo mode, disclaimer.
-- `docs/architecture.md`: layers, the phone-watch design, and Mermaid sequence diagrams for connect-and-stream and watch start/stop. Started in Milestone 5 with the phone app, the watch app and the messages between them; connect-and-stream and watch start/stop are still to come.
-- `docs/hazards.md`: a lightweight hazard table (hazard, cause, mitigation), such as stale bpm shown as current, or a session lost on crash. It mirrors how regulated teams think without claiming compliance.
+- `docs/architecture.md`: layers, the phone-watch design, and Mermaid sequence diagrams for connect-and-stream and watch start/stop. Started in Milestone 5 with the phone app, the watch app and the messages between them; connect-and-stream added in Milestone 8; watch start/stop comes with sessions in Milestone 9.
+- `docs/hazards.md`: a lightweight hazard table (hazard, cause, mitigation, remaining risk), such as stale bpm shown as current, or a session lost on crash. It mirrors how regulated teams think without claiming compliance. Added in Milestone 8, with each mitigation pointing to its code and test; sessions add their rows in Milestone 9.
 - `docs/learning-log.md`: what I learned per milestone, with Flutter-vs-native notes. Useful interview material.
 - `docs/swift-vs-dart-safety.md`: where Swift's compiler is safer than Dart's, and how PulseLink makes up for each. Added in Milestone 6.
 

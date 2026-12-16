@@ -1,7 +1,7 @@
 # PulseLink architecture
 
 How the phone app, the Apple Watch app and the link between them fit
-together, as of Milestone 6. Update it when a milestone changes a component
+together, as of Milestone 8. Update it when a milestone changes a component
 or a message; Milestone 7 will add the connection state machine, and
 Milestone 9 the watch's start and stop commands.
 
@@ -204,8 +204,10 @@ flowchart LR
 
 There's no native swap-in in the app itself. Swift Testing and JUnit tests
 exercise the pure decision types (`ScanAction`, `ConnectAction`,
-`WatchSessionState` and the delivery actions, `GattQueue`, `ScanThrottle`)
-without a phone, and Swift tests pass `RecordingErrorTracker` to check what's
+`WatchSessionState` and the delivery actions, `GattQueue`, `ScanThrottle`,
+and the connection's steps: what to do when Bluetooth's state changes,
+when services are discovered, when notifications turn on, when a value
+arrives and when the strap disconnects) without a phone, and Swift tests pass `RecordingErrorTracker` to check what's
 reported, such as when `runOnMainThread` or `BleActor.runOnQueue` has to
 move a call to the right thread. They also check that `DartEvents` delivers
 events in order, on the main thread.
@@ -283,18 +285,36 @@ One-way for now: the phone sends snapshots and the watch only listens.
 Start and stop commands from the watch are planned for Milestone 9, and the
 message's `kind` field leaves room for them.
 
+Which app each component belongs to:
+
+| Side | Components |
+| --- | --- |
+| iPhone app, Flutter (Dart) | `LiveHeartRateCubit`, `WatchSync`, `PigeonWatchBridge` |
+| iPhone app, native (Swift, `ios/Runner`) | `WatchLink`, `PhoneWatchSession` |
+| Both, from Apple | WatchConnectivity: a `WCSession` on each device carries messages between them |
+| Watch app (Swift, `ios/PulseLinkWatch`) | `PhoneConnection`, `HeartRateScreen` |
+| Both, compiled into each (`ios/Shared`) | `HeartRateSnapshot`, `BeatsPerMinute` |
+
 ### One change, end to end
 
 ```mermaid
 sequenceDiagram
-  participant Cubit as LiveHeartRateCubit
-  participant Sync as WatchSync
-  participant Bridge as PigeonWatchBridge
-  participant WLink as WatchLink
-  participant Session as PhoneWatchSession
-  participant WC as WatchConnectivity
-  participant Conn as PhoneConnection
-  participant Screen as HeartRateScreen
+  box iPhone app, Flutter (Dart)
+    participant Cubit as LiveHeartRateCubit
+    participant Sync as WatchSync
+    participant Bridge as PigeonWatchBridge
+  end
+  box iPhone app, native (Swift)
+    participant WLink as WatchLink
+    participant Session as PhoneWatchSession
+  end
+  box Apple, on both devices
+    participant WC as WatchConnectivity
+  end
+  box Watch app (Swift)
+    participant Conn as PhoneConnection
+    participant Screen as HeartRateScreen
+  end
 
   Cubit->>Sync: new LiveHeartRateState
   Note over Sync: build a snapshot, keep the last reading,<br/>skip it if only sentAt or staleness changed
@@ -327,7 +347,7 @@ sequenceDiagram
 
 ### Delivery decisions on the phone
 
-`PhoneWatchSession` reduces the `WCSession`'s properties to one state, then
+`PhoneWatchSession`, in the iPhone app's Swift, reduces the `WCSession`'s properties to one state, then
 decides each send from it.
 
 | `WatchSessionState` | Live message | Application context |
@@ -345,7 +365,7 @@ decides each send from it.
 Because Dart only sends on a change, the phone also keeps the latest
 snapshot and sends it again when the watch side changes:
 
-| Event on the phone | What `PhoneWatchSession` does |
+| Event on the iPhone | What `PhoneWatchSession` (iPhone app, Swift) does |
 | --- | --- |
 | Activation completes | Sets the latest snapshot as the application context |
 | `sessionWatchStateDidChange`: a watch paired or unpaired, the app installed or removed | Sets the latest snapshot as the application context |
@@ -354,7 +374,7 @@ snapshot and sends it again when the watch side changes:
 
 And on the watch:
 
-| Event on the watch | What `PhoneConnection` does |
+| Event on the watch | What `PhoneConnection` (watch app) does |
 | --- | --- |
 | Activation completes | Reads `receivedApplicationContext`, if any, and `isReachable` |
 | Context or message arrives | Decodes it. Keeps it only if its `sentAt` is newer than the one shown; the same snapshot often arrives both ways. |
@@ -367,7 +387,7 @@ The same snapshot changes type at each boundary. Every conversion is
 failable on the receiving side, so a malformed message is rejected, not
 shown.
 
-| Field | Dart domain `WatchHeartRateSnapshot` | Pigeon `WatchHeartRateSnapshot` | Swift `HeartRateSnapshot` | Wire dictionary |
+| Field | iPhone, Dart domain: `WatchHeartRateSnapshot` | iPhone, Dart to Swift: Pigeon `WatchHeartRateSnapshot` | Both apps' Swift, `ios/Shared`: `HeartRateSnapshot` | Between devices: wire dictionary |
 | --- | --- | --- | --- | --- |
 | Format | | | | `version`: 1, `kind`: `"heartRateSnapshot"` |
 | Sent | `sentAt: DateTime` | `sentAtMillis: int` | `sentAt: Date` | `sentAt`: seconds since 1970, a Double |
@@ -412,7 +432,7 @@ unknown code, a missing or mistyped field, or a bpm outside 1 to 250.
 
 ### Delivery results
 
-What comes back to Dart for each send. `WatchSync` logs a result only when
+What comes back to Dart, on the iPhone, for each send. `WatchSync` logs a result only when
 it differs from the last one, so a closed watch app doesn't log every
 second.
 
@@ -424,3 +444,107 @@ second.
 | `noWatchApp` | No paired watch, or it doesn't have the app |
 | `unsupported` | This device can't talk to a watch, or there's no native handler |
 | `failed` | WatchConnectivity refused it, or another platform error |
+
+## 5. Connect and stream
+
+From picking a strap to a bpm on screen, then what happens when readings
+stop or the strap drops. This is the iPhone's path; Android's differs only
+inside the native code, noted after the diagram. Every arrow between Dart
+and native code is a Pigeon message on `ble_api` (section 2).
+
+### One strap, end to end
+
+```mermaid
+sequenceDiagram
+  actor User
+  box iPhone app, Flutter (Dart)
+    participant Live as LiveHeartRateScreen
+    participant Sel as StrapSelection
+    participant Cubit as LiveHeartRateCubit
+    participant Src as BleStrapDataSource
+  end
+  box iPhone app, native (Swift)
+    participant Conn as StrapConnection (BleActor)
+    participant Events as DartEvents (main thread)
+  end
+  box The strap
+    participant Strap as Heart-rate strap
+  end
+
+  User->>Live: picks a strap in StrapPickerScreen
+  Live->>Sel: select(strap)
+  Sel->>Sel: switchTo a new BleStrapDataSource,<br/>disposing the previous source
+  Sel->>Cubit: restart()
+  Cubit->>Live: waiting
+  Cubit->>Src: listen to samples and connectionLost, then start()
+  Note over Src: listens to strapEvents first,<br/>so no early measurement is missed
+  Src->>Conn: connect(strapId)
+  Note over Conn: drops any strap it had,<br/>starts the 10 s connect timeout
+  Conn->>Strap: connect (retrievePeripherals, then connect)
+  Strap-->>Conn: didConnect
+  Conn->>Strap: discover services 0x180D and 0x180F
+  Conn->>Strap: discover characteristic 0x2A37
+  Conn->>Strap: setNotifyValue(true) on 0x2A37
+  Strap-->>Conn: notifications on
+
+  alt connected
+    Conn-->>Src: BleConnected
+    Src-->>Cubit: started
+    Conn->>Strap: read battery 0x2A19, and subscribe if it notifies
+  else timed out, unreachable, not a heart-rate strap, Bluetooth off or not allowed
+    Conn-->>Src: BleConnectFailed(reason)
+    Src-->>Cubit: failed(StrapConnectionFailure)
+    Cubit->>Live: connectionFailed: ProblemView with advice and Try again
+  end
+
+  loop every notification, about once a second
+    Strap-->>Conn: 0x2A37 value
+    Conn->>Events: send BleHeartRateMeasurement(bytes)
+    Events-->>Src: strapEvents, on the main thread, in order
+    Note over Src: stamp with the arrival time, parse once:<br/>a malformed packet is dropped and noted,<br/>never turned into a number
+    Src-->>Cubit: HeartRateSample
+    Cubit->>Live: reading, fresh: restart the 10 s stale timer
+    Note over Cubit: WatchSync sends each change on (section 4)
+  end
+
+  opt no sample for 10 s
+    Cubit->>Live: reading, stale: "out of date", skin contact hidden
+  end
+
+  opt the strap drops
+    Strap-->>Conn: didDisconnect
+    Conn->>Events: send BleStrapDisconnected
+    Events-->>Src: strapEvents
+    Src-->>Cubit: connectionLost
+    Cubit->>Live: connectionFailed: "Strap disconnected", Try again
+  end
+```
+
+### The same path on Android
+
+- **Threads:** `LeConnection`'s GATT callbacks arrive on binder threads and
+  post to the main looper, which sends to Dart. There's no actor; the main
+  looper is the one place its state changes.
+- **One operation at a time:** discovering services, writing the 0x2A37
+  notification descriptor and reading the battery go through `GattQueue`,
+  since Android silently drops a GATT operation started while another is
+  in flight. Each has a 5-second timeout.
+- **GATT error 133:** a connection that fails with it is retried once,
+  after 600 ms, within the same 10-second connect timeout
+  (`ConnectionChange` decides).
+- **Notifications** need `setCharacteristicNotification` and a write to the
+  characteristic's descriptor, where iOS needs one `setNotifyValue`.
+
+### Who decides what
+
+| Step | Decided by | Why there |
+| --- | --- | --- |
+| Which source is current | `StrapSelection`, through `SwitchableStrapDataSource` | The cubits never change source themselves, so switching straps or demo data is one place |
+| Connected or why not | The native connection, as a typed `BleConnectResult` | Only the native side sees CoreBluetooth's and Android's states; Dart gets a closed set of outcomes it must handle |
+| When to give up connecting | The native connection: 10 s | Explicit, rather than left to each OS's own timing |
+| What the bytes mean | `parseHeartRateMeasurement`, in Dart, once | One parser for both platforms, tested with fixtures; native code passes bytes through untouched |
+| Whether a bpm is plausible | `BeatsPerMinute.tryFrom`: 1 to 250 | A wrong number can't reach the screen or the watch |
+| Whether a reading is current | `LiveHeartRateCubit`: 10 s after its timestamp | Judged from when it was measured, not whether the strap still counts as connected |
+
+The risks these steps guard against are in the
+[hazard table](hazards.md).

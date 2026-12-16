@@ -5,6 +5,7 @@
 package com.jpeckner.pulselink.ble
 
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.le.ScanCallback
 import com.jpeckner.pulselink.pigeon.BleScanFailureReason
 
 /** Where the app stands on the Bluetooth permissions a scan needs. */
@@ -20,6 +21,22 @@ enum class PermissionState {
 
     /** Asked for during this scan, and refused. */
     REFUSED,
+    ;
+
+    companion object {
+        /** Granted permissions win over asking or a refusal before. */
+        fun of(
+            isGranted: Boolean,
+            isAsking: Boolean,
+            wasRefused: Boolean,
+        ): PermissionState =
+            when {
+                isGranted -> GRANTED
+                isAsking -> ASKING
+                wasRefused -> REFUSED
+                else -> NOT_ASKED
+            }
+    }
 }
 
 /** The Bluetooth adapter's state, as far as scanning cares. */
@@ -96,5 +113,20 @@ sealed interface ScanAction {
             advertised: String?,
             cached: String?,
         ): String? = advertised ?: cached
+
+        /**
+         * Why a scan that failed with `ScanCallback`'s [errorCode] can't
+         * work, or null to keep looking. Only an unsupported feature is
+         * permanent. Other errors (out of resources, an internal error,
+         * scanning too often) are transient and have no matching reason in
+         * the contract, and "Bluetooth isn't available" would be wrong. The
+         * picker keeps looking and shows its tips; reopening it scans again.
+         */
+        fun failureReason(errorCode: Int): BleScanFailureReason? =
+            if (errorCode == ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED) {
+                BleScanFailureReason.UNSUPPORTED
+            } else {
+                null
+            }
     }
 }
