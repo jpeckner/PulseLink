@@ -291,4 +291,24 @@ void main() {
       });
     }
   });
+
+  group('PigeonWatchBridge with the real platform channel', () {
+    setUpAll(TestWidgetsFlutterBinding.ensureInitialized);
+
+    for (final call in _Call.values) {
+      test('${call.name}: reports unsupported when there is no native '
+          'handler, as on Android', () async {
+        final tracker = RecordingTrackerService();
+        final bridge = PigeonWatchBridge(tracker: tracker);
+
+        expect(
+          await call.on(bridge, _snapshot()),
+          WatchDeliveryResult.unsupported,
+        );
+        final error = tracker.errors.single.error;
+        expect(error, isA<PlatformException>());
+        expect((error as PlatformException).code, 'channel-error');
+      });
+    }
+  });
 }

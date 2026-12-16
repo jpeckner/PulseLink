@@ -205,7 +205,8 @@ flutter test
 
 The Swift tests run on simulators: `ios/RunnerTests` on an iPhone and
 `ios/PulseLinkWatchTests` on an Apple Watch (macOS only; CI doesn't run them
-until Milestone 10):
+until Milestone 10). The script prints each app's line coverage, and its
+files below 100%:
 
 ```bash
 tool/test_swift.sh

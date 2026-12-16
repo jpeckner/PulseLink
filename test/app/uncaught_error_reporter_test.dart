@@ -85,4 +85,25 @@ void main() {
       );
     });
   });
+
+  test("UncaughtErrorReporter presents a Flutter error with Flutter's own "
+      'presentation by default', () {
+    final originalFlutterOnError = FlutterError.onError;
+    final originalPlatformOnError = PlatformDispatcher.instance.onError;
+    final originalPresentError = FlutterError.presentError;
+    addTearDown(() {
+      FlutterError.onError = originalFlutterOnError;
+      PlatformDispatcher.instance.onError = originalPlatformOnError;
+      FlutterError.presentError = originalPresentError;
+    });
+    final presented = <FlutterErrorDetails>[];
+    // Read when the error arrives, so replacing it after install() counts.
+    UncaughtErrorReporter(tracker: RecordingTrackerService()).install();
+    FlutterError.presentError = presented.add;
+    final details = FlutterErrorDetails(exception: Exception('build failed'));
+
+    FlutterError.reportError(details);
+
+    expect(presented, [same(details)]);
+  });
 }

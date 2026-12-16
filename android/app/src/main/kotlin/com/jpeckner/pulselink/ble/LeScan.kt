@@ -161,12 +161,11 @@ class LeScan(
         )
 
     private fun permissionState(): PermissionState =
-        when {
-            hasPermissions() -> PermissionState.GRANTED
-            isAskingPermission -> PermissionState.ASKING
-            wasPermissionRefused -> PermissionState.REFUSED
-            else -> PermissionState.NOT_ASKED
-        }
+        PermissionState.of(
+            isGranted = hasPermissions(),
+            isAsking = isAskingPermission,
+            wasRefused = wasPermissionRefused,
+        )
 
     private fun hasPermissions(): Boolean =
         PERMISSIONS.all {
@@ -324,13 +323,7 @@ class LeScan(
         }
         scanCallback = null
         tracker.logError(TAG, "The scan failed with error $errorCode")
-        if (errorCode == ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED) {
-            sink?.success(BleScanFailed(BleScanFailureReason.UNSUPPORTED))
-        }
-        // Other errors (out of resources, an internal error, scanning too
-        // often) are transient and have no matching reason in the contract,
-        // and "Bluetooth isn't available" would be wrong. The picker keeps
-        // looking and shows its tips; reopening it scans again.
+        ScanAction.failureReason(errorCode)?.let { sink?.success(BleScanFailed(it)) }
     }
 
     /** Passes each result to the main thread, tagged with this scan. */

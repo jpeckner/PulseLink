@@ -5,7 +5,8 @@
 
 # Runs the Swift tests: ios/RunnerTests on an iPhone simulator, then
 # ios/PulseLinkWatchTests on an Apple Watch simulator. Fails if a test fails,
-# and if either target ran no tests.
+# and if either target ran no tests. Prints each app's line coverage, leaving
+# out Pigeon's and Flutter's generated Swift; coverage never fails the run.
 #
 # Run from anywhere on macOS: tool/test_swift.sh
 # The pre-merge-checks skill runs it. CI doesn't yet: it runs on Linux until
@@ -55,10 +56,10 @@ log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 total=0
 
-# Runs scheme $1's tests on simulator $2, and adds the number that passed to
-# $total. $3 names the tests in messages.
+# Runs scheme $1's tests on simulator $2, adds the number that passed to
+# $total, and prints the coverage of app $4. $3 names the tests in messages.
 run_tests() {
-  local scheme=$1 simulator=$2 label=$3
+  local scheme=$1 simulator=$2 label=$3 app=$4
   # xcodebuild won't write a result bundle over an old one.
   local results="build/ios-tests/$scheme.xcresult"
   rm -rf "$results"
@@ -74,6 +75,7 @@ run_tests() {
     -derivedDataPath build/ios-tests \
     -resultBundlePath "$results" \
     -collect-test-diagnostics never \
+    -enableCodeCoverage YES \
     > "$log" 2>&1
   local status=$?
   set -e
@@ -98,6 +100,38 @@ run_tests() {
   fi
   echo "$passed passed."
   total=$(( total + passed ))
+  print_coverage "$results" "$app"
+}
+
+# Prints the line coverage of app $2 in result bundle $1, and its files
+# below 100%. Only that app: the iPhone app's bundle also has the watch app
+# it embeds, which its tests don't run. Generated files are left out: tests
+# don't target them.
+print_coverage() {
+  xcrun xccov view --report --json "$1" | python3 -c '
+import json, sys
+
+app = sys.argv[1]
+
+def generated(path):
+    return path.endswith(".pigeon.swift") or "GeneratedPluginRegistrant" in path
+
+for target in json.load(sys.stdin)["targets"]:
+    if target["name"] != app:
+        continue
+    files = [f for f in target["files"] if not generated(f["path"])]
+    covered = sum(f["coveredLines"] for f in files)
+    executable = sum(f["executableLines"] for f in files)
+    if executable == 0:
+        continue
+    name = target["name"]
+    print(f"Coverage of {name}: {100 * covered / executable:.1f}% "
+          f"({covered} of {executable} lines)")
+    for f in sorted(files, key=lambda f: f["lineCoverage"]):
+        if f["coveredLines"] < f["executableLines"]:
+            percent, file_name = 100 * f["lineCoverage"], f["name"]
+            print(f"  {percent:5.1f}%  {file_name}")
+' "$2"
 }
 
 iphone=$(find_simulator iOS iPhone)
@@ -111,6 +145,6 @@ if [[ -z "$watch" ]]; then
   exit 1
 fi
 
-run_tests Runner "$iphone" 'iPhone app tests'
-run_tests PulseLinkWatch "$watch" 'watch app tests'
+run_tests Runner "$iphone" 'iPhone app tests' Runner.app
+run_tests PulseLinkWatch "$watch" 'watch app tests' PulseLinkWatch.app
 echo "$total tests passed."
