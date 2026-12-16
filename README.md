@@ -20,7 +20,8 @@ what it does, what it needs and its known limitations. Milestones 7-10 are
 still to come, built one at a time. See the
 [build plan](<BLE Heart-Rate Monitor Flutter + Apple Watch Build Plan.md>), the
 [learning log](docs/learning-log.md), the
-[architecture](docs/architecture.md) diagrams, and the
+[architecture](docs/architecture.md) diagrams, the
+[hazard table](docs/hazards.md), and the
 [manual test plan](docs/test-plan.md) for checks that need a real phone,
 strap or watch.
 
