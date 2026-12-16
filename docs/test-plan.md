@@ -255,6 +255,48 @@ iOS logs only errors that shouldn't happen, and a few WatchConnectivity
 events, so there's nothing to provoke there. Its Bluetooth-reset handling
 can't be checked by hand either: iOS restarts Bluetooth only on its own.
 
+## Milestone 8: Polish and portfolio
+
+Milestone 8 added no features beyond the version label, but it rewired the
+native Bluetooth code twice: on iOS, scanning and connecting moved onto
+`BleActor` and send to Dart through `DartEvents`; on both platforms, each
+decision while connecting and streaming moved into a pure, unit-tested
+type. The glue around those types only runs with a real strap, so this
+section checks that nothing changed, on an iPhone with its watch and on an
+Android phone, with a debug build.
+
+### Connect and stream, again
+
+- [ ] **Scan:** **Find strap** lists the strap by name within a few
+  seconds.
+- [ ] **Connect:** picking it shows a live bpm within a few seconds, with
+  "Updated" and the time, and the skin-contact chip.
+- [ ] **Battery:** the strap's battery level appears once connected.
+- [ ] **No skin contact:** loosen the strap until it loses contact. The
+  "No skin contact" chip shows, with no bpm.
+- [ ] **Strap dropped:** take the strap's battery out. "Strap disconnected"
+  shows at once, with **Try again**, and no bpm.
+- [ ] **Try again:** put the battery back and tap **Try again**. The bpm
+  comes back.
+- [ ] **Bluetooth off:** with the strap connected, turn Bluetooth off in
+  Control Center or the quick settings. "Strap disconnected" shows at once.
+  Tap **Try again**: "Bluetooth is off" shows. Turn it back on and tap
+  **Try again**: the bpm comes back.
+- [ ] **Not reachable:** with no strap nearby, pick one from an earlier
+  scan, or turn the strap off right after picking it. After about
+  10 seconds the app shows "Can't reach the strap", with advice.
+
+### Watch
+
+- [ ] **Watch:** with a strap connected, the watch shows the same bpm and
+  "Updated" time, and "Strap disconnected" when the strap drops.
+
+### Version label
+
+- [ ] **Version label:** "App Version: 1.0.0 (2)", or the version being
+  built, shows under the disclaimer on the phone's live screen. The watch
+  app has no version label.
+
 ## Run log
 
 | Date | Build (commit) | Phone and OS | Strap | Result |
@@ -264,3 +306,5 @@ can't be checked by hand either: iOS restarts Bluetooth only on its own.
 | 2026-11-15 | 4877cf4 (the reachability fix) | iPhone 17 Pro Max, iOS 27.0.1, with Apple Watch Series 9, watchOS 27.0.1 | None (demo mode) | Pass: no flash on raising the wrist |
 | 2026-11-24 | e8049da (Milestone 6 epic) | iPhone 17 Pro Max, iOS 27.0.1, with Apple Watch Series 9, watchOS 27.0.1 | COOSPO Armband Heart Rate Monitor | Pass: the Milestone 6 checks, including the three builds side by side, the Ad Hoc install, the Release build with a real strap on the phone and the watch, and the logs |
 | 2026-11-24 | e8049da (Milestone 6 epic) | Samsung Galaxy A36 5G, Android 16 | COOSPO Armband Heart Rate Monitor | Pass: the Milestone 6 checks, including the three builds side by side, the Release build with a real strap, the themed icon, and the logs |
+| 2026-12-15 | d3a29f9 (Milestone 8 epic) | iPhone 17 Pro Max, iOS 27.0.1, with Apple Watch Series 9, watchOS 27.0.1 | COOSPO Armband Heart Rate Monitor | Pass: the Milestone 8 checks, connecting and streaming after the native Bluetooth refactors, the watch following along, and the version label, which shows on the phone only |
+| 2026-12-15 | d3a29f9 (Milestone 8 epic) | Samsung Galaxy A36 5G, Android 16 | COOSPO Armband Heart Rate Monitor | Pass: the Milestone 8 checks, connecting and streaming after the native Bluetooth refactors, and the version label |
