@@ -417,7 +417,7 @@ information, which remove nothing yet.
 
 | Code | Class | Where it goes for now | How to read it |
 | --- | --- | --- | --- |
-| Dart | `TrackerService` (`lib/data/tracker_service.dart`) | `dart:developer`, named `ble`, `bloc`, `watch`, `settings` or `uncaught` | DevTools' Logging view, while `flutter run` is attached |
+| Dart | `TrackerService` (`lib/data/tracker_service.dart`) | `dart:developer`, named `ble`, `bloc`, `watch`, `settings`, `readings` or `uncaught` | DevTools' Logging view, while `flutter run` is attached |
 | Swift (iPhone and watch) | `OSLogTracker` (`ios/Shared/ErrorTracker.swift`) | Apple's unified log, under the build's bundle ID, such as `com.jpeckner.pulselink.debug` | Console.app on a Mac, with the device selected, filtered on that subsystem |
 | Kotlin | `LogcatTracker` (`ErrorTracker.kt`) | Logcat, tagged `LeScan`, `LeConnection` or `AppSettingsOpener` | Android Studio's Logcat, or `adb logcat` |
 

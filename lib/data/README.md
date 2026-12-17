@@ -3,7 +3,7 @@
 Everything that talks to the outside world, behind interfaces so it can be
 faked in tests: `StrapDataSource` (BLE or fake), `StrapScanner` (BLE),
 `AppSettings` (opens the app's page in Settings), `ReadingStore` (every
-reading, kept on the phone), and `WatchBridge` (WatchConnectivity via
+reading, in SQLite through drift), and `WatchBridge` (WatchConnectivity via
 platform channels).
 `ReadingRetention` deletes readings once they're 30 days old, as new ones are
 stored.
@@ -31,9 +31,16 @@ it's one read at launch, which needs no native code of PulseLink's.
 an interface to fake.
 
 `drift/` holds PulseLink's SQLite database, `PulseLinkDatabase`, whose
-tables drift generates code for. Times are stored as microseconds since
-the epoch, and enums by name, so changing an enum never changes what a
-stored row means.
+tables drift generates code for, and `DriftReadingStore`. Times are stored
+as microseconds since the epoch, and enums by name, so changing an enum
+never changes what a stored row means. A row read back is checked like any
+outside input: one that isn't a valid reading is left out and reported.
+Rows don't say where they came from: debug and profile builds mark demo
+data in the `demo_readings` and `demo_connection_events` tables, through
+the `RowMarker` the store takes. Only `DebugDemoMarker` (in `drift/debug/`,
+which `debugApp` passes) implements it. It creates those tables itself,
+with the first demo row, so they aren't part of `PulseLinkDatabase` or its
+saved schemas, and a release build's database never has them.
 After any change to the tables, raise `schemaVersion`, write the migration,
 and run `dart run drift_dev make-migrations`, which saves the new schema in
 `drift_schemas/` and writes the migration tests in `test/drift/`.

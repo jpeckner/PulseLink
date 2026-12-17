@@ -12,6 +12,7 @@ import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/data/debug/fake_strap_data_source.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
+import 'package:pulselink/data/drift/debug/debug_demo_marker.dart';
 import 'package:pulselink/data/switchable_strap_data_source.dart';
 import 'package:pulselink/data/tracker_service.dart';
 import 'package:pulselink/data/watch/debug/demo_watch.dart';
@@ -52,6 +53,12 @@ Widget debugApp(
         ? null
         : createDemoWatch(platform.tracker),
   );
+  // Marks what's stored while demo data is on, in tables of its own, so
+  // demo data is never mistaken for a strap's.
+  final store = platform.openReadingStore(
+    marker: DebugDemoMarker(heartRateSource: () => demo.state),
+  );
+  deleteOldReadings(store, platform.tracker);
   return PulseLinkApp(
     liveHeartRateCubit: cubit,
     strapBatteryCubit: batteryCubit,

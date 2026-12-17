@@ -1,0 +1,715 @@
+// Copyright (c) 2026 Justin Peckner
+// SPDX-License-Identifier: MIT
+// See the LICENSE file in the project root for the full license text.
+
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pulselink/data/drift/drift_reading_store.dart';
+import 'package:pulselink/data/drift/pulselink_database.dart';
+import 'package:pulselink/data/reading_store.dart';
+import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/stored_reading.dart';
+
+import '../../helpers/beats_per_minute.dart';
+import '../../helpers/recording_tracker_service.dart';
+
+final _start = DateTime.utc(2026, 12, 16, 9);
+
+DateTime _at(int seconds) => _start.add(Duration(seconds: seconds));
+
+StoredReading _measured(
+  int seconds, {
+  int bpm = 72,
+  List<Duration> rrIntervals = const [],
+}) => StoredReading(
+  sample: HeartRateSample.measured(
+    beatsPerMinute: beatsPerMinuteOf(bpm),
+    timestamp: _at(seconds),
+    skinContact: SkinContact.detected,
+    rrIntervals: rrIntervals,
+  ),
+);
+
+StoredReading _unavailable(int seconds) => StoredReading(
+  sample: HeartRateSample.unavailable(
+    timestamp: _at(seconds),
+    reason: HeartRateUnavailableReason.noSkinContact,
+  ),
+);
+
+ConnectionEvent _event(int seconds, ConnectionEventKind kind) =>
+    ConnectionEvent(occurredAt: _at(seconds), kind: kind);
+
+List<T> _loaded<T>(ReadingStoreQuery<T> query) => switch (query) {
+  ReadingStoreLoaded(:final items) => items,
+  ReadingStoreQueryFailed() => fail('The query failed'),
+};
+
+void main() {
+  // Several tests open a second database, each on its own executor, which
+  // is safe; drift warns about it all the same.
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  late PulseLinkDatabase database;
+  late RecordingTrackerService tracker;
+  late DriftReadingStore store;
+
+  setUp(() {
+    database = PulseLinkDatabase(NativeDatabase.memory());
+    tracker = RecordingTrackerService();
+    store = DriftReadingStore(database: database, tracker: tracker);
+  });
+
+  tearDown(() => database.close());
+
+  Future<void> addReading(StoredReading reading) async =>
+      expect(await store.addReading(reading), ReadingStoreResult.done);
+
+  Future<void> addEvent(ConnectionEvent event) async =>
+      expect(await store.addConnectionEvent(event), ReadingStoreResult.done);
+
+  Future<List<StoredReading>> allReadings() async =>
+      _loaded(await store.readingsBetween(from: _at(-3600), to: _at(3600)));
+
+  Future<List<ConnectionEvent>> allEvents() async => _loaded(
+    await store.connectionEventsBetween(from: _at(-3600), to: _at(3600)),
+  );
+
+  group('readings', () {
+    test(
+      'come back as stored, with their RR intervals, oldest first',
+      () async {
+        final readings = [
+          _measured(
+            2,
+            bpm: 75,
+            rrIntervals: const [
+              Duration(microseconds: 812500),
+              Duration(microseconds: 799000),
+            ],
+          ),
+          _unavailable(1),
+          _measured(0, bpm: 64),
+        ];
+        for (final reading in readings) {
+          expect(await store.addReading(reading), ReadingStoreResult.done);
+        }
+
+        expect(await allReadings(), readings.reversed);
+        expect(tracker.errors, isEmpty);
+      },
+    );
+
+    test('come back in UTC, at the same moment, to the microsecond', () async {
+      final local = DateTime.fromMicrosecondsSinceEpoch(
+        _start.microsecondsSinceEpoch + 123,
+      );
+      await addReading(
+        StoredReading(
+          sample: HeartRateSample.unavailable(
+            timestamp: local,
+            reason: HeartRateUnavailableReason.zeroBeatsPerMinute,
+          ),
+        ),
+      );
+
+      final timestamp = (await allReadings()).single.sample.timestamp;
+      expect(timestamp.isUtc, isTrue);
+      expect(timestamp, local.toUtc());
+    });
+
+    test(
+      'between two times include the first and leave out the last',
+      () async {
+        for (final seconds in [0, 1, 2, 3]) {
+          await addReading(_measured(seconds));
+        }
+
+        final readings = _loaded(
+          await store.readingsBetween(from: _at(1), to: _at(3)),
+        );
+        expect(readings.map((reading) => reading.sample.timestamp), [
+          _at(1),
+          _at(2),
+        ]);
+      },
+    );
+
+    test("that aren't valid are left out, and reported", () async {
+      await addReading(_measured(0));
+      // Rows the store never writes: a bpm out of range, and names that
+      // aren't values of their enums.
+      await database.customStatement(
+        'INSERT INTO readings (measured_at, beats_per_minute, '
+        "skin_contact) VALUES (?, 300, 'detected'), (?, 70, 'maybe')",
+        [_at(1), _at(2)].map((t) => t.microsecondsSinceEpoch).toList(),
+      );
+      await database.customStatement(
+        'INSERT INTO readings (measured_at, unavailable_reason) '
+        "VALUES (?, 'asleep')",
+        [_at(4).microsecondsSinceEpoch],
+      );
+
+      expect(await allReadings(), [_measured(0)]);
+      expect(
+        tracker.errors.single.message,
+        'Left out 3 stored readings that are not valid',
+      );
+      expect(tracker.errors.single.fatal, isFalse);
+    });
+
+    test("can't be stored measured and unavailable at once, or neither", () {
+      Future<void> insert(String columns, List<Object> values) =>
+          database.customStatement(
+            'INSERT INTO readings (measured_at, $columns) '
+            'VALUES (0, ${List.filled(values.length, '?').join(', ')})',
+            values,
+          );
+
+      expect(
+        insert('beats_per_minute, skin_contact, unavailable_reason', [
+          70,
+          'detected',
+          'noSkinContact',
+        ]),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(
+        insert('skin_contact', ['detected']),
+        throwsA(isA<SqliteException>()),
+      );
+      return expectLater(
+        database.customStatement(
+          'INSERT INTO readings (measured_at) VALUES (0)',
+        ),
+        throwsA(isA<SqliteException>()),
+      );
+    });
+  });
+
+  group('connection events', () {
+    test('come back as stored, oldest first', () async {
+      final events = [
+        _event(5, ConnectionEventKind.lost),
+        _event(0, ConnectionEventKind.receiving),
+        _event(9, ConnectionEventKind.stopped),
+      ];
+      for (final event in events) {
+        expect(await store.addConnectionEvent(event), ReadingStoreResult.done);
+      }
+
+      expect(await allEvents(), [events[1], events[0], events[2]]);
+    });
+
+    test("that aren't valid are left out, and reported", () async {
+      await addEvent(_event(0, ConnectionEventKind.receiving));
+      await database.customStatement(
+        'INSERT INTO connection_events (occurred_at, kind) '
+        "VALUES (?, 'paused'), (?, 'asleep')",
+        [_at(1).microsecondsSinceEpoch, _at(2).microsecondsSinceEpoch],
+      );
+
+      expect(await allEvents(), [_event(0, ConnectionEventKind.receiving)]);
+      expect(
+        tracker.errors.single.message,
+        'Left out 2 stored connection events that are not valid',
+      );
+    });
+  });
+
+  test('deleteBefore deletes older readings with their RR intervals, and '
+      'older connection events', () async {
+    const rr = [Duration(milliseconds: 800)];
+    for (final seconds in [0, 1, 2]) {
+      await addReading(_measured(seconds, rrIntervals: rr));
+      await addEvent(_event(seconds, ConnectionEventKind.receiving));
+    }
+
+    expect(await store.deleteBefore(_at(2)), ReadingStoreResult.done);
+
+    expect(await allReadings(), [_measured(2, rrIntervals: rr)]);
+    expect(await allEvents(), [_event(2, ConnectionEventKind.receiving)]);
+    // The cascade took the deleted readings' RR intervals with them.
+    expect(await database.select(database.rrIntervals).get(), hasLength(1));
+  });
+
+  group('when the device is out of storage', () {
+    setUp(() async {
+      store = DriftReadingStore(
+        database: database,
+        tracker: tracker,
+        makeRoomBatch: 50,
+      );
+      // Opens the database, then lets it grow no further.
+      await allReadings();
+      final pages = await database
+          .customSelect('PRAGMA page_count')
+          .getSingle();
+      await database.customStatement(
+        'PRAGMA max_page_count = ${pages.read<int>('page_count')}',
+      );
+    });
+
+    /// A reading too big for the database's free space: its RR intervals
+    /// need pages of their own.
+    final tooBig = _measured(
+      0,
+      rrIntervals: List.filled(3000, const Duration(milliseconds: 800)),
+    );
+
+    test('deletes the oldest readings to make room, a batch at a time, and '
+        'notes it', () async {
+      // Far more than the pages the tables already have can hold.
+      for (var seconds = 0; seconds < 1000; seconds++) {
+        await addReading(_measured(seconds));
+      }
+
+      final kept = await allReadings();
+      expect(kept.last, _measured(999));
+      expect(kept.first.sample.timestamp, isNot(_at(0)));
+      expect(kept.length % 50, 1000 % 50);
+      expect(tracker.errors, isEmpty);
+      expect(
+        tracker.infos.map((info) => info.message),
+        containsAll([
+          "Couldn't store a reading: storage is full",
+          'Deleted the oldest 50 readings to make room',
+        ]),
+      );
+    });
+
+    test('reports each result on addReadingResults, once making room is '
+        'done', () async {
+      final results = <ReadingStoreResult>[];
+      final subscription = store.addReadingResults.listen(results.add);
+      addTearDown(subscription.cancel);
+
+      await addReading(_measured(0));
+      expect(await store.addReading(tooBig), ReadingStoreResult.storageFull);
+      await pumpEventQueue();
+
+      expect(results, [
+        ReadingStoreResult.done,
+        ReadingStoreResult.storageFull,
+      ]);
+    });
+
+    test('says storage is full once there are no readings left to delete, '
+        'and notes it rather than reporting an error', () async {
+      expect(await store.addReading(tooBig), ReadingStoreResult.storageFull);
+      expect(await allReadings(), isEmpty);
+      expect(tracker.errors, isEmpty);
+      expect(
+        tracker.infos.single.message,
+        "Couldn't store a reading: storage is full",
+      );
+    });
+
+    test('says the store failed when deleting to make room fails, and '
+        'reports it', () async {
+      final failing = PulseLinkDatabase(
+        NativeDatabase.memory().interceptWith(
+          _FailingStatements(
+            insertsFull: true,
+            failing: 'DELETE FROM readings WHERE id IN',
+            error: SqliteException(extendedResultCode: 1, message: 'broken'),
+          ),
+        ),
+      );
+      addTearDown(failing.close);
+      final failingStore = DriftReadingStore(
+        database: failing,
+        tracker: tracker,
+      );
+
+      expect(
+        await failingStore.addReading(_measured(0)),
+        ReadingStoreResult.failed,
+      );
+      expect(
+        tracker.errors.single.message,
+        "Couldn't delete the oldest readings",
+      );
+    });
+
+    test('a different failure after it is still reported', () async {
+      expect(await store.addReading(tooBig), ReadingStoreResult.storageFull);
+      await database.customStatement('PRAGMA max_page_count = 1000000');
+      await database.customStatement('DROP TABLE rr_intervals');
+      await database.customStatement('DROP TABLE readings');
+
+      expect(await store.addReading(_measured(0)), ReadingStoreResult.failed);
+      expect(tracker.infos, hasLength(1));
+      expect(tracker.errors.single.error, isA<SqliteException>());
+    });
+  });
+
+  group('watchNewestReading', () {
+    late List<ReadingStoreQuery<StoredReading>> results;
+
+    /// Re-runs drift's watched queries after a change it wasn't told about,
+    /// such as one made with customStatement.
+    void notifyReadingsChanged() => database.notifyUpdates({
+      const TableUpdate('readings', kind: UpdateKind.insert),
+    });
+
+    Future<void> watch(ReadingStore store) async {
+      results = [];
+      final subscription = store.watchNewestReading().listen(results.add);
+      addTearDown(subscription.cancel);
+      await pumpEventQueue();
+    }
+
+    test('has none before a reading is stored, then each one stored, with '
+        'its RR intervals, by the order stored rather than the time', () async {
+      await addReading(_measured(5));
+      await watch(store);
+      expect(results, [const ReadingStoreQuery<StoredReading>.loaded([])]);
+
+      const rr = [Duration(milliseconds: 790)];
+      await addReading(_measured(1, rrIntervals: rr));
+      await pumpEventQueue();
+      expect(_loaded(results.last), [_measured(1, rrIntervals: rr)]);
+
+      // Stamped earlier, as after the clock was set back, but stored later.
+      await addReading(_unavailable(0));
+      await pumpEventQueue();
+      expect(_loaded(results.last), [_unavailable(0)]);
+      expect(
+        results.map(_loaded).expand((items) => items),
+        isNot(contains(_measured(5))),
+      );
+    });
+
+    test(
+      "leaves out, and reports, a newest reading that isn't valid",
+      () async {
+        await watch(store);
+        await database.customStatement(
+          'INSERT INTO readings (measured_at, beats_per_minute, '
+          "skin_contact) VALUES (?, 300, 'detected')",
+          [_at(1).microsecondsSinceEpoch],
+        );
+        notifyReadingsChanged();
+        await pumpEventQueue();
+
+        expect(results, hasLength(2));
+        expect(_loaded(results.last), isEmpty);
+        expect(tracker.errors.single.message, contains('not valid'));
+      },
+    );
+
+    test('a database that fails at once gives a failed result', () async {
+      final unopenable = PulseLinkDatabase(
+        LazyDatabase(
+          () => Future.error(const FileSystemException('no access')),
+        ),
+      );
+      final failing = DriftReadingStore(database: unopenable, tracker: tracker);
+
+      await watch(failing);
+      expect(results, [const ReadingStoreQuery<StoredReading>.failed()]);
+      expect(tracker.errors.single.message, "Couldn't read the newest reading");
+    });
+
+    test('a database that fails later gives a failed result', () async {
+      await watch(store);
+      await database.customStatement('DROP TABLE rr_intervals');
+      await database.customStatement('DROP TABLE readings');
+      notifyReadingsChanged();
+      await pumpEventQueue();
+
+      expect(results.last, const ReadingStoreQuery<StoredReading>.failed());
+      expect(tracker.errors.single.message, "Couldn't read the newest reading");
+    });
+
+    test("passes on an error in the watched query that isn't the "
+        "database's", () async {
+      final failing = PulseLinkDatabase(
+        NativeDatabase.memory().interceptWith(
+          _FailingStatements(
+            failing: 'ORDER BY "id" DESC',
+            error: StateError('a bug'),
+          ),
+        ),
+      );
+      addTearDown(failing.close);
+      final failingStore = DriftReadingStore(
+        database: failing,
+        tracker: tracker,
+      );
+
+      await expectLater(
+        failingStore.watchNewestReading().first,
+        throwsStateError,
+      );
+      expect(tracker.errors, isEmpty);
+    });
+
+    test("passes on an error that isn't the database's", () async {
+      final broken = PulseLinkDatabase(
+        LazyDatabase(() => Future.error(StateError('a bug'))),
+      );
+      final brokenStore = DriftReadingStore(database: broken, tracker: tracker);
+
+      await expectLater(
+        brokenStore.watchNewestReading().first,
+        throwsStateError,
+      );
+      expect(tracker.errors, isEmpty);
+    });
+  });
+
+  group('when the database fails', () {
+    setUp(() async {
+      await allReadings();
+      await database.customStatement('DROP TABLE rr_intervals');
+      await database.customStatement('DROP TABLE readings');
+      await database.customStatement('DROP TABLE connection_events');
+    });
+
+    test(
+      'changes fail, and the first of a run of failures is reported',
+      () async {
+        expect(await store.addReading(_measured(0)), ReadingStoreResult.failed);
+        expect(
+          await store.addConnectionEvent(_event(0, ConnectionEventKind.lost)),
+          ReadingStoreResult.failed,
+        );
+        expect(await store.deleteBefore(_at(0)), ReadingStoreResult.failed);
+
+        final error = tracker.errors.single;
+        expect(error.message, "Couldn't store a reading");
+        expect(error.name, 'readings');
+        expect(error.error, isA<SqliteException>());
+        expect(error.fatal, isFalse);
+      },
+    );
+
+    test('queries fail', () async {
+      expect(
+        await store.readingsBetween(from: _at(0), to: _at(1)),
+        const ReadingStoreQuery<StoredReading>.failed(),
+      );
+      expect(
+        await store.connectionEventsBetween(from: _at(0), to: _at(1)),
+        const ReadingStoreQuery<ConnectionEvent>.failed(),
+      );
+      expect(tracker.errors.single.message, "Couldn't read readings");
+    });
+
+    test('a failure after a success is reported again', () async {
+      expect(await store.addReading(_measured(0)), ReadingStoreResult.failed);
+      await database.customStatement(
+        'CREATE TABLE connection_events (id INTEGER PRIMARY KEY, '
+        'occurred_at INTEGER, kind TEXT)',
+      );
+      // A success ends the run of failures.
+      await addEvent(_event(0, ConnectionEventKind.lost));
+      expect(await store.addReading(_measured(1)), ReadingStoreResult.failed);
+
+      expect(tracker.errors, hasLength(2));
+    });
+  });
+
+  test('a failure on a background isolate is caught too', () async {
+    final directory = await Directory.systemTemp.createTemp('pulselink');
+    addTearDown(() => directory.delete(recursive: true));
+    final background = PulseLinkDatabase(
+      NativeDatabase.createInBackground(File('${directory.path}/test.sqlite')),
+    );
+    addTearDown(background.close);
+    final backgroundStore = DriftReadingStore(
+      database: background,
+      tracker: tracker,
+    );
+    expect(
+      await backgroundStore.addReading(_measured(0)),
+      ReadingStoreResult.done,
+    );
+    await background.customStatement('DROP TABLE rr_intervals');
+    await background.customStatement('DROP TABLE readings');
+
+    expect(
+      await backgroundStore.addReading(_measured(1)),
+      ReadingStoreResult.failed,
+    );
+    expect(tracker.errors.single.message, "Couldn't store a reading");
+  });
+
+  test('a full disk on a background isolate is recognized when rolling back '
+      'fails too', () async {
+    final directory = await Directory.systemTemp.createTemp('pulselink');
+    addTearDown(() => directory.delete(recursive: true));
+    final background = PulseLinkDatabase(
+      NativeDatabase.createInBackground(File('${directory.path}/test.sqlite'))
+          .interceptWith(_FailingRollback()),
+    );
+    addTearDown(background.close);
+    final pages = await background
+        .customSelect('PRAGMA page_count')
+        .getSingle();
+    await background.customStatement(
+      'PRAGMA max_page_count = ${pages.read<int>('page_count')}',
+    );
+    final backgroundStore = DriftReadingStore(
+      database: background,
+      tracker: tracker,
+    );
+
+    expect(
+      await backgroundStore.addReading(
+        _measured(
+          0,
+          rrIntervals: List.filled(3000, const Duration(milliseconds: 800)),
+        ),
+      ),
+      ReadingStoreResult.storageFull,
+    );
+    expect(tracker.errors, isEmpty);
+    expect(
+      tracker.infos.single.message,
+      "Couldn't store a reading: storage is full",
+    );
+  });
+
+  test('keeps the journal file between transactions, so a full disk need not '
+      'create it', () async {
+    final directory = await Directory.systemTemp.createTemp('pulselink');
+    addTearDown(() => directory.delete(recursive: true));
+    final file = File('${directory.path}/test.sqlite');
+    final onDisk = PulseLinkDatabase(NativeDatabase(file));
+    addTearDown(onDisk.close);
+    final onDiskStore = DriftReadingStore(database: onDisk, tracker: tracker);
+
+    expect(await onDiskStore.addReading(_measured(0)), ReadingStoreResult.done);
+    expect(File('${file.path}-journal').existsSync(), isTrue);
+  });
+
+  for (final (description, open) in [
+    ('', NativeDatabase.new),
+    (' on a background isolate', NativeDatabase.createInBackground),
+  ]) {
+    test('a reported failure$description leaves out the values being '
+        'stored, which are health data', () async {
+      final directory = await Directory.systemTemp.createTemp('pulselink');
+      addTearDown(() => directory.delete(recursive: true));
+      final broken = PulseLinkDatabase(
+        open(File('${directory.path}/test.sqlite')),
+      );
+      addTearDown(broken.close);
+      await broken.customStatement(
+        'CREATE TRIGGER broken BEFORE INSERT ON readings '
+        "BEGIN SELECT RAISE(ABORT, 'broken'); END",
+      );
+      final brokenStore = DriftReadingStore(database: broken, tracker: tracker);
+
+      expect(
+        await brokenStore.addReading(_measured(0)),
+        ReadingStoreResult.failed,
+      );
+
+      final error = tracker.errors.single.error;
+      expect(error, isA<SqliteException>());
+      expect('$error', contains('broken'));
+      // SQL with its values left out, as `?`.
+      expect('$error', contains('INSERT INTO "readings"'));
+      expect('$error', isNot(contains('parameters')));
+      expect('$error', isNot(contains(SkinContact.detected.name)));
+    });
+  }
+
+  group('when the database file fails to open, the first call', () {
+    for (final (description, error) in <(String, Exception)>[
+      ('with a file system error', const FileSystemException('no access')),
+      ('with a platform error', PlatformException(code: 'no-folder')),
+      ('with no plugin', MissingPluginException()),
+    ]) {
+      test(description, () async {
+        final unopenable = PulseLinkDatabase(
+          LazyDatabase(() => Future.error(error)),
+        );
+        final failing = DriftReadingStore(
+          database: unopenable,
+          tracker: tracker,
+        );
+
+        expect(
+          await failing.addReading(_measured(0)),
+          ReadingStoreResult.failed,
+        );
+        expect(tracker.errors.single.error, same(error));
+      });
+    }
+  });
+}
+
+/// Rolls back, then fails, as SQLite does when it has already ended the
+/// transaction itself.
+class _FailingRollback extends QueryInterceptor {
+  @override
+  Future<void> rollbackTransaction(TransactionExecutor inner) async {
+    await super.rollbackTransaction(inner);
+    throw SqliteException(
+      extendedResultCode: 1,
+      message: 'cannot rollback - no transaction is active',
+    );
+  }
+}
+
+/// Fails each statement that contains [failing] with [error], and, if
+/// [insertsFull], says the disk is full for every reading inserted.
+class _FailingStatements extends QueryInterceptor {
+  new({required this.failing, required this.error, this.insertsFull = false});
+
+  final String failing;
+  final Object error;
+  final bool insertsFull;
+
+  Future<T> _run<T>(String statement, Future<T> Function() body) {
+    if (statement.contains(failing)) {
+      return Future.error(error);
+    }
+    return body();
+  }
+
+  @override
+  Future<int> runInsert(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    if (insertsFull && statement.contains('INSERT INTO "readings"')) {
+      // SQLITE_FULL.
+      return Future.error(
+        SqliteException(extendedResultCode: 13, message: 'disk is full'),
+      );
+    }
+    return _run(statement, () => executor.runInsert(statement, args));
+  }
+
+  @override
+  Future<int> runUpdate(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) => _run(statement, () => executor.runUpdate(statement, args));
+
+  @override
+  Future<int> runDelete(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) => _run(statement, () => executor.runDelete(statement, args));
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) => _run(statement, () => executor.runSelect(statement, args));
+}

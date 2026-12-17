@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for the full license text.
 
 import 'package:bloc/bloc.dart';
+import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pulselink/app/app_bloc_observer.dart';
@@ -13,6 +14,8 @@ import 'package:pulselink/data/app_settings/platform_app_settings.dart';
 import 'package:pulselink/data/app_version/platform_app_version_source.dart';
 import 'package:pulselink/data/ble/ble_strap_data_source.dart';
 import 'package:pulselink/data/ble/ble_strap_scanner.dart';
+import 'package:pulselink/data/drift/drift_reading_store.dart';
+import 'package:pulselink/data/drift/pulselink_database.dart';
 import 'package:pulselink/data/tracker_service.dart';
 import 'package:pulselink/data/watch/pigeon_watch_bridge.dart';
 import 'package:pulselink/data/watch_bridge.dart';
@@ -57,6 +60,15 @@ void _startApp(TrackerService tracker, AppVersion? appVersion) {
     createStrapSource: (strapId) =>
         BleStrapDataSource(strapId: strapId, tracker: tracker),
     appVersion: appVersion,
+    openReadingStore: ({marker}) => DriftReadingStore(
+      // In the app's documents folder, which iOS keeps encrypted until the
+      // phone is first unlocked. Each build has its own bundle ID, so its own
+      // database. It opens on first use, on a background isolate, so a
+      // failure to open comes back as the store's typed result.
+      database: PulseLinkDatabase(driftDatabase(name: 'pulselink')),
+      tracker: tracker,
+      marker: marker,
+    ),
     tracker: tracker,
   );
   if (kReleaseMode) {

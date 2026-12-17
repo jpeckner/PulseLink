@@ -11,6 +11,9 @@ import 'package:pulselink/blocs/live_heart_rate/strap_selection.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/blocs/watch_sync/watch_sync.dart';
 import 'package:pulselink/data/app_settings.dart';
+import 'package:pulselink/data/drift/row_marker.dart';
+import 'package:pulselink/data/reading_retention.dart';
+import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/data/strap_data_source.dart';
 import 'package:pulselink/data/strap_scanner.dart';
 import 'package:pulselink/data/switchable_strap_data_source.dart';
@@ -28,6 +31,7 @@ class AppPlatform {
     required this.watchBridge,
     required this.createStrapSource,
     required this.appVersion,
+    required this.openReadingStore,
     required this.tracker,
   });
 
@@ -48,6 +52,11 @@ class AppPlatform {
   /// couldn't say.
   final AppVersion? appVersion;
 
+  /// Opens the store where every reading is kept, on the device. Called
+  /// once, by `releaseApp` with no marker, or by `debugApp` with one that
+  /// marks demo data, so only debug code ever writes demo marks.
+  final ReadingStore Function({RowMarker? marker}) openReadingStore;
+
   /// The app's one tracker, which main() creates, for what the app itself
   /// creates and that reports to it, such as `WatchSync`.
   final TrackerService tracker;
@@ -65,6 +74,10 @@ Widget releaseApp(AppPlatform platform) {
   final batteryCubit = StrapBatteryCubit(source: source);
   final cubit = startedCubit(source);
   syncWatch(cubit, platform.watchBridge, platform.tracker);
+  // No marker: release builds store only a strap's readings, and have no
+  // way to mark any as demo data.
+  final store = platform.openReadingStore();
+  deleteOldReadings(store, platform.tracker);
   final selection = StrapSelection(
     source: source,
     cubit: cubit,
@@ -107,4 +120,11 @@ void syncWatch(
   if (bridge case final watch?) {
     WatchSync(heartRate: cubit, bridge: watch, tracker: tracker).start();
   }
+}
+
+/// Deletes the readings in [store] once they're 30 days old, as new ones
+/// are stored, noting how it goes to [tracker]. Never stopped: like the
+/// store, it lives as long as the app.
+void deleteOldReadings(ReadingStore store, TrackerService tracker) {
+  ReadingRetention(store: store, tracker: tracker).start();
 }
