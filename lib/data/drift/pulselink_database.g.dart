@@ -928,300 +928,6 @@ class ConnectionEventsCompanion extends UpdateCompanion<ConnectionEventRow> {
   }
 }
 
-class $DemoReadingsTable extends DemoReadings
-    with TableInfo<$DemoReadingsTable, DemoReadingRow> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $DemoReadingsTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _readingIdMeta = const VerificationMeta(
-    'readingId',
-  );
-  @override
-  late final GeneratedColumn<int> readingId = GeneratedColumn<int>(
-    'reading_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES readings (id) ON DELETE CASCADE',
-    ),
-  );
-  @override
-  List<GeneratedColumn> get $columns => [readingId];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'demo_readings';
-  @override
-  VerificationContext validateIntegrity(
-    Insertable<DemoReadingRow> instance, {
-    bool isInserting = false,
-  }) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('reading_id')) {
-      context.handle(
-        _readingIdMeta,
-        readingId.isAcceptableOrUnknown(data['reading_id']!, _readingIdMeta),
-      );
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {readingId};
-  @override
-  DemoReadingRow map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return DemoReadingRow(
-      readingId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}reading_id'],
-      )!,
-    );
-  }
-
-  @override
-  $DemoReadingsTable createAlias(String alias) {
-    return $DemoReadingsTable(attachedDatabase, alias);
-  }
-}
-
-class DemoReadingRow extends DataClass implements Insertable<DemoReadingRow> {
-  final int readingId;
-  const DemoReadingRow({required this.readingId});
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['reading_id'] = Variable<int>(readingId);
-    return map;
-  }
-
-  DemoReadingsCompanion toCompanion(bool nullToAbsent) {
-    return DemoReadingsCompanion(readingId: Value(readingId));
-  }
-
-  factory DemoReadingRow.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return DemoReadingRow(
-      readingId: serializer.fromJson<int>(json['readingId']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{'readingId': serializer.toJson<int>(readingId)};
-  }
-
-  DemoReadingRow copyWith({int? readingId}) =>
-      DemoReadingRow(readingId: readingId ?? this.readingId);
-  DemoReadingRow copyWithCompanion(DemoReadingsCompanion data) {
-    return DemoReadingRow(
-      readingId: data.readingId.present ? data.readingId.value : this.readingId,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('DemoReadingRow(')
-          ..write('readingId: $readingId')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => readingId.hashCode;
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is DemoReadingRow && other.readingId == this.readingId);
-}
-
-class DemoReadingsCompanion extends UpdateCompanion<DemoReadingRow> {
-  final Value<int> readingId;
-  const DemoReadingsCompanion({this.readingId = const Value.absent()});
-  DemoReadingsCompanion.insert({this.readingId = const Value.absent()});
-  static Insertable<DemoReadingRow> custom({Expression<int>? readingId}) {
-    return RawValuesInsertable({
-      if (readingId != null) 'reading_id': readingId,
-    });
-  }
-
-  DemoReadingsCompanion copyWith({Value<int>? readingId}) {
-    return DemoReadingsCompanion(readingId: readingId ?? this.readingId);
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (readingId.present) {
-      map['reading_id'] = Variable<int>(readingId.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('DemoReadingsCompanion(')
-          ..write('readingId: $readingId')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class $DemoConnectionEventsTable extends DemoConnectionEvents
-    with TableInfo<$DemoConnectionEventsTable, DemoConnectionEventRow> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $DemoConnectionEventsTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _eventIdMeta = const VerificationMeta(
-    'eventId',
-  );
-  @override
-  late final GeneratedColumn<int> eventId = GeneratedColumn<int>(
-    'event_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES connection_events (id) ON DELETE CASCADE',
-    ),
-  );
-  @override
-  List<GeneratedColumn> get $columns => [eventId];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'demo_connection_events';
-  @override
-  VerificationContext validateIntegrity(
-    Insertable<DemoConnectionEventRow> instance, {
-    bool isInserting = false,
-  }) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('event_id')) {
-      context.handle(
-        _eventIdMeta,
-        eventId.isAcceptableOrUnknown(data['event_id']!, _eventIdMeta),
-      );
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {eventId};
-  @override
-  DemoConnectionEventRow map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return DemoConnectionEventRow(
-      eventId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}event_id'],
-      )!,
-    );
-  }
-
-  @override
-  $DemoConnectionEventsTable createAlias(String alias) {
-    return $DemoConnectionEventsTable(attachedDatabase, alias);
-  }
-}
-
-class DemoConnectionEventRow extends DataClass
-    implements Insertable<DemoConnectionEventRow> {
-  final int eventId;
-  const DemoConnectionEventRow({required this.eventId});
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['event_id'] = Variable<int>(eventId);
-    return map;
-  }
-
-  DemoConnectionEventsCompanion toCompanion(bool nullToAbsent) {
-    return DemoConnectionEventsCompanion(eventId: Value(eventId));
-  }
-
-  factory DemoConnectionEventRow.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return DemoConnectionEventRow(
-      eventId: serializer.fromJson<int>(json['eventId']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{'eventId': serializer.toJson<int>(eventId)};
-  }
-
-  DemoConnectionEventRow copyWith({int? eventId}) =>
-      DemoConnectionEventRow(eventId: eventId ?? this.eventId);
-  DemoConnectionEventRow copyWithCompanion(DemoConnectionEventsCompanion data) {
-    return DemoConnectionEventRow(
-      eventId: data.eventId.present ? data.eventId.value : this.eventId,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('DemoConnectionEventRow(')
-          ..write('eventId: $eventId')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => eventId.hashCode;
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is DemoConnectionEventRow && other.eventId == this.eventId);
-}
-
-class DemoConnectionEventsCompanion
-    extends UpdateCompanion<DemoConnectionEventRow> {
-  final Value<int> eventId;
-  const DemoConnectionEventsCompanion({this.eventId = const Value.absent()});
-  DemoConnectionEventsCompanion.insert({this.eventId = const Value.absent()});
-  static Insertable<DemoConnectionEventRow> custom({Expression<int>? eventId}) {
-    return RawValuesInsertable({if (eventId != null) 'event_id': eventId});
-  }
-
-  DemoConnectionEventsCompanion copyWith({Value<int>? eventId}) {
-    return DemoConnectionEventsCompanion(eventId: eventId ?? this.eventId);
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (eventId.present) {
-      map['event_id'] = Variable<int>(eventId.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('DemoConnectionEventsCompanion(')
-          ..write('eventId: $eventId')
-          ..write(')'))
-        .toString();
-  }
-}
-
 abstract class _$PulseLinkDatabase extends GeneratedDatabase {
   _$PulseLinkDatabase(QueryExecutor e) : super(e);
   $PulseLinkDatabaseManager get managers => $PulseLinkDatabaseManager(this);
@@ -1230,9 +936,6 @@ abstract class _$PulseLinkDatabase extends GeneratedDatabase {
   late final $ConnectionEventsTable connectionEvents = $ConnectionEventsTable(
     this,
   );
-  late final $DemoReadingsTable demoReadings = $DemoReadingsTable(this);
-  late final $DemoConnectionEventsTable demoConnectionEvents =
-      $DemoConnectionEventsTable(this);
   late final Index readingsMeasuredAt = Index(
     'readings_measured_at',
     'CREATE INDEX readings_measured_at ON readings (measured_at)',
@@ -1249,8 +952,6 @@ abstract class _$PulseLinkDatabase extends GeneratedDatabase {
     readings,
     rrIntervals,
     connectionEvents,
-    demoReadings,
-    demoConnectionEvents,
     readingsMeasuredAt,
     connectionEventsOccurredAt,
   ];
@@ -1262,20 +963,6 @@ abstract class _$PulseLinkDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('rr_intervals', kind: UpdateKind.delete)],
-    ),
-    WritePropagation(
-      on: TableUpdateQuery.onTableName(
-        'readings',
-        limitUpdateKind: UpdateKind.delete,
-      ),
-      result: [TableUpdate('demo_readings', kind: UpdateKind.delete)],
-    ),
-    WritePropagation(
-      on: TableUpdateQuery.onTableName(
-        'connection_events',
-        limitUpdateKind: UpdateKind.delete,
-      ),
-      result: [TableUpdate('demo_connection_events', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -1313,25 +1000,6 @@ final class $$ReadingsTableReferences
     ).filter((f) => f.readingId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_rrIntervalsRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-
-  static MultiTypedResultKey<$DemoReadingsTable, List<DemoReadingRow>>
-  _demoReadingsRefsTable(_$PulseLinkDatabase db) =>
-      MultiTypedResultKey.fromTable(
-        db.demoReadings,
-        aliasName: 'readings__id__demo_readings__reading_id',
-      );
-
-  $$DemoReadingsTableProcessedTableManager get demoReadingsRefs {
-    final manager = $$DemoReadingsTableTableManager(
-      $_db,
-      $_db.demoReadings,
-    ).filter((f) => f.readingId.id.sqlEquals($_itemColumn<int>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_demoReadingsRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -1388,31 +1056,6 @@ class $$ReadingsTableFilterComposer
           }) => $$RrIntervalsTableFilterComposer(
             $db: $db,
             $table: $db.rrIntervals,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
-  Expression<bool> demoReadingsRefs(
-    Expression<bool> Function($$DemoReadingsTableFilterComposer f) f,
-  ) {
-    final $$DemoReadingsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.demoReadings,
-      getReferencedColumn: (t) => t.readingId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$DemoReadingsTableFilterComposer(
-            $db: $db,
-            $table: $db.demoReadings,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -1514,31 +1157,6 @@ class $$ReadingsTableAnnotationComposer
     );
     return f(composer);
   }
-
-  Expression<T> demoReadingsRefs<T extends Object>(
-    Expression<T> Function($$DemoReadingsTableAnnotationComposer a) f,
-  ) {
-    final $$DemoReadingsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.demoReadings,
-      getReferencedColumn: (t) => t.readingId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$DemoReadingsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.demoReadings,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
 }
 
 class $$ReadingsTableTableManager
@@ -1554,7 +1172,7 @@ class $$ReadingsTableTableManager
           $$ReadingsTableUpdateCompanionBuilder,
           (ReadingRow, $$ReadingsTableReferences),
           ReadingRow,
-          PrefetchHooks Function({bool rrIntervalsRefs, bool demoReadingsRefs})
+          PrefetchHooks Function({bool rrIntervalsRefs})
         > {
   $$ReadingsTableTableManager(_$PulseLinkDatabase db, $ReadingsTable table)
     : super(
@@ -1603,61 +1221,36 @@ class $$ReadingsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback:
-              ({rrIntervalsRefs = false, demoReadingsRefs = false}) {
-                return PrefetchHooks(
-                  db: db,
-                  explicitlyWatchedTables: [
-                    if (rrIntervalsRefs) db.rrIntervals,
-                    if (demoReadingsRefs) db.demoReadings,
-                  ],
-                  addJoins: null,
-                  getPrefetchedDataCallback: (items) async {
-                    return [
-                      if (rrIntervalsRefs)
-                        await $_getPrefetchedDataByColumns<
-                          ReadingRow,
-                          $ReadingsTable,
-                          RrIntervalRow,
-                          $RrIntervalsTable
-                        >(
-                          currentTable: table,
-                          referencedTable: $$ReadingsTableReferences
-                              ._rrIntervalsRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$ReadingsTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).rrIntervalsRefs,
-                          currentColumn: 'id',
-                          referencedColumn: 'reading_id',
-                          typedResults: items,
-                        ),
-                      if (demoReadingsRefs)
-                        await $_getPrefetchedDataByColumns<
-                          ReadingRow,
-                          $ReadingsTable,
-                          DemoReadingRow,
-                          $DemoReadingsTable
-                        >(
-                          currentTable: table,
-                          referencedTable: $$ReadingsTableReferences
-                              ._demoReadingsRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$ReadingsTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).demoReadingsRefs,
-                          currentColumn: 'id',
-                          referencedColumn: 'reading_id',
-                          typedResults: items,
-                        ),
-                    ];
-                  },
-                );
+          prefetchHooksCallback: ({rrIntervalsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (rrIntervalsRefs) db.rrIntervals],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (rrIntervalsRefs)
+                    await $_getPrefetchedDataByColumns<
+                      ReadingRow,
+                      $ReadingsTable,
+                      RrIntervalRow,
+                      $RrIntervalsTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$ReadingsTableReferences
+                          ._rrIntervalsRefsTable(db),
+                      managerFromTypedResult: (p0) => $$ReadingsTableReferences(
+                        db,
+                        table,
+                        p0,
+                      ).rrIntervalsRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'reading_id',
+                      typedResults: items,
+                    ),
+                ];
               },
+            );
+          },
         ),
       );
 }
@@ -1674,7 +1267,7 @@ typedef $$ReadingsTableProcessedTableManager =
       $$ReadingsTableUpdateCompanionBuilder,
       (ReadingRow, $$ReadingsTableReferences),
       ReadingRow,
-      PrefetchHooks Function({bool rrIntervalsRefs, bool demoReadingsRefs})
+      PrefetchHooks Function({bool rrIntervalsRefs})
     >;
 typedef $$RrIntervalsTableCreateCompanionBuilder =
     RrIntervalsCompanion Function({
@@ -1971,45 +1564,6 @@ typedef $$ConnectionEventsTableUpdateCompanionBuilder =
       Value<String> kind,
     });
 
-final class $$ConnectionEventsTableReferences
-    extends
-        BaseReferences<
-          _$PulseLinkDatabase,
-          $ConnectionEventsTable,
-          ConnectionEventRow
-        > {
-  $$ConnectionEventsTableReferences(
-    super.$_db,
-    super.$_table,
-    super.$_typedResult,
-  );
-
-  static MultiTypedResultKey<
-    $DemoConnectionEventsTable,
-    List<DemoConnectionEventRow>
-  >
-  _demoConnectionEventsRefsTable(_$PulseLinkDatabase db) =>
-      MultiTypedResultKey.fromTable(
-        db.demoConnectionEvents,
-        aliasName: 'connection_events__id__demo_connection_events__event_id',
-      );
-
-  $$DemoConnectionEventsTableProcessedTableManager
-  get demoConnectionEventsRefs {
-    final manager = $$DemoConnectionEventsTableTableManager(
-      $_db,
-      $_db.demoConnectionEvents,
-    ).filter((f) => f.eventId.id.sqlEquals($_itemColumn<int>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(
-      _demoConnectionEventsRefsTable($_db),
-    );
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-}
-
 class $$ConnectionEventsTableFilterComposer
     extends Composer<_$PulseLinkDatabase, $ConnectionEventsTable> {
   $$ConnectionEventsTableFilterComposer({
@@ -2033,31 +1587,6 @@ class $$ConnectionEventsTableFilterComposer
     column: $table.kind,
     builder: (column) => ColumnFilters(column),
   );
-
-  Expression<bool> demoConnectionEventsRefs(
-    Expression<bool> Function($$DemoConnectionEventsTableFilterComposer f) f,
-  ) {
-    final $$DemoConnectionEventsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.demoConnectionEvents,
-      getReferencedColumn: (t) => t.eventId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$DemoConnectionEventsTableFilterComposer(
-            $db: $db,
-            $table: $db.demoConnectionEvents,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
 }
 
 class $$ConnectionEventsTableOrderingComposer
@@ -2104,32 +1633,6 @@ class $$ConnectionEventsTableAnnotationComposer
 
   GeneratedColumn<String> get kind =>
       $composableBuilder(column: $table.kind, builder: (column) => column);
-
-  Expression<T> demoConnectionEventsRefs<T extends Object>(
-    Expression<T> Function($$DemoConnectionEventsTableAnnotationComposer a) f,
-  ) {
-    final $$DemoConnectionEventsTableAnnotationComposer composer =
-        $composerBuilder(
-          composer: this,
-          getCurrentColumn: (t) => t.id,
-          referencedTable: $db.demoConnectionEvents,
-          getReferencedColumn: (t) => t.eventId,
-          builder:
-              (
-                joinBuilder, {
-                $addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer,
-              }) => $$DemoConnectionEventsTableAnnotationComposer(
-                $db: $db,
-                $table: $db.demoConnectionEvents,
-                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-                joinBuilder: joinBuilder,
-                $removeJoinBuilderFromRootComposer:
-                    $removeJoinBuilderFromRootComposer,
-              ),
-        );
-    return f(composer);
-  }
 }
 
 class $$ConnectionEventsTableTableManager
@@ -2143,9 +1646,16 @@ class $$ConnectionEventsTableTableManager
           $$ConnectionEventsTableAnnotationComposer,
           $$ConnectionEventsTableCreateCompanionBuilder,
           $$ConnectionEventsTableUpdateCompanionBuilder,
-          (ConnectionEventRow, $$ConnectionEventsTableReferences),
+          (
+            ConnectionEventRow,
+            BaseReferences<
+              _$PulseLinkDatabase,
+              $ConnectionEventsTable,
+              ConnectionEventRow
+            >,
+          ),
           ConnectionEventRow,
-          PrefetchHooks Function({bool demoConnectionEventsRefs})
+          PrefetchHooks Function()
         > {
   $$ConnectionEventsTableTableManager(
     _$PulseLinkDatabase db,
@@ -2186,43 +1696,15 @@ class $$ConnectionEventsTableTableManager
                   e.readTable<$ConnectionEventsTable, ConnectionEventRow>(
                     table,
                   ),
-                  $$ConnectionEventsTableReferences(db, table, e),
+                  BaseReferences<
+                    _$PulseLinkDatabase,
+                    $ConnectionEventsTable,
+                    ConnectionEventRow
+                  >(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({demoConnectionEventsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [
-                if (demoConnectionEventsRefs) db.demoConnectionEvents,
-              ],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (demoConnectionEventsRefs)
-                    await $_getPrefetchedDataByColumns<
-                      ConnectionEventRow,
-                      $ConnectionEventsTable,
-                      DemoConnectionEventRow,
-                      $DemoConnectionEventsTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$ConnectionEventsTableReferences
-                          ._demoConnectionEventsRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$ConnectionEventsTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).demoConnectionEventsRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'event_id',
-                      typedResults: items,
-                    ),
-                ];
-              },
-            );
-          },
+          prefetchHooksCallback: null,
         ),
       );
 }
@@ -2237,483 +1719,16 @@ typedef $$ConnectionEventsTableProcessedTableManager =
       $$ConnectionEventsTableAnnotationComposer,
       $$ConnectionEventsTableCreateCompanionBuilder,
       $$ConnectionEventsTableUpdateCompanionBuilder,
-      (ConnectionEventRow, $$ConnectionEventsTableReferences),
+      (
+        ConnectionEventRow,
+        BaseReferences<
+          _$PulseLinkDatabase,
+          $ConnectionEventsTable,
+          ConnectionEventRow
+        >,
+      ),
       ConnectionEventRow,
-      PrefetchHooks Function({bool demoConnectionEventsRefs})
-    >;
-typedef $$DemoReadingsTableCreateCompanionBuilder =
-    DemoReadingsCompanion Function({Value<int> readingId});
-typedef $$DemoReadingsTableUpdateCompanionBuilder =
-    DemoReadingsCompanion Function({Value<int> readingId});
-
-final class $$DemoReadingsTableReferences
-    extends
-        BaseReferences<
-          _$PulseLinkDatabase,
-          $DemoReadingsTable,
-          DemoReadingRow
-        > {
-  $$DemoReadingsTableReferences(super.$_db, super.$_table, super.$_typedResult);
-
-  static $ReadingsTable _readingIdTable(_$PulseLinkDatabase db) =>
-      db.readings.createAlias('demo_readings__reading_id__readings__id');
-
-  $$ReadingsTableProcessedTableManager get readingId {
-    final $_column = $_itemColumn<int>('reading_id')!;
-
-    final manager = $$ReadingsTableTableManager(
-      $_db,
-      $_db.readings,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_readingIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
-}
-
-class $$DemoReadingsTableFilterComposer
-    extends Composer<_$PulseLinkDatabase, $DemoReadingsTable> {
-  $$DemoReadingsTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  $$ReadingsTableFilterComposer get readingId {
-    final $$ReadingsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.readingId,
-      referencedTable: $db.readings,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ReadingsTableFilterComposer(
-            $db: $db,
-            $table: $db.readings,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$DemoReadingsTableOrderingComposer
-    extends Composer<_$PulseLinkDatabase, $DemoReadingsTable> {
-  $$DemoReadingsTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  $$ReadingsTableOrderingComposer get readingId {
-    final $$ReadingsTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.readingId,
-      referencedTable: $db.readings,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ReadingsTableOrderingComposer(
-            $db: $db,
-            $table: $db.readings,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$DemoReadingsTableAnnotationComposer
-    extends Composer<_$PulseLinkDatabase, $DemoReadingsTable> {
-  $$DemoReadingsTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  $$ReadingsTableAnnotationComposer get readingId {
-    final $$ReadingsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.readingId,
-      referencedTable: $db.readings,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ReadingsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.readings,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$DemoReadingsTableTableManager
-    extends
-        RootTableManager<
-          _$PulseLinkDatabase,
-          $DemoReadingsTable,
-          DemoReadingRow,
-          $$DemoReadingsTableFilterComposer,
-          $$DemoReadingsTableOrderingComposer,
-          $$DemoReadingsTableAnnotationComposer,
-          $$DemoReadingsTableCreateCompanionBuilder,
-          $$DemoReadingsTableUpdateCompanionBuilder,
-          (DemoReadingRow, $$DemoReadingsTableReferences),
-          DemoReadingRow,
-          PrefetchHooks Function({bool readingId})
-        > {
-  $$DemoReadingsTableTableManager(
-    _$PulseLinkDatabase db,
-    $DemoReadingsTable table,
-  ) : super(
-        TableManagerState(
-          db: db,
-          table: table,
-          createFilteringComposer: () =>
-              $$DemoReadingsTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$DemoReadingsTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$DemoReadingsTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback: ({
-            Value<int> readingId = const Value.absent(),
-          }) => DemoReadingsCompanion(readingId: readingId),
-          createCompanionCallback: ({
-            Value<int> readingId = const Value.absent(),
-          }) => DemoReadingsCompanion.insert(readingId: readingId),
-          withReferenceMapper: (p0) => p0
-              .map(
-                (e) => (
-                  e.readTable<$DemoReadingsTable, DemoReadingRow>(table),
-                  $$DemoReadingsTableReferences(db, table, e),
-                ),
-              )
-              .toList(),
-          prefetchHooksCallback: ({readingId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (readingId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.readingId,
-                        referencedTable: $$DemoReadingsTableReferences
-                            ._readingIdTable(db),
-                        referencedColumn: $$DemoReadingsTableReferences
-                            ._readingIdTable(db)
-                            .id,
-                      ) as T;
-                    }
-
-                    return state;
-                  },
-              getPrefetchedDataCallback: (items) async {
-                return [];
-              },
-            );
-          },
-        ),
-      );
-}
-
-typedef $$DemoReadingsTableProcessedTableManager =
-    ProcessedTableManager<
-      _$PulseLinkDatabase,
-      $DemoReadingsTable,
-      DemoReadingRow,
-      $$DemoReadingsTableFilterComposer,
-      $$DemoReadingsTableOrderingComposer,
-      $$DemoReadingsTableAnnotationComposer,
-      $$DemoReadingsTableCreateCompanionBuilder,
-      $$DemoReadingsTableUpdateCompanionBuilder,
-      (DemoReadingRow, $$DemoReadingsTableReferences),
-      DemoReadingRow,
-      PrefetchHooks Function({bool readingId})
-    >;
-typedef $$DemoConnectionEventsTableCreateCompanionBuilder =
-    DemoConnectionEventsCompanion Function({Value<int> eventId});
-typedef $$DemoConnectionEventsTableUpdateCompanionBuilder =
-    DemoConnectionEventsCompanion Function({Value<int> eventId});
-
-final class $$DemoConnectionEventsTableReferences
-    extends
-        BaseReferences<
-          _$PulseLinkDatabase,
-          $DemoConnectionEventsTable,
-          DemoConnectionEventRow
-        > {
-  $$DemoConnectionEventsTableReferences(
-    super.$_db,
-    super.$_table,
-    super.$_typedResult,
-  );
-
-  static $ConnectionEventsTable _eventIdTable(_$PulseLinkDatabase db) => db
-      .connectionEvents
-      .createAlias('demo_connection_events__event_id__connection_events__id');
-
-  $$ConnectionEventsTableProcessedTableManager get eventId {
-    final $_column = $_itemColumn<int>('event_id')!;
-
-    final manager = $$ConnectionEventsTableTableManager(
-      $_db,
-      $_db.connectionEvents,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_eventIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
-}
-
-class $$DemoConnectionEventsTableFilterComposer
-    extends Composer<_$PulseLinkDatabase, $DemoConnectionEventsTable> {
-  $$DemoConnectionEventsTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  $$ConnectionEventsTableFilterComposer get eventId {
-    final $$ConnectionEventsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.eventId,
-      referencedTable: $db.connectionEvents,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ConnectionEventsTableFilterComposer(
-            $db: $db,
-            $table: $db.connectionEvents,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$DemoConnectionEventsTableOrderingComposer
-    extends Composer<_$PulseLinkDatabase, $DemoConnectionEventsTable> {
-  $$DemoConnectionEventsTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  $$ConnectionEventsTableOrderingComposer get eventId {
-    final $$ConnectionEventsTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.eventId,
-      referencedTable: $db.connectionEvents,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ConnectionEventsTableOrderingComposer(
-            $db: $db,
-            $table: $db.connectionEvents,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$DemoConnectionEventsTableAnnotationComposer
-    extends Composer<_$PulseLinkDatabase, $DemoConnectionEventsTable> {
-  $$DemoConnectionEventsTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  $$ConnectionEventsTableAnnotationComposer get eventId {
-    final $$ConnectionEventsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.eventId,
-      referencedTable: $db.connectionEvents,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ConnectionEventsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.connectionEvents,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$DemoConnectionEventsTableTableManager
-    extends
-        RootTableManager<
-          _$PulseLinkDatabase,
-          $DemoConnectionEventsTable,
-          DemoConnectionEventRow,
-          $$DemoConnectionEventsTableFilterComposer,
-          $$DemoConnectionEventsTableOrderingComposer,
-          $$DemoConnectionEventsTableAnnotationComposer,
-          $$DemoConnectionEventsTableCreateCompanionBuilder,
-          $$DemoConnectionEventsTableUpdateCompanionBuilder,
-          (DemoConnectionEventRow, $$DemoConnectionEventsTableReferences),
-          DemoConnectionEventRow,
-          PrefetchHooks Function({bool eventId})
-        > {
-  $$DemoConnectionEventsTableTableManager(
-    _$PulseLinkDatabase db,
-    $DemoConnectionEventsTable table,
-  ) : super(
-        TableManagerState(
-          db: db,
-          table: table,
-          createFilteringComposer: () =>
-              $$DemoConnectionEventsTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$DemoConnectionEventsTableOrderingComposer(
-                $db: db,
-                $table: table,
-              ),
-          createComputedFieldComposer: () =>
-              $$DemoConnectionEventsTableAnnotationComposer(
-                $db: db,
-                $table: table,
-              ),
-          updateCompanionCallback: ({
-            Value<int> eventId = const Value.absent(),
-          }) => DemoConnectionEventsCompanion(eventId: eventId),
-          createCompanionCallback: ({
-            Value<int> eventId = const Value.absent(),
-          }) => DemoConnectionEventsCompanion.insert(eventId: eventId),
-          withReferenceMapper: (p0) => p0
-              .map(
-                (e) => (
-                  e.readTable<
-                    $DemoConnectionEventsTable,
-                    DemoConnectionEventRow
-                  >(table),
-                  $$DemoConnectionEventsTableReferences(db, table, e),
-                ),
-              )
-              .toList(),
-          prefetchHooksCallback: ({eventId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (eventId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.eventId,
-                        referencedTable: $$DemoConnectionEventsTableReferences
-                            ._eventIdTable(db),
-                        referencedColumn: $$DemoConnectionEventsTableReferences
-                            ._eventIdTable(db)
-                            .id,
-                      ) as T;
-                    }
-
-                    return state;
-                  },
-              getPrefetchedDataCallback: (items) async {
-                return [];
-              },
-            );
-          },
-        ),
-      );
-}
-
-typedef $$DemoConnectionEventsTableProcessedTableManager =
-    ProcessedTableManager<
-      _$PulseLinkDatabase,
-      $DemoConnectionEventsTable,
-      DemoConnectionEventRow,
-      $$DemoConnectionEventsTableFilterComposer,
-      $$DemoConnectionEventsTableOrderingComposer,
-      $$DemoConnectionEventsTableAnnotationComposer,
-      $$DemoConnectionEventsTableCreateCompanionBuilder,
-      $$DemoConnectionEventsTableUpdateCompanionBuilder,
-      (DemoConnectionEventRow, $$DemoConnectionEventsTableReferences),
-      DemoConnectionEventRow,
-      PrefetchHooks Function({bool eventId})
+      PrefetchHooks Function()
     >;
 
 class $PulseLinkDatabaseManager {
@@ -2725,8 +1740,4 @@ class $PulseLinkDatabaseManager {
       $$RrIntervalsTableTableManager(_db, _db.rrIntervals);
   $$ConnectionEventsTableTableManager get connectionEvents =>
       $$ConnectionEventsTableTableManager(_db, _db.connectionEvents);
-  $$DemoReadingsTableTableManager get demoReadings =>
-      $$DemoReadingsTableTableManager(_db, _db.demoReadings);
-  $$DemoConnectionEventsTableTableManager get demoConnectionEvents =>
-      $$DemoConnectionEventsTableTableManager(_db, _db.demoConnectionEvents);
 }

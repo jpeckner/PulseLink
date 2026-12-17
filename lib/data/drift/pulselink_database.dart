@@ -66,47 +66,9 @@ class ConnectionEvents extends Table {
   TextColumn get kind => text()();
 }
 
-// Demo data is marked in tables of its own, not by a column on every row,
-// so nothing about demo data is part of a reading or an event. Only
-// debug-only code (DebugDemoMarker, in debug/) writes to them, so in a
-// release build they're always empty. A mark is deleted with its row.
-
-/// The readings that are demo data, in debug and profile builds. Any other
-/// reading is from a strap.
-@DataClassName('DemoReadingRow')
-class DemoReadings extends Table {
-  IntColumn get readingId =>
-      integer().references(Readings, #id, onDelete: KeyAction.cascade)();
-
-  @override
-  Set<Column> get primaryKey => {readingId};
-}
-
-/// The connection events for demo data, in debug and profile builds. Any
-/// other event is a strap's.
-@DataClassName('DemoConnectionEventRow')
-class DemoConnectionEvents extends Table {
-  IntColumn get eventId => integer().references(
-    ConnectionEvents,
-    #id,
-    onDelete: KeyAction.cascade,
-  )();
-
-  @override
-  Set<Column> get primaryKey => {eventId};
-}
-
 /// PulseLink's SQLite database. The app opens one, in main(); tests open
 /// one in memory.
-@DriftDatabase(
-  tables: [
-    Readings,
-    RrIntervals,
-    ConnectionEvents,
-    DemoReadings,
-    DemoConnectionEvents,
-  ],
-)
+@DriftDatabase(tables: [Readings, RrIntervals, ConnectionEvents])
 class PulseLinkDatabase extends _$PulseLinkDatabase {
   new(super.e);
 

@@ -194,92 +194,11 @@ class ConnectionEvents extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
-class DemoReadings extends Table with TableInfo {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  DemoReadings(this.attachedDatabase, [this._alias]);
-  late final GeneratedColumn<int> readingId = GeneratedColumn<int>(
-    'reading_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL REFERENCES readings(id) ON DELETE CASCADE',
-  );
-  @override
-  List<GeneratedColumn> get $columns => [readingId];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'demo_readings';
-  @override
-  Set<GeneratedColumn> get $primaryKey => {readingId};
-  @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
-  }
-
-  @override
-  DemoReadings createAlias(String alias) {
-    return DemoReadings(attachedDatabase, alias);
-  }
-
-  @override
-  List<String> get customConstraints => const ['PRIMARY KEY (reading_id)'];
-  @override
-  bool get dontWriteConstraints => true;
-}
-
-class DemoConnectionEvents extends Table with TableInfo {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  DemoConnectionEvents(this.attachedDatabase, [this._alias]);
-  late final GeneratedColumn<int> eventId = GeneratedColumn<int>(
-    'event_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints:
-        'NOT NULL REFERENCES connection_events(id) ON DELETE CASCADE',
-  );
-  @override
-  List<GeneratedColumn> get $columns => [eventId];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'demo_connection_events';
-  @override
-  Set<GeneratedColumn> get $primaryKey => {eventId};
-  @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
-  }
-
-  @override
-  DemoConnectionEvents createAlias(String alias) {
-    return DemoConnectionEvents(attachedDatabase, alias);
-  }
-
-  @override
-  List<String> get customConstraints => const ['PRIMARY KEY (event_id)'];
-  @override
-  bool get dontWriteConstraints => true;
-}
-
 class DatabaseAtV1 extends GeneratedDatabase {
   DatabaseAtV1(QueryExecutor e) : super(e);
   late final Readings readings = Readings(this);
   late final RrIntervals rrIntervals = RrIntervals(this);
   late final ConnectionEvents connectionEvents = ConnectionEvents(this);
-  late final DemoReadings demoReadings = DemoReadings(this);
-  late final DemoConnectionEvents demoConnectionEvents = DemoConnectionEvents(
-    this,
-  );
   late final Index readingsMeasuredAt = Index(
     'readings_measured_at',
     'CREATE INDEX readings_measured_at ON readings (measured_at)',
@@ -296,8 +215,6 @@ class DatabaseAtV1 extends GeneratedDatabase {
     readings,
     rrIntervals,
     connectionEvents,
-    demoReadings,
-    demoConnectionEvents,
     readingsMeasuredAt,
     connectionEventsOccurredAt,
   ];
@@ -309,20 +226,6 @@ class DatabaseAtV1 extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('rr_intervals', kind: UpdateKind.delete)],
-    ),
-    WritePropagation(
-      on: TableUpdateQuery.onTableName(
-        'readings',
-        limitUpdateKind: UpdateKind.delete,
-      ),
-      result: [TableUpdate('demo_readings', kind: UpdateKind.delete)],
-    ),
-    WritePropagation(
-      on: TableUpdateQuery.onTableName(
-        'connection_events',
-        limitUpdateKind: UpdateKind.delete,
-      ),
-      result: [TableUpdate('demo_connection_events', kind: UpdateKind.delete)],
     ),
   ]);
   @override

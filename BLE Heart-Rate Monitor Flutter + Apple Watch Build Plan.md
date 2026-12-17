@@ -162,7 +162,7 @@ Every reading is stored, not only those in a session, so nothing a strap sends i
   - `readings`: when it was measured (UTC), measured or unavailable (with the reason), the bpm, and skin contact. One row per sample, about one a second while connected. Not the strap's ID: it only means something to this phone's Bluetooth stack, and nothing needs to tell straps apart yet.
   - `rr_intervals`: each reading's RR intervals, in order, so heart-rate variability can be worked out later.
   - `connection_events`: when a strap connected or dropped, so the history can say why there's a gap.
-  - `demo_readings` and `demo_connection_events`: in debug and profile builds, the IDs of rows that are demo data, each deleted with its row. Only `DebugDemoMarker`, a debug-only file, writes to them, so release builds can't store demo data, and their tables stay empty.
+  - Debug and profile builds only: `demo_readings` and `demo_connection_events`, the IDs of rows that are demo data, each deleted with its row. They aren't in the schema: `DebugDemoMarker`, a debug-only file, creates them with the first demo row and is all that writes to them, so a release build's database never has them.
   - `sessions`: a name, when it started and when it ended (none while recording). A session's readings are those measured in that range.
 - **Writing:** each reading is written as it arrives, so a crash loses at most the one in flight. Writing runs beside the live screen, never in its way: a failed write is reported through `TrackerService`, and the screen says recording has stopped, but the live bpm carries on.
 - **Gaps:** a stretch of more than 10 seconds with no reading (the stale threshold) is a gap. Charts break the line there and the stats leave it out, so a gap never looks like readings.
@@ -175,8 +175,8 @@ Every reading is stored, not only those in a session, so nothing a strap sends i
 Feature branches, in order, each merged into `epic/Milestone9_SessionsAndHistory`:
 
 1. `feat/Milestone9_Database`: the `ReadingStore` contract, what it stores and returns, and retention, with no database yet.
-2. `feat/Milestone9_DriftComponents`: drift and the database schema, with its demo-mark tables, used by nothing yet.
-3. `feat/Milestone9_DriftReadingStore`: `ReadingStore`'s drift implementation, opened at launch, and demo marks in debug builds.
+2. `feat/Milestone9_DriftComponents`: drift and the database schema, used by nothing yet.
+3. `feat/Milestone9_DriftReadingStore`: `ReadingStore`'s drift implementation, opened at launch, and demo marks in debug builds, in tables only they create.
 4. `feat/Milestone9_Recording`: storing every reading and connection event, from `SwitchableStrapDataSource`.
 5. `feat/Milestone9_ShowStored`: the phone shows only stored readings, and a problem screen when storing fails.
 6. `feat/Milestone9_WatchStorage`: the watch shows storage problems too.

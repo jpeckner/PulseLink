@@ -201,96 +201,6 @@
       "references": [
         0
       ],
-      "type": "table",
-      "data": {
-        "name": "demo_readings",
-        "was_declared_in_moor": false,
-        "columns": [
-          {
-            "name": "reading_id",
-            "getter_name": "readingId",
-            "moor_type": "int",
-            "nullable": false,
-            "customConstraints": null,
-            "defaultConstraints": "REFERENCES readings (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES readings (id) ON DELETE CASCADE"
-            },
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "readings",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
-          }
-        ],
-        "is_virtual": false,
-        "without_rowid": false,
-        "constraints": [],
-        "explicit_pk": [
-          "reading_id"
-        ]
-      }
-    },
-    {
-      "id": 4,
-      "references": [
-        2
-      ],
-      "type": "table",
-      "data": {
-        "name": "demo_connection_events",
-        "was_declared_in_moor": false,
-        "columns": [
-          {
-            "name": "event_id",
-            "getter_name": "eventId",
-            "moor_type": "int",
-            "nullable": false,
-            "customConstraints": null,
-            "defaultConstraints": "REFERENCES connection_events (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES connection_events (id) ON DELETE CASCADE"
-            },
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "connection_events",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
-          }
-        ],
-        "is_virtual": false,
-        "without_rowid": false,
-        "constraints": [],
-        "explicit_pk": [
-          "event_id"
-        ]
-      }
-    },
-    {
-      "id": 5,
-      "references": [
-        0
-      ],
       "type": "index",
       "data": {
         "on": 0,
@@ -306,7 +216,7 @@
       }
     },
     {
-      "id": 6,
+      "id": 4,
       "references": [
         2
       ],
@@ -350,24 +260,6 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE TABLE IF NOT EXISTS \"connection_events\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"occurred_at\" INTEGER NOT NULL, \"kind\" TEXT NOT NULL);"
-        }
-      ]
-    },
-    {
-      "name": "demo_readings",
-      "sql": [
-        {
-          "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"demo_readings\" (\"reading_id\" INTEGER NOT NULL REFERENCES readings (id) ON DELETE CASCADE, PRIMARY KEY (\"reading_id\"));"
-        }
-      ]
-    },
-    {
-      "name": "demo_connection_events",
-      "sql": [
-        {
-          "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"demo_connection_events\" (\"event_id\" INTEGER NOT NULL REFERENCES connection_events (id) ON DELETE CASCADE, PRIMARY KEY (\"event_id\"));"
         }
       ]
     },
