@@ -1,0 +1,16 @@
+# Code generation for build_runner (tool/regenerate.sh runs it).
+targets:
+  $default:
+    builders:
+      # Only the database's own folder declares drift tables; elsewhere
+      # drift's builder only slows the build down.
+      drift_dev:
+        generate_for:
+          - lib/data/drift/**
+        options:
+          # For `dart run drift_dev make-migrations`, which keeps each schema
+          # version in drift_schemas/ and writes the migration tests.
+          databases:
+            pulselink: lib/data/drift/pulselink_database.dart
+          schema_dir: drift_schemas/
+          test_dir: test/drift/

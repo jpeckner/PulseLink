@@ -159,13 +159,14 @@ Storage plan (Milestone 9):
 Every reading is stored, not only those in a session, so nothing a strap sends is lost, and a session can be named after the fact.
 
 - **Tables:**
-  - `readings`: when it was measured (UTC), measured or unavailable (with the reason), the bpm, skin contact, the source (strap or demo) and the strap's ID. One row per sample, about one a second while connected.
+  - `readings`: when it was measured (UTC), measured or unavailable (with the reason), the bpm, and skin contact. One row per sample, about one a second while connected. Not the strap's ID: it only means something to this phone's Bluetooth stack, and nothing needs to tell straps apart yet.
   - `rr_intervals`: each reading's RR intervals, in order, so heart-rate variability can be worked out later.
   - `connection_events`: when a strap connected or dropped, so the history can say why there's a gap.
+  - Debug and profile builds only: `demo_readings` and `demo_connection_events`, the IDs of rows that are demo data, each deleted with its row. They aren't in the schema: `DebugDemoMarker`, a debug-only file, creates them with the first demo row and is all that writes to them, so a release build's database never has them.
   - `sessions`: a name, when it started and when it ended (none while recording). A session's readings are those measured in that range.
 - **Writing:** each reading is written as it arrives, so a crash loses at most the one in flight. Writing runs beside the live screen, never in its way: a failed write is reported through `TrackerService`, and the screen says recording has stopped, but the live bpm carries on.
 - **Gaps:** a stretch of more than 10 seconds with no reading (the stale threshold) is a gap. Charts break the line there and the stats leave it out, so a gap never looks like readings.
-- **Retention:** readings older than 30 days are deleted at launch and once a day, unless a session covers them. A session keeps its readings until the session is deleted.
+- **Retention:** readings older than 30 days are deleted at launch, then at the first reading stored a day or more after the last deletion, unless a session covers them (from `feat/Milestone9_Sessions` on). Stored readings drive it rather than a timer: the store only grows as they're stored. It's in the data layer, following the store's own results, not what the app shows. A session keeps its readings until the session is deleted.
 - **Demo data:** demo readings are stored too, marked as demo, so history can be tried without a strap; the history tags them as the live screen does. Release builds never produce any, and each build has its own bundle ID, so its own database.
 - **Privacy:** readings stay on the device and are never sent anywhere. iOS's default file protection keeps the database encrypted until the phone is first unlocked.
 - **Errors:** the data layer returns typed results (`ReadingStoreResult` and the like), as for Bluetooth. Untrusted input applies here too: a row read back that doesn't make a valid domain value (such as a bpm outside 1 to 250) is skipped and reported, never shown.
@@ -174,15 +175,16 @@ Every reading is stored, not only those in a session, so nothing a strap sends i
 Feature branches, in order, each merged into `epic/Milestone9_SessionsAndHistory`:
 
 1. `feat/Milestone9_Database`: the `ReadingStore` contract, what it stores and returns, and retention, with no database yet.
-2. `feat/Milestone9_DriftStore`: drift, the schema, `ReadingStore`'s drift implementation, and demo marks in debug builds.
-3. `feat/Milestone9_Recording`: storing every reading and connection event, from `SwitchableStrapDataSource`.
-4. `feat/Milestone9_ShowStored`: the phone shows only stored readings, and a problem screen when storing fails.
-5. `feat/Milestone9_WatchStorage`: the watch shows storage problems too.
-6. `feat/Milestone9_Navigation`: `go_router`, with Live and History tabs.
-7. `feat/Milestone9_Sessions`: starting and stopping a session, the recording indicator, and keeping the screen on.
-8. `feat/Milestone9_History`: the history list, and session detail with its chart and stats.
-9. `feat/Milestone9_WatchControls`: the watch's start and stop buttons, a new message `kind` answered by the phone, and the watch start/stop diagram in `docs/architecture.md`.
-10. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
+2. `feat/Milestone9_DriftComponents`: drift and the database schema, used by nothing yet.
+3. `feat/Milestone9_DriftReadingStore`: `ReadingStore`'s drift implementation, opened at launch, and demo marks in debug builds, in tables only they create.
+4. `feat/Milestone9_Recording`: storing every reading and connection event, from `SwitchableStrapDataSource`.
+5. `feat/Milestone9_ShowStored`: the phone shows only stored readings, and a problem screen when storing fails.
+6. `feat/Milestone9_WatchStorage`: the watch shows storage problems too.
+7. `feat/Milestone9_Navigation`: `go_router`, with Live and History tabs.
+8. `feat/Milestone9_Sessions`: starting and stopping a session, the recording indicator, and keeping the screen on.
+9. `feat/Milestone9_History`: the history list, and session detail with its chart and stats.
+10. `feat/Milestone9_WatchControls`: the watch's start and stop buttons, a new message `kind` answered by the phone, and the watch start/stop diagram in `docs/architecture.md`.
+11. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
 
 Navigation plan (Milestone 9):
 

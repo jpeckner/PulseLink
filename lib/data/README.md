@@ -30,6 +30,14 @@ it's one read at launch, which needs no native code of PulseLink's.
 `main()` reads it once and passes the value down, so nothing above needs
 an interface to fake.
 
+`drift/` holds PulseLink's SQLite database, `PulseLinkDatabase`, whose
+tables drift generates code for. Times are stored as microseconds since
+the epoch, and enums by name, so changing an enum never changes what a
+stored row means.
+After any change to the tables, raise `schemaVersion`, write the migration,
+and run `dart run drift_dev make-migrations`, which saves the new schema in
+`drift_schemas/` and writes the migration tests in `test/drift/`.
+
 `watch/` holds `PigeonWatchBridge`, which sends heart-rate snapshots to the
 Apple Watch app through the iPhone's WatchConnectivity code
 (`ios/Runner/Watch/`). Its contract is `pigeons/watch_api.dart`, which has no
