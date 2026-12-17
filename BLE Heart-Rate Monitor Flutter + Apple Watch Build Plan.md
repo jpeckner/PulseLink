@@ -159,13 +159,14 @@ Storage plan (Milestone 9):
 Every reading is stored, not only those in a session, so nothing a strap sends is lost, and a session can be named after the fact.
 
 - **Tables:**
-  - `readings`: when it was measured (UTC), measured or unavailable (with the reason), the bpm, skin contact, the source (strap or demo) and the strap's ID. One row per sample, about one a second while connected.
+  - `readings`: when it was measured (UTC), measured or unavailable (with the reason), the bpm, and skin contact. One row per sample, about one a second while connected. Not the strap's ID: it only means something to this phone's Bluetooth stack, and nothing needs to tell straps apart yet.
   - `rr_intervals`: each reading's RR intervals, in order, so heart-rate variability can be worked out later.
   - `connection_events`: when a strap connected or dropped, so the history can say why there's a gap.
+  - `demo_readings` and `demo_connection_events`: in debug and profile builds, the IDs of rows that are demo data, each deleted with its row. Only `DebugDemoMarker`, a debug-only file, writes to them, so release builds can't store demo data, and their tables stay empty.
   - `sessions`: a name, when it started and when it ended (none while recording). A session's readings are those measured in that range.
 - **Writing:** each reading is written as it arrives, so a crash loses at most the one in flight. Writing runs beside the live screen, never in its way: a failed write is reported through `TrackerService`, and the screen says recording has stopped, but the live bpm carries on.
 - **Gaps:** a stretch of more than 10 seconds with no reading (the stale threshold) is a gap. Charts break the line there and the stats leave it out, so a gap never looks like readings.
-- **Retention:** readings older than 30 days are deleted at launch and once a day, unless a session covers them. A session keeps its readings until the session is deleted.
+- **Retention:** readings older than 30 days are deleted at launch, then at the first reading stored a day or more after the last deletion, unless a session covers them (from `feat/Milestone9_Sessions` on). Stored readings drive it rather than a timer: the store only grows as they're stored. It's in the data layer, following the store's own results, not what the app shows. A session keeps its readings until the session is deleted.
 - **Demo data:** demo readings are stored too, marked as demo, so history can be tried without a strap; the history tags them as the live screen does. Release builds never produce any, and each build has its own bundle ID, so its own database.
 - **Privacy:** readings stay on the device and are never sent anywhere. iOS's default file protection keeps the database encrypted until the phone is first unlocked.
 - **Errors:** the data layer returns typed results (`ReadingStoreResult` and the like), as for Bluetooth. Untrusted input applies here too: a row read back that doesn't make a valid domain value (such as a bpm outside 1 to 250) is skipped and reported, never shown.
