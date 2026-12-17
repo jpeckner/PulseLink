@@ -173,12 +173,16 @@ Every reading is stored, not only those in a session, so nothing a strap sends i
 
 Feature branches, in order, each merged into `epic/Milestone9_SessionsAndHistory`:
 
-1. `feat/Milestone9_ReadingStore`: drift, the schema, storing every reading and connection event, retention.
-2. `feat/Milestone9_Navigation`: `go_router`, with Live and History tabs.
-3. `feat/Milestone9_Sessions`: starting and stopping a session, the recording indicator, and keeping the screen on.
-4. `feat/Milestone9_History`: the history list, and session detail with its chart and stats.
-5. `feat/Milestone9_WatchControls`: the watch's start and stop buttons, a new message `kind` answered by the phone, and the watch start/stop diagram in `docs/architecture.md`.
-6. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
+1. `feat/Milestone9_Database`: the `ReadingStore` contract, what it stores and returns, and retention, with no database yet.
+2. `feat/Milestone9_DriftStore`: drift, the schema, `ReadingStore`'s drift implementation, and demo marks in debug builds.
+3. `feat/Milestone9_Recording`: storing every reading and connection event, from `SwitchableStrapDataSource`.
+4. `feat/Milestone9_ShowStored`: the phone shows only stored readings, and a problem screen when storing fails.
+5. `feat/Milestone9_WatchStorage`: the watch shows storage problems too.
+6. `feat/Milestone9_Navigation`: `go_router`, with Live and History tabs.
+7. `feat/Milestone9_Sessions`: starting and stopping a session, the recording indicator, and keeping the screen on.
+8. `feat/Milestone9_History`: the history list, and session detail with its chart and stats.
+9. `feat/Milestone9_WatchControls`: the watch's start and stop buttons, a new message `kind` answered by the phone, and the watch start/stop diagram in `docs/architecture.md`.
+10. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
 
 Navigation plan (Milestone 9):
 
