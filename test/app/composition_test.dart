@@ -6,6 +6,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/composition.dart';
+import 'package:pulselink/data/drift/row_marker.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/strap_ble_identifier.dart';
 import 'package:pulselink/domain/watch_heart_rate_snapshot.dart';
@@ -15,6 +16,7 @@ import '../helpers/beats_per_minute.dart';
 import '../helpers/discovered_strap.dart';
 import '../helpers/english.dart';
 import '../helpers/fake_watch_bridge.dart';
+import '../helpers/recording_reading_store.dart';
 import '../helpers/recording_tracker_service.dart';
 import '../helpers/stub_app_settings.dart';
 import '../helpers/stub_strap_data_source.dart';
@@ -25,13 +27,17 @@ void main() {
     late StubStrapScanner scanner;
     late FakeWatchBridge watch;
     late StubStrapDataSource strap;
+    late RecordingReadingStore store;
     late List<StrapBleIdentifier> created;
+    late List<RowMarker?> markers;
 
     setUp(() {
       scanner = StubStrapScanner();
       watch = FakeWatchBridge();
       strap = StubStrapDataSource();
+      store = RecordingReadingStore();
       created = [];
+      markers = [];
     });
 
     Future<void> pumpReleaseApp(WidgetTester tester) async {
@@ -42,6 +48,10 @@ void main() {
             appSettings: StubAppSettings(),
             watchBridge: watch,
             appVersion: appVersionOf('1.0.0', '2'),
+            openReadingStore: ({marker}) {
+              markers.add(marker);
+              return store;
+            },
             tracker: RecordingTrackerService(),
             createStrapSource: (strapId) {
               created.add(strapId);
@@ -52,6 +62,13 @@ void main() {
       );
       await tester.pump();
     }
+
+    testWidgets('opens the reading store once, with no marker, so nothing '
+        'is ever marked as demo data', (tester) async {
+      await pumpReleaseApp(tester);
+
+      expect(markers, [null]);
+    });
 
     testWidgets("shows the platform's app version", (tester) async {
       await pumpReleaseApp(tester);
@@ -116,6 +133,8 @@ void main() {
         watch.contexts.last.status,
         const WatchHeartRateStatus.receiving(),
       );
+      // Old readings are deleted at launch.
+      expect(store.deletedBefore, hasLength(1));
 
       // Lets the reading go stale, so no timer outlives the test.
       await tester.pump(const Duration(seconds: 11));

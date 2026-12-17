@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/composition.dart';
 import 'package:pulselink/app/debug/debug_app.dart';
+import 'package:pulselink/data/drift/debug/debug_demo_marker.dart';
+import 'package:pulselink/data/drift/row_marker.dart';
 import 'package:pulselink/domain/debug/heart_rate_source.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/watch_heart_rate_snapshot.dart';
@@ -17,6 +19,7 @@ import '../../helpers/discovered_strap.dart';
 import '../../helpers/english.dart';
 import '../../helpers/fake_demo_watch.dart';
 import '../../helpers/fake_watch_bridge.dart';
+import '../../helpers/recording_reading_store.dart';
 import '../../helpers/recording_tracker_service.dart';
 import '../../helpers/stub_app_settings.dart';
 import '../../helpers/stub_strap_data_source.dart';
@@ -29,13 +32,17 @@ void main() {
     late StubStrapDataSource strap;
     late FakeDemoWatch demoWatch;
     late int demoWatchesMade;
+    late RecordingReadingStore store;
+    late List<RowMarker?> markers;
 
     setUp(() {
+      markers = [];
       scanner = StubStrapScanner();
       watch = FakeWatchBridge();
       strap = StubStrapDataSource();
       demoWatch = FakeDemoWatch();
       demoWatchesMade = 0;
+      store = RecordingReadingStore();
     });
 
     /// [withWatchApp] false stands for a platform with no watch app, such
@@ -51,6 +58,10 @@ void main() {
             appSettings: StubAppSettings(),
             watchBridge: withWatchApp ? watch : null,
             appVersion: appVersionOf('1.0.0', '2'),
+            openReadingStore: ({marker}) {
+              markers.add(marker);
+              return store;
+            },
             tracker: RecordingTrackerService(),
             createStrapSource: (_) => strap,
           ),
@@ -148,6 +159,9 @@ void main() {
       expect(find.text(english.beatsPerMinuteUnit), findsOneWidget);
       expect(find.text('Data: Demo'), findsOneWidget);
       expect(demoWatch.shown, [HeartRateSource.demo]);
+      // What's stored now is marked as demo data.
+      expect(markers.single?.forReading(), isNotNull);
+      expect(markers.single?.forConnectionEvent(), isNotNull);
 
       // Back to real data: no strap, as at launch. Disposing the demo
       // source stops its timer.
@@ -158,6 +172,16 @@ void main() {
       expect(find.text('Data: Real strap'), findsOneWidget);
       expect(watch.contexts.last.status, const WatchHeartRateStatus.noStrap());
       expect(demoWatch.shown, [HeartRateSource.demo, HeartRateSource.strap]);
+      expect(markers.single?.forReading(), isNull);
+      expect(markers.single?.forConnectionEvent(), isNull);
+    });
+
+    testWidgets('opens the reading store once, with a demo marker that marks '
+        'nothing on real data', (tester) async {
+      await pumpDebugApp(tester);
+
+      expect(markers.single, isA<DebugDemoMarker>());
+      expect(markers.single?.forReading(), isNull);
     });
 
     testWidgets('picking a strap replaces demo data', (tester) async {

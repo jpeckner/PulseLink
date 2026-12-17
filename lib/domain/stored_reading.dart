@@ -11,8 +11,9 @@ part 'stored_reading.freezed.dart';
 ///
 /// Nothing here says where it came from. Release builds only ever store a
 /// strap's readings. Debug and profile builds mark their demo data apart,
-/// in tables only debug-only code writes to (`DebugDemoMarker`), so a
-/// release build has no way to store demo data at all.
+/// in tables only debug-only code creates and writes to
+/// (`DebugDemoMarker`), so a release build has no way to store demo data at
+/// all.
 @freezed
 abstract class StoredReading with _$StoredReading {
   const factory({
