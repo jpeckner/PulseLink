@@ -17,18 +17,13 @@ import 'package:pulselink/data/tracker_service.dart';
 /// deleting while none are.
 class ReadingRetention {
   /// Each deletion, and why one didn't happen, is noted to `tracker`.
-  new({
-    required this._store,
-    required this._tracker,
-    this.keepFor = const Duration(days: 30),
-    this.checkEvery = const Duration(days: 1),
-  });
+  new({required this._store, required this._tracker});
 
   /// How long readings are kept.
-  final Duration keepFor;
+  static const keepFor = Duration(days: 30);
 
   /// How often old readings are deleted, after the first time.
-  final Duration checkEvery;
+  static const checkEvery = Duration(days: 1);
 
   final ReadingStore _store;
   final TrackerService _tracker;
