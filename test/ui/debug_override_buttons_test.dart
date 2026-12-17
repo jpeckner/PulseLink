@@ -10,20 +10,19 @@ import 'package:pulselink/domain/debug/heart_rate_source.dart';
 import 'package:pulselink/ui/debug/debug_override_buttons.dart';
 
 import '../helpers/stub_heart_rate_source.dart';
-import '../helpers/stub_strap_data_source.dart';
 
 const _supported = 'Skin-contact detection: supported';
 const _notSupported = 'Skin-contact detection: not supported';
 
 void main() {
   group('DebugOverrideButtons', () {
-    late DebugOverrideStrapDataSource source;
+    late DebugOverrideSettings settings;
     late DebugOverrideCubit cubit;
     late int toggles;
 
     setUp(() {
-      source = DebugOverrideStrapDataSource(StubStrapDataSource());
-      cubit = DebugOverrideCubit(source: source);
+      settings = DebugOverrideSettings();
+      cubit = DebugOverrideCubit(settings: settings);
       toggles = 0;
     });
 

@@ -13,6 +13,7 @@ import 'package:pulselink/data/switchable_strap_data_source.dart';
 import 'package:pulselink/domain/strap_ble_identifier.dart';
 
 import '../helpers/discovered_strap.dart';
+import '../helpers/recording_reading_store.dart';
 import '../helpers/recording_tracker_service.dart';
 import '../helpers/stub_strap_data_source.dart';
 
@@ -28,7 +29,11 @@ void main() {
     setUp(() async {
       previous = StubStrapDataSource();
       strap = StubStrapDataSource();
-      source = SwitchableStrapDataSource(previous);
+      final store = RecordingReadingStore();
+      source = SwitchableStrapDataSource(
+        previous,
+        recorder: recorderFor(store),
+      );
       cubit = LiveHeartRateCubit(source: source);
       await cubit.start();
       created = [];
@@ -111,7 +116,11 @@ void main() {
             eventsChannel,
             MockStreamHandler.inline(onListen: (_, _) {}),
           );
-        final source = SwitchableStrapDataSource(StubStrapDataSource());
+        final store = RecordingReadingStore();
+        final source = SwitchableStrapDataSource(
+          StubStrapDataSource(),
+          recorder: recorderFor(store),
+        );
         final cubit = LiveHeartRateCubit(source: source);
         await cubit.start();
 

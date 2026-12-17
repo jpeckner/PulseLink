@@ -23,15 +23,15 @@ DebugOverrideState _shown(ReadingOverride readingOverride) =>
 void main() {
   group('DebugOverrideCubit', () {
     late StubStrapDataSource inner;
-    late DebugOverrideStrapDataSource source;
+    late DebugOverrideSettings settings;
 
     setUp(() {
       inner = StubStrapDataSource();
-      source = DebugOverrideStrapDataSource(inner);
-      source.samples.listen((_) {});
+      settings = DebugOverrideSettings();
+      settings.wrap(inner).samples.listen((_) {});
     });
 
-    DebugOverrideCubit build() => DebugOverrideCubit(source: source);
+    DebugOverrideCubit build() => DebugOverrideCubit(settings: settings);
 
     void emitMeasured(SkinContact skinContact) => inner.emit(
       HeartRateSample.measured(
@@ -43,7 +43,7 @@ void main() {
 
     test('starts hidden, with no override', () {
       expect(build().state, const DebugOverrideState.hidden());
-      expect(source.readingOverride, isNull);
+      expect(settings.readingOverride, isNull);
     });
 
     group('revealing matches the strap, so nothing on screen changes', () {
@@ -86,7 +86,7 @@ void main() {
           DetectingStrapCondition.normal,
         ]) {
           cubit.cycleCondition();
-          expect(source.readingOverride, _detecting(condition));
+          expect(settings.readingOverride, _detecting(condition));
         }
       },
       skip: 1,
@@ -134,7 +134,7 @@ void main() {
         _shown(_detecting(DetectingStrapCondition.stale)),
       ],
       verify: (_) => expect(
-        source.readingOverride,
+        settings.readingOverride,
         _detecting(DetectingStrapCondition.stale),
       ),
     );
@@ -161,7 +161,7 @@ void main() {
         ..toggleVisibility(),
       skip: 3,
       expect: () => [const DebugOverrideState.hidden()],
-      verify: (_) => expect(source.readingOverride, isNull),
+      verify: (_) => expect(settings.readingOverride, isNull),
     );
 
     blocTest<DebugOverrideCubit, DebugOverrideState>(
@@ -171,7 +171,7 @@ void main() {
         ..cycleCondition()
         ..toggleSkinContactDetection(),
       expect: () => <DebugOverrideState>[],
-      verify: (_) => expect(source.readingOverride, isNull),
+      verify: (_) => expect(settings.readingOverride, isNull),
     );
 
     test('does nothing after close', () async {
@@ -182,7 +182,7 @@ void main() {
         ..toggleSkinContactDetection()
         ..cycleCondition();
       expect(cubit.state, const DebugOverrideState.hidden());
-      expect(source.readingOverride, isNull);
+      expect(settings.readingOverride, isNull);
     });
   });
 }

@@ -7,11 +7,11 @@ import 'package:pulselink/blocs/debug_override/debug_override_state.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
 
 /// Debug and profile builds only. Shows and hides the override buttons, and
-/// keeps the source's override in step with them.
+/// keeps the override settings in step with them.
 class DebugOverrideCubit extends Cubit<DebugOverrideState> {
-  new({required this._source}) : super(const DebugOverrideState.hidden());
+  new({required this._settings}) : super(const DebugOverrideState.hidden());
 
-  final DebugOverrideStrapDataSource _source;
+  final DebugOverrideSettings _settings;
 
   /// Shows the buttons, or hides them and turns the override off.
   void toggleVisibility() => _apply(switch (state) {
@@ -45,7 +45,7 @@ class DebugOverrideCubit extends Cubit<DebugOverrideState> {
   /// Matches what the strap last reported, so revealing the buttons doesn't
   /// change what's on screen. A strap that hasn't said yet is treated as one
   /// that can detect skin contact, like the demo source.
-  ReadingOverride _startingOverride() => switch (_source.reportedDetection) {
+  ReadingOverride _startingOverride() => switch (_settings.reportedDetection) {
     SkinContactDetection.notSupported =>
       const ReadingOverride.nonDetectingStrap(
         NonDetectingStrapCondition.normal,
@@ -58,9 +58,9 @@ class DebugOverrideCubit extends Cubit<DebugOverrideState> {
     if (isClosed) {
       return;
     }
-    // The source's override is always derived from the state, never set apart
+    // The override is always derived from the state, never set apart
     // from it, so hiding the buttons can't leave an override running.
-    _source.readingOverride = switch (next) {
+    _settings.readingOverride = switch (next) {
       DebugOverrideHidden() => null,
       DebugOverrideShown(:final readingOverride) => readingOverride,
     };

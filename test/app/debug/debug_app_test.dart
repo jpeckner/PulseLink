@@ -11,6 +11,7 @@ import 'package:pulselink/data/drift/debug/debug_demo_marker.dart';
 import 'package:pulselink/data/drift/row_marker.dart';
 import 'package:pulselink/domain/debug/heart_rate_source.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/stored_reading.dart';
 import 'package:pulselink/domain/watch_heart_rate_snapshot.dart';
 
 import '../../helpers/app_version.dart';
@@ -162,6 +163,8 @@ void main() {
       // What's stored now is marked as demo data.
       expect(markers.single?.forReading(), isNotNull);
       expect(markers.single?.forConnectionEvent(), isNotNull);
+      // Demo readings are stored, and the store's marker marks them.
+      expect(store.readings, isNotEmpty);
 
       // Back to real data: no strap, as at launch. Disposing the demo
       // source stops its timer.
@@ -174,6 +177,10 @@ void main() {
       expect(demoWatch.shown, [HeartRateSource.demo, HeartRateSource.strap]);
       expect(markers.single?.forReading(), isNull);
       expect(markers.single?.forConnectionEvent(), isNull);
+      expect(store.events.map((event) => event.kind), [
+        ConnectionEventKind.receiving,
+        ConnectionEventKind.stopped,
+      ]);
     });
 
     testWidgets('opens the reading store once, with a demo marker that marks '
