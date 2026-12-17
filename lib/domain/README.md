@@ -1,7 +1,7 @@
 # domain
 
-Plain Dart models (`HeartRateSample`; later `Session` and
-`BluetoothConnectionState`) and the heart-rate packet parser. No Flutter, no
+Plain Dart models (`HeartRateSample`, `StoredReading` and `ConnectionEvent`;
+later `Session` and `BluetoothConnectionState`) and the heart-rate packet parser. No Flutter, no
 plugins, no I/O.
 
 Terminology: "skin contact" (`SkinContact`) means the strap touching the

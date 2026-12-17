@@ -2,8 +2,11 @@
 
 Everything that talks to the outside world, behind interfaces so it can be
 faked in tests: `StrapDataSource` (BLE or fake), `StrapScanner` (BLE),
-`AppSettings` (opens the app's page in Settings), `SessionRepository`
-(drift), and `WatchBridge` (WatchConnectivity via platform channels).
+`AppSettings` (opens the app's page in Settings), `ReadingStore` (every
+reading, kept on the phone), and `WatchBridge` (WatchConnectivity via
+platform channels).
+`ReadingRetention` deletes readings once they're 30 days old, as new ones are
+stored.
 `TrackerService` is where errors are reported from, and normal events
 noted, for now through `dart:developer`; a crash reporting service would
 plug in there.
