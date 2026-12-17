@@ -191,12 +191,7 @@ class DriftReadingStore implements ReadingStore {
               }
               // _failed reports it; the watcher learns through the failed
               // result below, not the kind of failure.
-              final _ = _failed(
-                'read the newest reading',
-                error,
-                cause,
-                stackTrace,
-              );
+              final _ = _failed('read the newest reading', cause, stackTrace);
               sink.add(const ReadingStoreQuery<StoredReading>.failed());
             },
           ),
@@ -382,17 +377,23 @@ class DriftReadingStore implements ReadingStore {
       if (cause == null) {
         rethrow;
       }
-      return _failed(action, error, cause, stackTrace);
+      return _failed(action, cause, stackTrace);
     }
   }
 
   /// What went wrong in the database, if [error] came from it, or null if it
-  /// didn't, which means a bug. On the app's background isolate, drift
-  /// wraps the database's error in a DriftRemoteException.
+  /// didn't, which means a bug.
+  ///
+  /// drift can wrap it more than once, so this unwraps every layer. On the
+  /// app's background isolate, each error comes in a DriftRemoteException.
+  /// When the disk fills up, SQLite may end the transaction itself, so
+  /// drift's own rollback fails too, and a CouldNotRollBackException holds
+  /// that DriftRemoteException.
   static Object? _databaseCause(Object error) => switch (error) {
     SqliteException() => error,
-    DriftRemoteException(:final remoteCause) => remoteCause,
-    CouldNotRollBackException(:final cause) => cause,
+    DriftRemoteException(:final remoteCause) =>
+      _databaseCause(remoteCause) ?? remoteCause,
+    CouldNotRollBackException(:final cause) => _databaseCause(cause) ?? cause,
     // Finding or opening the database file, the first time it's used.
     FileSystemException() ||
     PlatformException() ||
@@ -402,12 +403,24 @@ class DriftReadingStore implements ReadingStore {
     _ => null,
   };
 
-  _Failure _failed(
-    String action,
-    Object error,
-    Object cause,
-    StackTrace stackTrace,
-  ) {
+  /// [cause] without the values of the statement that failed, which a
+  /// SqliteException lists: they can be health data, such as a heart rate,
+  /// which must never reach the tracker.
+  static Object _withoutValues(Object cause) => switch (cause) {
+    final SqliteException error => SqliteException(
+      extendedResultCode: error.extendedResultCode,
+      message: error.message,
+      explanation: error.explanation,
+      causingStatement: error.causingStatement,
+      operation: error.operation,
+      offset: error.offset,
+    ),
+    // The other causes hold no values, and an Object can't list its kinds.
+    // ignore: pulselink_lints/no_catch_all_cases
+    _ => cause,
+  };
+
+  _Failure _failed(String action, Object cause, StackTrace stackTrace) {
     final failure = switch (cause) {
       SqliteException(resultCode: _sqliteFull) => _Failure.storageFull,
       // Anything but a full disk is a failure that shouldn't happen, and an
@@ -427,7 +440,7 @@ class DriftReadingStore implements ReadingStore {
         _tracker.logError(
           "Couldn't $action",
           name: 'readings',
-          error: error,
+          error: _withoutValues(cause),
           stackTrace: stackTrace,
         );
     }

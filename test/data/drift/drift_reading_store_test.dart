@@ -541,6 +541,88 @@ void main() {
     expect(tracker.errors.single.message, "Couldn't store a reading");
   });
 
+  test('a full disk on a background isolate is recognized when rolling back '
+      'fails too', () async {
+    final directory = await Directory.systemTemp.createTemp('pulselink');
+    addTearDown(() => directory.delete(recursive: true));
+    final background = PulseLinkDatabase(
+      NativeDatabase.createInBackground(File('${directory.path}/test.sqlite'))
+          .interceptWith(_FailingRollback()),
+    );
+    addTearDown(background.close);
+    final pages = await background
+        .customSelect('PRAGMA page_count')
+        .getSingle();
+    await background.customStatement(
+      'PRAGMA max_page_count = ${pages.read<int>('page_count')}',
+    );
+    final backgroundStore = DriftReadingStore(
+      database: background,
+      tracker: tracker,
+    );
+
+    expect(
+      await backgroundStore.addReading(
+        _measured(
+          0,
+          rrIntervals: List.filled(3000, const Duration(milliseconds: 800)),
+        ),
+      ),
+      ReadingStoreResult.storageFull,
+    );
+    expect(tracker.errors, isEmpty);
+    expect(
+      tracker.infos.single.message,
+      "Couldn't store a reading: storage is full",
+    );
+  });
+
+  test('keeps the journal file between transactions, so a full disk need not '
+      'create it', () async {
+    final directory = await Directory.systemTemp.createTemp('pulselink');
+    addTearDown(() => directory.delete(recursive: true));
+    final file = File('${directory.path}/test.sqlite');
+    final onDisk = PulseLinkDatabase(NativeDatabase(file));
+    addTearDown(onDisk.close);
+    final onDiskStore = DriftReadingStore(database: onDisk, tracker: tracker);
+
+    expect(await onDiskStore.addReading(_measured(0)), ReadingStoreResult.done);
+    expect(File('${file.path}-journal').existsSync(), isTrue);
+  });
+
+  for (final (description, open) in [
+    ('', NativeDatabase.new),
+    (' on a background isolate', NativeDatabase.createInBackground),
+  ]) {
+    test('a reported failure$description leaves out the values being '
+        'stored, which are health data', () async {
+      final directory = await Directory.systemTemp.createTemp('pulselink');
+      addTearDown(() => directory.delete(recursive: true));
+      final broken = PulseLinkDatabase(
+        open(File('${directory.path}/test.sqlite')),
+      );
+      addTearDown(broken.close);
+      await broken.customStatement(
+        'CREATE TRIGGER broken BEFORE INSERT ON readings '
+        "BEGIN SELECT RAISE(ABORT, 'broken'); END",
+      );
+      final brokenStore = DriftReadingStore(database: broken, tracker: tracker);
+
+      expect(
+        await brokenStore.addReading(_measured(0)),
+        ReadingStoreResult.failed,
+      );
+
+      final error = tracker.errors.single.error;
+      expect(error, isA<SqliteException>());
+      expect('$error', contains('broken'));
+      // SQL with its values left out, as `?`.
+      expect('$error', contains('INSERT INTO "readings"'));
+      expect('$error', isNot(contains('parameters')));
+      expect('$error', isNot(contains(SkinContact.detected.name)));
+    });
+  }
+
   group('when the database file fails to open, the first call', () {
     for (final (description, error) in <(String, Exception)>[
       ('with a file system error', const FileSystemException('no access')),
@@ -564,6 +646,19 @@ void main() {
       });
     }
   });
+}
+
+/// Rolls back, then fails, as SQLite does when it has already ended the
+/// transaction itself.
+class _FailingRollback extends QueryInterceptor {
+  @override
+  Future<void> rollbackTransaction(TransactionExecutor inner) async {
+    await super.rollbackTransaction(inner);
+    throw SqliteException(
+      extendedResultCode: 1,
+      message: 'cannot rollback - no transaction is active',
+    );
+  }
 }
 
 /// Fails each statement that contains [failing] with [error], and, if

@@ -84,6 +84,11 @@ class PulseLinkDatabase extends _$PulseLinkDatabase {
       // SQLite leaves foreign keys off unless asked, and the RR intervals'
       // cascade needs them.
       await customStatement('PRAGMA foreign_keys = ON');
+      // Keeps the rollback journal's file between transactions rather than
+      // deleting it. On a full disk SQLite couldn't create it again, and
+      // would say it can't open the database file, not that the disk is
+      // full.
+      await customStatement('PRAGMA journal_mode = PERSIST');
     },
   );
 }
