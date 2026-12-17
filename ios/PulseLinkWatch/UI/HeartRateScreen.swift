@@ -9,6 +9,12 @@ import SwiftUI
 struct HeartRateScreen: View {
     let display: WatchHeartRateDisplay
 
+    #if DEMO_DATA
+    /// Where the heart rate comes from, or nil if the phone hasn't said.
+    /// Debug and profile builds only.
+    var heartRateSource: HeartRateSource?
+    #endif
+
     var body: some View {
         ScrollView {
             VStack(spacing: 6) {
@@ -18,9 +24,11 @@ struct HeartRateScreen: View {
                         .foregroundStyle(.orange)
                 }
 
-                if let source = display.source {
-                    SourceTag(source: source)
+                #if DEMO_DATA
+                if let heartRateSource {
+                    SourceTag(source: heartRateSource)
                 }
+                #endif
 
                 Readout(readout: display.readout)
                 StatusLines(status: display.status)
@@ -31,7 +39,9 @@ struct HeartRateScreen: View {
     }
 }
 
-/// "Demo" in demo mode, and nothing for a strap, as on the phone.
+#if DEMO_DATA
+/// "Demo" in demo mode, and nothing for a strap, as on the phone. Debug and
+/// profile builds only.
 private struct SourceTag: View {
     let source: HeartRateSource
 
@@ -49,6 +59,7 @@ private struct SourceTag: View {
         }
     }
 }
+#endif
 
 private struct Readout: View {
     let readout: WatchReadout
@@ -227,11 +238,10 @@ private let previewNow = Date()
 private func previewDisplay(
     status: HeartRateStatus,
     reading: HeartRateReading?,
-    source: HeartRateSource = .strap,
     phoneUnreachableSince: Date? = nil
 ) -> WatchHeartRateDisplay {
     WatchHeartRateDisplay(
-        snapshot: HeartRateSnapshot(sentAt: previewNow, source: source, status: status, latestReading: reading),
+        snapshot: HeartRateSnapshot(sentAt: previewNow, status: status, latestReading: reading),
         phoneUnreachableSince: phoneUnreachableSince,
         now: previewNow
     )
@@ -254,7 +264,8 @@ private func previewMeasured(
 
 #Preview("Demo") {
     HeartRateScreen(
-        display: previewDisplay(status: .receiving, reading: previewMeasured(value: 72, secondsAgo: 1), source: .demo)
+        display: previewDisplay(status: .receiving, reading: previewMeasured(value: 72, secondsAgo: 1)),
+        heartRateSource: .demo
     )
 }
 

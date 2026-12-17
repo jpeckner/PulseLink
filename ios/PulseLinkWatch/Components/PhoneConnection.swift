@@ -21,6 +21,12 @@ final class PhoneConnection: NSObject {
     /// The newest snapshot received, or nil before the first.
     private(set) var snapshot: HeartRateSnapshot?
 
+    #if DEMO_DATA
+    /// Where the heart rate in `snapshot` comes from, sent with it, or nil
+    /// if the phone didn't say. Debug and profile builds only.
+    private(set) var heartRateSource: HeartRateSource?
+    #endif
+
     /// When the iPhone stopped being reachable, or nil while it's reachable.
     /// Not a plain flag: WatchConnectivity reports the iPhone unreachable for
     /// a moment whenever the app wakes, such as on raising the wrist, so
@@ -64,13 +70,34 @@ final class PhoneConnection: NSObject {
     /// Shows `snapshot`, unless the one already shown was sent at the same
     /// time or later.
     func receive(snapshot: HeartRateSnapshot) {
-        if let current = self.snapshot,
-            current.sentAt >= snapshot.sentAt
-        {
+        guard isNewer(snapshot: snapshot) else {
             return
         }
 
         self.snapshot = snapshot
+    }
+
+    /// Shows what a message or application context held.
+    func receive(message: PhoneMessage) {
+        #if DEMO_DATA
+        // The source goes with its snapshot, or not at all.
+        guard isNewer(snapshot: message.snapshot) else {
+            return
+        }
+
+        snapshot = message.snapshot
+        heartRateSource = message.heartRateSource
+        #else
+        receive(snapshot: message.snapshot)
+        #endif
+    }
+
+    private func isNewer(snapshot: HeartRateSnapshot) -> Bool {
+        guard let current = self.snapshot else {
+            return true
+        }
+
+        return snapshot.sentAt > current.sentAt
     }
 
     /// Records whether the iPhone is reachable, as of `date`. While it stays
@@ -92,13 +119,13 @@ final class PhoneConnection: NSObject {
     nonisolated func decode(
         dictionary: [String: Any],
         from channel: StaticString
-    ) -> HeartRateSnapshot? {
-        guard let snapshot = HeartRateSnapshot(dictionary: dictionary) else {
+    ) -> PhoneMessage? {
+        guard let message = PhoneMessage(dictionary: dictionary) else {
             tracker.logError(message: "Ignored a \(channel) the watch can't read", category: "Phone", error: nil)
             return nil
         }
 
-        return snapshot
+        return message
     }
 }
 
@@ -119,12 +146,12 @@ extension PhoneConnection: WCSessionDelegate {
 
         // Empty until the phone has set a context, such as on first launch.
         let context = session.receivedApplicationContext
-        let snapshot = context.isEmpty ? nil : decode(dictionary: context, from: "application context")
+        let message = context.isEmpty ? nil : decode(dictionary: context, from: "application context")
         let isReachable = session.isReachable
         let changedAt = Date()
         Task { @MainActor in
-            if let snapshot {
-                self.receive(snapshot: snapshot)
+            if let message {
+                self.receive(message: message)
             }
 
             self.reachabilityDidChange(isReachable: isReachable, at: changedAt)
@@ -135,12 +162,12 @@ extension PhoneConnection: WCSessionDelegate {
         _ session: WCSession,
         didReceiveApplicationContext applicationContext: [String: Any]
     ) {
-        guard let snapshot = decode(dictionary: applicationContext, from: "application context") else {
+        guard let message = decode(dictionary: applicationContext, from: "application context") else {
             return
         }
 
         Task { @MainActor in
-            self.receive(snapshot: snapshot)
+            self.receive(message: message)
         }
     }
 
@@ -148,12 +175,12 @@ extension PhoneConnection: WCSessionDelegate {
         _ session: WCSession,
         didReceiveMessage message: [String: Any]
     ) {
-        guard let snapshot = decode(dictionary: message, from: "message") else {
+        guard let decoded = decode(dictionary: message, from: "message") else {
             return
         }
 
         Task { @MainActor in
-            self.receive(snapshot: snapshot)
+            self.receive(message: decoded)
         }
     }
 
@@ -167,3 +194,28 @@ extension PhoneConnection: WCSessionDelegate {
 }
 
 // swiftlint:enable no_unnamed_parameters
+
+/// What one message or application context from the phone holds: a
+/// snapshot, and in debug and profile builds, where its heart rate comes
+/// from.
+struct PhoneMessage: Equatable, Sendable {
+    let snapshot: HeartRateSnapshot
+
+    #if DEMO_DATA
+    /// Nil if the phone didn't say.
+    let heartRateSource: HeartRateSource?
+    #endif
+
+    /// Decodes a WatchConnectivity dictionary, or returns nil if it doesn't
+    /// hold a well-formed snapshot.
+    init?(dictionary: [String: Any]) {
+        guard let snapshot = HeartRateSnapshot(dictionary: dictionary) else {
+            return nil
+        }
+
+        self.snapshot = snapshot
+        #if DEMO_DATA
+        heartRateSource = HeartRateSource(message: dictionary)
+        #endif
+    }
+}

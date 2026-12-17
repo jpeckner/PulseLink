@@ -36,9 +36,6 @@ abstract class WatchHeartRateSnapshot with _$WatchHeartRateSnapshot {
     /// When the phone sent it, by the phone's clock.
     required DateTime sentAt,
 
-    /// True in demo mode, when the heart rate is simulated.
-    required bool isSimulated,
-
     required WatchHeartRateStatus status,
 
     /// The latest sample, or null before the first one. It's kept after the

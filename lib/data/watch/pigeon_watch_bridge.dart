@@ -90,9 +90,6 @@ class PigeonWatchBridge implements WatchBridge {
     WatchHeartRateSnapshot snapshot,
   ) => pigeon.WatchHeartRateSnapshot(
     sentAtMillis: snapshot.sentAt.millisecondsSinceEpoch,
-    source: snapshot.isSimulated
-        ? pigeon.WatchHeartRateSource.demo
-        : pigeon.WatchHeartRateSource.strap,
     status: switch (snapshot.status) {
       WatchHeartRateNoStrap() => pigeon.WatchNoStrap(),
       WatchHeartRateWaiting() => pigeon.WatchWaiting(),

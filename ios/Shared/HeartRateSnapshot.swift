@@ -18,9 +18,6 @@ struct HeartRateSnapshot: Equatable, Sendable {
     /// When the phone sent this snapshot, by the phone's clock.
     let sentAt: Date
 
-    /// Whether the heart rate comes from demo data or a strap.
-    let source: HeartRateSource
-
     /// How getting heart-rate data is going.
     let status: HeartRateStatus
 
@@ -29,15 +26,6 @@ struct HeartRateSnapshot: Equatable, Sendable {
     /// measured. It never says whether it's stale: the watch works that out
     /// from its timestamp.
     let latestReading: HeartRateReading?
-}
-
-/// Where the phone's heart rate comes from.
-enum HeartRateSource: String, Sendable {
-    /// The app's demo mode: simulated data, no strap.
-    case demo
-
-    /// A Bluetooth heart-rate strap.
-    case strap
 }
 
 /// How getting heart-rate data is going on the phone. Mirrors the Dart
@@ -125,7 +113,6 @@ enum HeartRateUnavailableReason: String, Sendable {
 ///       "version": 1,
 ///       "kind": "heartRateSnapshot",
 ///       "sentAt": 1_794_000_000.0,            // seconds since 1970
-///       "source": "strap",                     // or "demo"
 ///       "status": "failed",                    // or "waiting", "receiving"
 ///       "failure": "connectionLost",           // only when "failed"
 ///       "latestReading": [                     // absent before the first
@@ -138,7 +125,9 @@ enum HeartRateUnavailableReason: String, Sendable {
 ///
 /// Decoding returns nil for anything malformed: a missing key, a value of
 /// the wrong type, an unknown version, kind or code, a bpm out of range, or
-/// a time that isn't a finite number. Keys it doesn't know are ignored.
+/// a time that isn't a finite number. Keys it doesn't know are ignored,
+/// such as the `source` that debug and profile builds add (see
+/// `HeartRateSource`).
 extension HeartRateSnapshot {
     /// The message format's version. Decoding rejects any other, since the
     /// phone and watch apps ship together.
@@ -154,7 +143,6 @@ extension HeartRateSnapshot {
             Field.version: Self.version,
             Field.kind: Self.kind,
             Field.sentAt: sentAt.timeIntervalSince1970,
-            Field.source: source.rawValue,
         ]
         switch status {
         case .noStrap:
@@ -184,8 +172,6 @@ extension HeartRateSnapshot {
         guard dictionary[Field.version] as? Int == Self.version,
             dictionary[Field.kind] as? String == Self.kind,
             let sentAt = date(value: dictionary[Field.sentAt]),
-            let sourceCode = dictionary[Field.source] as? String,
-            let source = HeartRateSource(rawValue: sourceCode),
             let statusCode = dictionary[Field.status] as? String,
             let statusValue = StatusCode(rawValue: statusCode)
         else {
@@ -230,7 +216,6 @@ extension HeartRateSnapshot {
 
         self.init(
             sentAt: sentAt,
-            source: source,
             status: status,
             latestReading: latestReading
         )
@@ -294,7 +279,6 @@ private enum Field {
     static let version = "version"
     static let kind = "kind"
     static let sentAt = "sentAt"
-    static let source = "source"
     static let status = "status"
     static let failure = "failure"
     static let latestReading = "latestReading"
@@ -383,3 +367,39 @@ private func date(value: Any?) -> Date? {
 
     return Date(timeIntervalSince1970: seconds)
 }
+
+// MARK: - Demo data
+
+// Debug and profile builds only. Only their Debug and Profile configurations
+// define DEMO_DATA, so a release build can't name demo data: there, the heart
+// rate only ever comes from a strap.
+#if DEMO_DATA
+/// Where the phone's heart rate comes from, in debug and profile builds: a
+/// strap, or the demo data they can switch to. Mirrors the Dart
+/// `HeartRateSource` (lib/domain/debug/heart_rate_source.dart).
+enum HeartRateSource: String, Sendable {
+    /// A Bluetooth heart-rate strap, or none picked yet.
+    case strap
+
+    /// The app's demo data.
+    case demo
+}
+
+extension HeartRateSource {
+    /// The key the phone adds to each snapshot's dictionary, beside the
+    /// snapshot's own, holding the source's raw value.
+    static let messageKey = "source"
+
+    /// The source in a snapshot's dictionary, or nil if it has none, or one
+    /// this code doesn't know.
+    init?(message: [String: Any]) {
+        guard let code = message[Self.messageKey] as? String,
+            let source = HeartRateSource(rawValue: code)
+        else {
+            return nil
+        }
+
+        self = source
+    }
+}
+#endif

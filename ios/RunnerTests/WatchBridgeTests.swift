@@ -106,13 +106,11 @@ private let sentAt = Date(timeIntervalSince1970: 1_794_000_010)
 private let measuredAt = Date(timeIntervalSince1970: 1_794_000_009.5)
 
 private func pigeonSnapshot(
-    source: WatchHeartRateSource = .strap,
     status: WatchHeartRateStatus = WatchReceiving(),
     latestReading: WatchHeartRateReading? = nil
 ) -> WatchHeartRateSnapshot {
     WatchHeartRateSnapshot(
         sentAtMillis: sentAtMillis,
-        source: source,
         status: status,
         latestReading: latestReading
     )
@@ -138,14 +136,14 @@ struct HeartRateSnapshotFromPigeonTests {
     }
 
     @Test(arguments: [
-        (WatchHeartRateSource.demo, HeartRateSource.demo),
-        (.strap, .strap),
+        (DemoWatchHeartRateSource.strap, HeartRateSource.strap),
+        (.demo, .demo),
     ])
-    func convertsEachSource(
-        pigeon: WatchHeartRateSource,
+    func convertsEachDemoSource(
+        pigeon: DemoWatchHeartRateSource,
         source: HeartRateSource
     ) {
-        #expect(HeartRateSnapshot(pigeon: pigeonSnapshot(source: pigeon))?.source == source)
+        #expect(HeartRateSource(pigeon: pigeon) == source)
     }
 
     @Test
@@ -235,5 +233,44 @@ struct HeartRateSnapshotFromPigeonTests {
     @Test
     func rejectsAnUnknownReading() {
         #expect(HeartRateSnapshot(pigeon: pigeonSnapshot(latestReading: UnknownReading())) == nil)
+    }
+}
+
+/// Debug and profile builds' labels on the phone's messages to the watch.
+struct DemoMessageLabelTests {
+    private let snapshot = HeartRateSnapshot(
+        sentAt: sentAt,
+        status: .receiving,
+        latestReading: .unavailable(.noSkinContact, measuredAt: measuredAt)
+    )
+
+    @Test func labelsAStrapByDefault() {
+        let message = DemoMessageLabel().message(snapshot: snapshot)
+        #expect(message[HeartRateSource.messageKey] as? String == "strap")
+        #expect(HeartRateSnapshot(dictionary: message) == snapshot)
+    }
+
+    @Test func labelsTheNewSourceAndLeavesOutTheOldOnesReading() {
+        var label = DemoMessageLabel()
+        label.switchTo(heartRateSource: .demo, latestReading: snapshot.latestReading)
+        let message = label.message(snapshot: snapshot)
+
+        #expect(message[HeartRateSource.messageKey] as? String == "demo")
+        #expect(
+            HeartRateSnapshot(dictionary: message)
+                == HeartRateSnapshot(sentAt: sentAt, status: .receiving, latestReading: nil)
+        )
+    }
+
+    @Test func keepsANewReading() {
+        var label = DemoMessageLabel()
+        label.switchTo(heartRateSource: .demo, latestReading: snapshot.latestReading)
+        let newer = HeartRateSnapshot(
+            sentAt: sentAt.addingTimeInterval(1),
+            status: .receiving,
+            latestReading: .unavailable(.noSkinContact, measuredAt: measuredAt.addingTimeInterval(1))
+        )
+
+        #expect(HeartRateSnapshot(dictionary: label.message(snapshot: newer)) == newer)
     }
 }

@@ -24,6 +24,12 @@ final class PhoneWatchSession: NSObject {
 
     private var hasRequestedActivation = false
 
+    #if DEMO_DATA
+    /// Labels each message to the watch with where the heart rate comes
+    /// from. Debug and profile builds only.
+    private var demoLabel = DemoMessageLabel()
+    #endif
+
     /// Where failures to reach the watch, and normal events, are reported.
     /// Called from WatchConnectivity's background queue too, so it's
     /// `Sendable`.
@@ -71,7 +77,7 @@ final class PhoneWatchSession: NSObject {
             // No reply handler: the phone doesn't wait for the watch. The error
             // handler runs on a background queue, so it only reports.
             let tracker = tracker
-            session.sendMessage(snapshot.dictionary, replyHandler: nil) { @Sendable error in
+            session.sendMessage(message(snapshot: snapshot), replyHandler: nil) { @Sendable error in
                 tracker.logError(message: "A live snapshot didn't reach the watch", category: "Watch", error: error)
             }
 
@@ -118,12 +124,22 @@ final class PhoneWatchSession: NSObject {
         }
 
         do {
-            try session.updateApplicationContext(snapshot.dictionary)
+            try session.updateApplicationContext(message(snapshot: snapshot))
             return .sent
         } catch {
             tracker.logError(message: "Couldn't update the application context", category: "Watch", error: error)
             return .failed
         }
+    }
+
+    /// What the watch is sent for `snapshot`: its dictionary, and in debug and
+    /// profile builds, where the heart rate comes from.
+    private func message(snapshot: HeartRateSnapshot) -> [String: Any] {
+        #if DEMO_DATA
+        return demoLabel.message(snapshot: snapshot)
+        #else
+        return snapshot.dictionary
+        #endif
     }
 
     /// Sets the latest snapshot as the application context once the session
@@ -236,3 +252,71 @@ extension PhoneWatchSession: WCSessionDelegate {
 }
 
 // swiftlint:enable no_unnamed_parameters
+
+// Debug and profile builds only. See `HeartRateSource`.
+#if DEMO_DATA
+extension PhoneWatchSession {
+    /// Labels what the watch shows with `heartRateSource` from now on, and
+    /// sends the latest snapshot again, relabelled. Dart may send nothing
+    /// new: switching sources can leave the phone's state looking the same,
+    /// such as waiting.
+    func show(heartRateSource: HeartRateSource) {
+        guard heartRateSource != demoLabel.heartRateSource else {
+            return
+        }
+
+        demoLabel.switchTo(heartRateSource: heartRateSource, latestReading: latestSnapshot?.latestReading)
+        guard let latestSnapshot else {
+            return
+        }
+
+        // Stamped now, so the watch takes it over the one it's showing.
+        let relabelled = HeartRateSnapshot(
+            sentAt: Date(),
+            status: latestSnapshot.status,
+            latestReading: latestSnapshot.latestReading
+        )
+        // Nobody is waiting for these outcomes; a failure is reported.
+        _ = updateApplicationContext(snapshot: relabelled)
+        _ = sendLive(snapshot: relabelled)
+    }
+}
+
+/// Labels the phone's messages to the watch with where the heart rate comes
+/// from, and keeps a reading from the other source out of them. Debug and
+/// profile builds only.
+struct DemoMessageLabel {
+    /// Where the heart rate comes from now.
+    private(set) var heartRateSource: HeartRateSource = .strap
+
+    /// The latest reading when the source last changed. It came from the
+    /// other source, so it's left out of what the watch is sent, though Dart
+    /// keeps sending it until a new reading arrives.
+    private var readingFromOtherSource: HeartRateReading?
+
+    /// Switches to `heartRateSource`, from when `latestReading`, from the
+    /// source before, was the latest.
+    mutating func switchTo(
+        heartRateSource: HeartRateSource,
+        latestReading: HeartRateReading?
+    ) {
+        self.heartRateSource = heartRateSource
+        readingFromOtherSource = latestReading
+    }
+
+    /// `snapshot`'s dictionary, labelled, and without its reading if that
+    /// came from the other source.
+    func message(snapshot: HeartRateSnapshot) -> [String: Any] {
+        var shown = snapshot
+        if let reading = snapshot.latestReading,
+            reading == readingFromOtherSource
+        {
+            shown = HeartRateSnapshot(sentAt: snapshot.sentAt, status: snapshot.status, latestReading: nil)
+        }
+
+        var message = shown.dictionary
+        message[HeartRateSource.messageKey] = heartRateSource.rawValue
+        return message
+    }
+}
+#endif

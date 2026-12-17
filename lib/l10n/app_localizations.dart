@@ -124,12 +124,6 @@ abstract class AppLocalizations {
   /// **'Find strap'**
   String get findStrapTooltip;
 
-  /// Badge in the app bar while the heart rate is simulated (demo mode).
-  ///
-  /// In en, this message translates to:
-  /// **'Demo'**
-  String get demoBadge;
-
   /// The strap's battery level next to its icon in the app bar.
   ///
   /// In en, this message translates to:

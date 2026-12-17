@@ -43,6 +43,7 @@
 		B660308905DEB0EEA1F8A4AD /* BeatsPerMinute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08B45B5F653289FF922714D7 /* BeatsPerMinute.swift */; };
 		BC92B2A5BE9544E32A3770C5 /* HeartRateScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A20A32BA0B1C597E800E31 /* HeartRateScreen.swift */; };
 		BE9EAA0C636C32B38EB61C20 /* BleApi.pigeon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09214D17CA0BB94F188019FA /* BleApi.pigeon.swift */; };
+		BFC854EA571256410EB6FDD7 /* DemoWatchApi.pigeon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F1ED9BDBA7BDAC1FBD17526 /* DemoWatchApi.pigeon.swift */; };
 		C0C8502EBD2352BF80B0D84B /* ErrorTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90C6151F6A5C6F90822E3C05 /* ErrorTracker.swift */; };
 		C9F5D740239324996FE91AC0 /* AppSettingsApi.pigeon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 486A256F0D40CF28FBBF776A /* AppSettingsApi.pigeon.swift */; };
 		CA373E3E30A7EC7100D100CA /* MainThreadCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA373E3D30A7EC6D00D100CA /* MainThreadCheck.swift */; };
@@ -128,6 +129,7 @@
 		7A1C0E5D2F1B4A6000C0FFEE /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		7A5E6C0493B9D70339EB48E8 /* PulseLinkWatchTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PulseLinkWatchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
+		8F1ED9BDBA7BDAC1FBD17526 /* DemoWatchApi.pigeon.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DemoWatchApi.pigeon.swift; sourceTree = "<group>"; };
 		90C6151F6A5C6F90822E3C05 /* ErrorTracker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ErrorTracker.swift; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
@@ -212,6 +214,7 @@
 				09214D17CA0BB94F188019FA /* BleApi.pigeon.swift */,
 				3D553251847A01FB770A29B5 /* HeartRateSnapshot+Pigeon.swift */,
 				9C52232EED3C064F1F95B3AA /* WatchApi.pigeon.swift */,
+				8F1ED9BDBA7BDAC1FBD17526 /* DemoWatchApi.pigeon.swift */,
 			);
 			path = Pigeon;
 			sourceTree = "<group>";
@@ -672,6 +675,7 @@
 				13F3A837D66844E65EB4DD67 /* WatchDeliveryAction.swift in Sources */,
 				792983159FCD87F1C1BF0519 /* HeartRateSnapshot+Pigeon.swift in Sources */,
 				F4E8E818C293D21B060CF9F2 /* ErrorTracker.swift in Sources */,
+				BFC854EA571256410EB6FDD7 /* DemoWatchApi.pigeon.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -799,6 +803,7 @@
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEMO_DATA;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALIDATE_PRODUCT = YES;
 			};
@@ -1019,6 +1024,7 @@
 				PULSELINK_DISPLAY_NAME = "PulseLink Debug";
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEMO_DATA;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;

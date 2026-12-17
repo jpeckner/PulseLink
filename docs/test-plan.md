@@ -54,7 +54,8 @@ and reopening it.
 
 ### Connecting and live data
 
-- [ ] **Connect:** pick the strap. The Demo badge goes, if demo data was on,
+- [ ] **Connect:** pick the strap. The Demo badge goes, if demo data was on
+  (debug and profile builds),
   and a live bpm
   arrives within a few seconds, close to the strap maker's app.
 - [ ] **Skin contact:** take the strap off. The screen says there's no skin

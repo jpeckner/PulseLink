@@ -5,10 +5,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
-import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
+import 'package:pulselink/domain/debug/heart_rate_source.dart';
 import 'package:pulselink/ui/debug/debug_override_buttons.dart';
 
+import '../helpers/stub_heart_rate_source.dart';
 import '../helpers/stub_strap_data_source.dart';
 
 const _supported = 'Skin-contact detection: supported';
@@ -28,12 +29,13 @@ void main() {
 
     tearDown(() => cubit.close());
 
-    /// [isDemo] is whether the live heart rate's data is simulated.
-    Future<void> pumpButtons(WidgetTester tester, {bool isDemo = false}) {
-      final heartRate = LiveHeartRateCubit(
-        source: StubStrapDataSource(isSimulated: isDemo),
-      );
-      addTearDown(heartRate.close);
+    /// [heartRateSource] is where the live heart rate's data comes from.
+    Future<void> pumpButtons(
+      WidgetTester tester, {
+      HeartRateSource heartRateSource = HeartRateSource.strap,
+    }) {
+      final source = StubHeartRateSource(heartRateSource);
+      addTearDown(source.close);
       return tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -42,7 +44,7 @@ void main() {
               padding: const EdgeInsets.all(24),
               child: DebugOverrideButtons(
                 cubit: cubit,
-                heartRate: heartRate,
+                heartRateSource: source,
                 onToggleDemoData: () => toggles++,
               ),
             ),
@@ -68,7 +70,7 @@ void main() {
       await tester.tap(find.text('Data: Real strap'));
       expect(toggles, 1);
 
-      await pumpButtons(tester, isDemo: true);
+      await pumpButtons(tester, heartRateSource: HeartRateSource.demo);
       expect(find.text('Data: Demo'), findsOneWidget);
     });
 

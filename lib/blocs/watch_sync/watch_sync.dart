@@ -40,10 +40,6 @@ class WatchSync {
   /// can still show the last bpm and when it was measured.
   HeartRateSample? _latestReading;
 
-  /// Whether the last state was simulated, to tell when the source switches
-  /// between demo mode and a strap.
-  bool? _lastIsSimulated;
-
   /// What the last snapshot sent said, apart from when it was sent.
   _SnapshotContent? _lastSent;
 
@@ -82,16 +78,6 @@ class WatchSync {
       return;
     }
 
-    // A demo bpm must never be shown as a strap's, or the other way round.
-    switch ((_lastIsSimulated, state.isSimulated)) {
-      case (true, false) || (false, true):
-        _latestReading = null;
-      case (null, true) || (null, false) || (true, true) || (false, false):
-        // The first state, or the same source as before.
-        break;
-    }
-    _lastIsSimulated = state.isSimulated;
-
     final WatchHeartRateStatus status;
     switch (state) {
       case LiveHeartRateNoStrap():
@@ -105,11 +91,7 @@ class WatchSync {
         status = WatchHeartRateStatus.failed(failure);
     }
 
-    final content = (
-      isSimulated: state.isSimulated,
-      status: status,
-      latestReading: _latestReading,
-    );
+    final content = (status: status, latestReading: _latestReading);
     if (content == _lastSent) {
       return;
     }
@@ -117,7 +99,6 @@ class WatchSync {
 
     final snapshot = WatchHeartRateSnapshot(
       sentAt: clock.now(),
-      isSimulated: content.isSimulated,
       status: content.status,
       latestReading: content.latestReading,
     );
@@ -169,7 +150,6 @@ class WatchSync {
 
 /// A snapshot without its `sentAt`, to tell whether anything changed.
 typedef _SnapshotContent = ({
-  bool isSimulated,
   WatchHeartRateStatus status,
   HeartRateSample? latestReading,
 });

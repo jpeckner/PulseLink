@@ -17,11 +17,8 @@ import 'package:pulselink/domain/strap_connection_failure.dart';
 /// A sample is stale once it's older than [staleAfter], measured from its own
 /// timestamp, even if the source still says it's connected.
 class LiveHeartRateCubit extends Cubit<LiveHeartRateState> {
-  new({
-    required StrapDataSource source,
-    this.staleAfter = const Duration(seconds: 10),
-  }) : _source = source,
-       super(LiveHeartRateState.waiting(isSimulated: source.isSimulated));
+  new({required this._source, this.staleAfter = const Duration(seconds: 10)})
+    : super(const LiveHeartRateState.waiting());
 
   final Duration staleAfter;
 
@@ -41,7 +38,7 @@ class LiveHeartRateCubit extends Cubit<LiveHeartRateState> {
     }
     switch (state) {
       case LiveHeartRateConnectionFailed() || LiveHeartRateNoStrap():
-        emit(LiveHeartRateState.waiting(isSimulated: _source.isSimulated));
+        emit(const LiveHeartRateState.waiting());
       case LiveHeartRateWaiting() || LiveHeartRateReading():
         // Already showing what's arrived so far.
         break;
@@ -64,12 +61,7 @@ class LiveHeartRateCubit extends Cubit<LiveHeartRateState> {
         // Samples will arrive, or stopping was asked for: nothing to show.
         break;
       case StrapDataSourceStartFailed(:final failure):
-        emit(
-          LiveHeartRateState.connectionFailed(
-            failure: failure,
-            isSimulated: _source.isSimulated,
-          ),
-        );
+        emit(LiveHeartRateState.connectionFailed(failure: failure));
       case StrapDataSourceNoStrap():
         emit(const LiveHeartRateState.noStrap());
     }
@@ -86,7 +78,7 @@ class LiveHeartRateCubit extends Cubit<LiveHeartRateState> {
     }
     _staleTimer?.cancel();
     _staleTimer = null;
-    emit(LiveHeartRateState.waiting(isSimulated: _source.isSimulated));
+    emit(const LiveHeartRateState.waiting());
     await start();
   }
 
@@ -96,12 +88,7 @@ class LiveHeartRateCubit extends Cubit<LiveHeartRateState> {
   void _onConnectionLost(StrapConnectionFailure failure) {
     _staleTimer?.cancel();
     _staleTimer = null;
-    emit(
-      LiveHeartRateState.connectionFailed(
-        failure: failure,
-        isSimulated: _source.isSimulated,
-      ),
-    );
+    emit(LiveHeartRateState.connectionFailed(failure: failure));
   }
 
   void _onSample(HeartRateSample sample) {
@@ -113,13 +100,7 @@ class LiveHeartRateCubit extends Cubit<LiveHeartRateState> {
     final timeUntilStale = staleAfter - (age.isNegative ? Duration.zero : age);
     final isStale = timeUntilStale <= Duration.zero;
 
-    emit(
-      LiveHeartRateState.reading(
-        sample: sample,
-        isStale: isStale,
-        isSimulated: _source.isSimulated,
-      ),
-    );
+    emit(LiveHeartRateState.reading(sample: sample, isStale: isStale));
 
     if (!isStale) {
       _staleTimer = Timer(timeUntilStale, _markStale);

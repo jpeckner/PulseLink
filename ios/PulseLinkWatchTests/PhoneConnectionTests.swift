@@ -13,7 +13,6 @@ private func snapshot(
 ) -> HeartRateSnapshot {
     HeartRateSnapshot(
         sentAt: Date(timeIntervalSince1970: seconds),
-        source: .demo,
         status: status,
         latestReading: nil
     )
@@ -94,7 +93,7 @@ struct PhoneConnectionTests {
         let connection = PhoneConnection(tracker: tracker)
         let sent = snapshot(sentAt: 10)
 
-        #expect(connection.decode(dictionary: sent.dictionary, from: "message") == sent)
+        #expect(connection.decode(dictionary: sent.dictionary, from: "message")?.snapshot == sent)
         #expect(tracker.errors.isEmpty)
     }
 
@@ -112,5 +111,42 @@ struct PhoneConnectionTests {
                 ),
             ]
         )
+    }
+
+    // Debug and profile builds' demo label.
+
+    @Test func decodesTheSourceWithItsSnapshot() {
+        let connection = PhoneConnection(tracker: RecordingErrorTracker())
+        var message = snapshot(sentAt: 10).dictionary
+        message[HeartRateSource.messageKey] = HeartRateSource.demo.rawValue
+
+        let decoded = connection.decode(dictionary: message, from: "message")
+        #expect(decoded?.snapshot == snapshot(sentAt: 10))
+        #expect(decoded?.heartRateSource == .demo)
+    }
+
+    @Test func showsTheSourceWithItsSnapshot() throws {
+        let connection = PhoneConnection(tracker: RecordingErrorTracker())
+        connection.receive(message: try message(sentAt: 10, source: .demo))
+        #expect(connection.snapshot == snapshot(sentAt: 10))
+        #expect(connection.heartRateSource == .demo)
+    }
+
+    /// An older message's label mustn't replace the newer one's.
+    @Test func ignoresAnOlderMessagesSource() throws {
+        let connection = PhoneConnection(tracker: RecordingErrorTracker())
+        connection.receive(message: try message(sentAt: 11, source: .strap))
+        connection.receive(message: try message(sentAt: 10, source: .demo))
+        #expect(connection.snapshot == snapshot(sentAt: 11))
+        #expect(connection.heartRateSource == .strap)
+    }
+
+    private func message(
+        sentAt seconds: TimeInterval,
+        source: HeartRateSource
+    ) throws -> PhoneMessage {
+        var dictionary = snapshot(sentAt: seconds).dictionary
+        dictionary[HeartRateSource.messageKey] = source.rawValue
+        return try #require(PhoneMessage(dictionary: dictionary))
     }
 }

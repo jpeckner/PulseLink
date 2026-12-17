@@ -70,6 +70,37 @@ class PreMergeTest(unittest.TestCase):
         self.assertEqual(state.rows["WIP commits"].status, "fail")
         self.assertEqual(len(state.rows["WIP commits"].lines), 1)
 
+    def test_commit_messages_without_a_milestone(self):
+        self.add("a.txt", "a", "refactor(heart_rate_monitor): source")
+        state = self.state()
+        pre_merge.phase_hygiene(state)
+        self.assertEqual(state.rows["commit messages"].status, "pass", state.rows["commit messages"].lines)
+
+    def commit_command(self, *extra: str) -> str:
+        """Commits a new file with pre_merge.py commit, and returns its subject."""
+        self.repo.write(f"file{len(self.repo.git('log', '--format=%h').splitlines())}.txt", "x")
+        path = self.repo.git("ls-files", "--others", "--exclude-standard")
+        code = pre_merge.command_commit(["--type", "fix", "--topic", "thing", "--ai-model", "Claude Test",
+                                         "--bullet", "Fix it.", *extra, path])
+        self.assertEqual(code, 0)
+        return self.repo.git("log", "-1", "--format=%s")
+
+    def test_commit_follows_the_branch_on_the_milestone(self):
+        # No commits of its own yet: recent history names Milestone 1.
+        self.assertEqual(self.commit_command(), "fix(heart_rate_monitor): Milestone 1 - thing")
+        self.repo.git("switch", "-q", "develop")
+        self.repo.git("switch", "-q", "-c", "feat/Other")
+        self.add("o.txt", "o", "refactor(heart_rate_monitor): other")
+        # Its own commits leave the milestone out, so this one does too.
+        self.assertEqual(self.commit_command(), "fix(heart_rate_monitor): thing")
+        self.assertEqual(self.commit_command("--milestone", "9"),
+                         "fix(heart_rate_monitor): Milestone 9 - thing")
+        self.repo.git("switch", "-q", "feat/Thing")
+        self.assertEqual(self.commit_command("--no-milestone"), "fix(heart_rate_monitor): thing")
+        with self.assertRaises(pre_merge.Failed):
+            pre_merge.command_commit(["--type", "fix", "--topic", "t", "--ai-model", "C", "--bullet", "b",
+                                      "--milestone", "9", "--no-milestone", "x"])
+
     def test_clean_hygiene(self):
         self.add("lib/a.dart", "void a() {}\n", GOOD + "fine")
         state = self.state()

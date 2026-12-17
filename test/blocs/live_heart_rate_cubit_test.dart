@@ -71,7 +71,6 @@ void main() {
         expect(states, [
           const LiveHeartRateState.connectionFailed(
             failure: StrapConnectionFailure.connectionLost(),
-            isSimulated: false,
           ),
         ]);
 
@@ -88,7 +87,7 @@ void main() {
 
         unawaited(cubit.start());
         async.flushMicrotasks();
-        expect(states, [const LiveHeartRateState.waiting(isSimulated: false)]);
+        expect(states, [const LiveHeartRateState.waiting()]);
         expect(source.startCount, 2);
       });
     });
@@ -103,15 +102,10 @@ void main() {
     });
   });
   group('LiveHeartRateCubit', () {
-    test('starts out waiting, passing on whether the source is simulated', () {
-      expect(
-        LiveHeartRateCubit(source: StubStrapDataSource(isSimulated: true))
-            .state,
-        const LiveHeartRateState.waiting(isSimulated: true),
-      );
+    test('starts out waiting', () {
       expect(
         LiveHeartRateCubit(source: StubStrapDataSource()).state,
-        const LiveHeartRateState.waiting(isSimulated: false),
+        const LiveHeartRateState.waiting(),
       );
     });
 
@@ -150,12 +144,7 @@ void main() {
             return LiveHeartRateCubit(source: source);
           },
           act: (cubit) => cubit.start(),
-          expect: () => [
-            LiveHeartRateState.connectionFailed(
-              failure: failure,
-              isSimulated: false,
-            ),
-          ],
+          expect: () => [LiveHeartRateState.connectionFailed(failure: failure)],
         );
       }
 
@@ -193,7 +182,7 @@ void main() {
         },
         expect: () => [
           const LiveHeartRateState.noStrap(),
-          const LiveHeartRateState.waiting(isSimulated: false),
+          const LiveHeartRateState.waiting(),
           isA<LiveHeartRateReading>(),
         ],
       );
@@ -215,9 +204,8 @@ void main() {
         expect: () => [
           const LiveHeartRateState.connectionFailed(
             failure: StrapConnectionFailure.bluetooth(BluetoothProblem.off),
-            isSimulated: false,
           ),
-          const LiveHeartRateState.waiting(isSimulated: false),
+          const LiveHeartRateState.waiting(),
           isA<LiveHeartRateReading>(),
         ],
         verify: (_) => expect(source.startCount, 2),
@@ -300,16 +288,8 @@ void main() {
         async.flushMicrotasks();
 
         expect(states, [
-          LiveHeartRateState.reading(
-            sample: first,
-            isStale: false,
-            isSimulated: false,
-          ),
-          LiveHeartRateState.reading(
-            sample: second,
-            isStale: false,
-            isSimulated: false,
-          ),
+          LiveHeartRateState.reading(sample: first, isStale: false),
+          LiveHeartRateState.reading(sample: second, isStale: false),
         ]);
       });
     });
@@ -328,11 +308,7 @@ void main() {
         async.elapse(const Duration(milliseconds: 1));
         expect(
           cubit.state,
-          LiveHeartRateState.reading(
-            sample: sample,
-            isStale: true,
-            isSimulated: false,
-          ),
+          LiveHeartRateState.reading(sample: sample, isStale: true),
         );
         expect(states, hasLength(2));
       });
@@ -428,11 +404,7 @@ void main() {
           source.emit(sample);
           expect(
             cubit.state,
-            LiveHeartRateState.reading(
-              sample: sample,
-              isStale: false,
-              isSimulated: false,
-            ),
+            LiveHeartRateState.reading(sample: sample, isStale: false),
           );
         });
       });
@@ -514,7 +486,7 @@ void main() {
 
       // Long enough for any stale timer started during close to fire.
       await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(cubit.state, const LiveHeartRateState.waiting(isSimulated: false));
+      expect(cubit.state, const LiveHeartRateState.waiting());
     });
 
     group('close still finishes when', () {
@@ -553,9 +525,7 @@ void main() {
 
           unawaited(cubit.restart());
           async.flushMicrotasks();
-          expect(states, [
-            const LiveHeartRateState.waiting(isSimulated: false),
-          ]);
+          expect(states, [const LiveHeartRateState.waiting()]);
           expect(source.startCount, 2);
 
           source.emit(_sampleAt(clock.now(), beatsPerMinute: 90));
@@ -587,10 +557,9 @@ void main() {
           unawaited(cubit.restart());
           async.flushMicrotasks();
           expect(states, [
-            const LiveHeartRateState.waiting(isSimulated: false),
+            const LiveHeartRateState.waiting(),
             const LiveHeartRateState.connectionFailed(
               failure: StrapConnectionFailure.strapUnreachable(),
-              isSimulated: false,
             ),
           ]);
         });
@@ -613,36 +582,6 @@ void main() {
       await cubit.start();
       expect(source.startCount, 0);
       expect(source.hasListener, isFalse);
-    });
-  });
-
-  group('LiveHeartRateState.isSimulated', () {
-    test('is never true with no strap', () {
-      expect(const LiveHeartRateState.noStrap().isSimulated, isFalse);
-    });
-
-    test("is each other state's own value", () {
-      for (final isSimulated in [true, false]) {
-        expect(
-          LiveHeartRateState.waiting(isSimulated: isSimulated).isSimulated,
-          isSimulated,
-        );
-        expect(
-          LiveHeartRateState.connectionFailed(
-            failure: const StrapConnectionFailure.strapUnreachable(),
-            isSimulated: isSimulated,
-          ).isSimulated,
-          isSimulated,
-        );
-        expect(
-          LiveHeartRateState.reading(
-            sample: _sampleAt(_start),
-            isStale: false,
-            isSimulated: isSimulated,
-          ).isSimulated,
-          isSimulated,
-        );
-      }
     });
   });
 }

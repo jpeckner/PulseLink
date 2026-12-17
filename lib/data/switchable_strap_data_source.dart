@@ -41,11 +41,6 @@ class SwitchableStrapDataSource implements StrapDataSource {
   StreamSubscription<BatteryLevel?>? _forwardingBattery;
   bool _isDisposed = false;
 
-  /// Whether the current source is simulated. It changes when [switchTo]
-  /// switches between demo data and a strap. False with no source.
-  @override
-  bool get isSimulated => _current?.isSimulated ?? false;
-
   /// Samples from the current source only. A broadcast stream that stays
   /// open across switches, and closes on [dispose].
   @override
