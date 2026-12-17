@@ -7,15 +7,16 @@ import 'dart:async';
 import 'package:pulselink/data/strap_data_source.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 
 /// A [StrapDataSource] that tests drive by hand with [emit], and that records
 /// how it was used.
 class StubStrapDataSource implements StrapDataSource {
-  new({this.isSimulated = false});
+  new({this.heartRateSource = HeartRateSource.strap});
 
   @override
-  final bool isSimulated;
+  final HeartRateSource heartRateSource;
 
   // Synchronous, so a sample reaches listeners as soon as [emit] returns.
   final _controller = StreamController<HeartRateSample>.broadcast(sync: true);

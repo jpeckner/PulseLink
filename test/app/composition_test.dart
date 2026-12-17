@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/composition.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_ble_identifier.dart';
 import 'package:pulselink/domain/watch_heart_rate_snapshot.dart';
 
@@ -77,7 +78,7 @@ void main() {
 
       final latest = watch.contexts.last;
       expect(latest.status, const WatchHeartRateStatus.noStrap());
-      expect(latest.isSimulated, isFalse);
+      expect(latest.heartRateSource, HeartRateSource.strap);
       expect(latest.latestReading, isNull);
     });
 

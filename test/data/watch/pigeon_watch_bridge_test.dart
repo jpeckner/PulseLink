@@ -9,6 +9,7 @@ import 'package:pulselink/data/watch/pigeon_watch_bridge.dart';
 import 'package:pulselink/data/watch/watch_api.pigeon.dart' as pigeon;
 import 'package:pulselink/data/watch_bridge.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/watch_heart_rate_snapshot.dart';
 
 import '../../helpers/beats_per_minute.dart';
@@ -21,12 +22,12 @@ final _sentAt = DateTime.utc(2026, 11, 14, 9, 30, 10);
 final _measuredAt = DateTime.utc(2026, 11, 14, 9, 30, 9, 500);
 
 WatchHeartRateSnapshot _snapshot({
-  bool isSimulated = false,
+  HeartRateSource heartRateSource = HeartRateSource.strap,
   WatchHeartRateStatus status = const .receiving(),
   HeartRateSample? latestReading,
 }) => WatchHeartRateSnapshot(
   sentAt: _sentAt,
-  isSimulated: isSimulated,
+  heartRateSource: heartRateSource,
   status: status,
   latestReading: latestReading,
 );
@@ -92,7 +93,10 @@ void main() {
 
         test('sends demo mode and a strap as sources', () async {
           expect(
-            await call.on(bridge, _snapshot(isSimulated: true)),
+            await call.on(
+              bridge,
+              _snapshot(heartRateSource: HeartRateSource.demo),
+            ),
             WatchDeliveryResult.sent,
           );
           expect(sentFor(call).source, pigeon.WatchHeartRateSource.demo);

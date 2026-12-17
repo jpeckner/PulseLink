@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/composition.dart';
 import 'package:pulselink/app/debug/debug_app.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/watch_heart_rate_snapshot.dart';
 
 import '../../helpers/app_version.dart';
@@ -90,7 +91,7 @@ void main() {
       expect(find.text(english.demoBadge), findsNothing);
       expect(find.text('Use demo data'), findsNothing);
       expect(watch.contexts.last.status, const WatchHeartRateStatus.noStrap());
-      expect(watch.contexts.last.isSimulated, isFalse);
+      expect(watch.contexts.last.heartRateSource, HeartRateSource.strap);
     });
 
     testWidgets('long-pressing the title shows the three override buttons, '
@@ -124,7 +125,7 @@ void main() {
       expect(find.text(english.noStrapTitle), findsNothing);
       expect(find.text(english.beatsPerMinuteUnit), findsOneWidget);
       expect(find.text('Data: Demo'), findsOneWidget);
-      expect(watch.contexts.last.isSimulated, isTrue);
+      expect(watch.contexts.last.heartRateSource, HeartRateSource.demo);
 
       // Back to real data: no strap, as at launch. Disposing the demo
       // source stops its timer.
@@ -134,7 +135,7 @@ void main() {
       expect(find.text(english.demoBadge), findsNothing);
       expect(find.text('Data: Real strap'), findsOneWidget);
       expect(watch.contexts.last.status, const WatchHeartRateStatus.noStrap());
-      expect(watch.contexts.last.isSimulated, isFalse);
+      expect(watch.contexts.last.heartRateSource, HeartRateSource.strap);
     });
 
     testWidgets('picking a strap replaces demo data', (tester) async {
@@ -162,7 +163,7 @@ void main() {
       await settleSwitch(tester);
       expect(find.text('72'), findsOneWidget);
       expect(find.text('Data: Real strap'), findsOneWidget);
-      expect(watch.contexts.last.isSimulated, isFalse);
+      expect(watch.contexts.last.heartRateSource, HeartRateSource.strap);
 
       // Lets the reading go stale, so no timer outlives the test.
       await tester.pump(const Duration(seconds: 11));

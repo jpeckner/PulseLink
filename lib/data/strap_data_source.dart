@@ -5,6 +5,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 
 part 'strap_data_source.freezed.dart';
@@ -34,8 +35,8 @@ sealed class StrapDataSourceStartResult with _$StrapDataSourceStartResult {
 /// mode (debug and profile builds only) and tests. Everything above the data
 /// layer depends only on this.
 abstract interface class StrapDataSource {
-  /// True when samples are simulated, so the UI can label them as such.
-  bool get isSimulated;
+  /// Where samples come from, so the UI can label demo data as such.
+  HeartRateSource get heartRateSource;
 
   /// Samples as they arrive. A broadcast stream; it stays open across
   /// [start]/[stop] cycles and closes on [dispose].

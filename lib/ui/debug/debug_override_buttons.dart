@@ -9,6 +9,7 @@ import 'package:pulselink/blocs/debug_override/debug_override_state.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_state.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 
 /// Debug and profile builds only. While revealed, shows three buttons: the
 /// first switches between demo data and real data, the second switches
@@ -45,11 +46,11 @@ class DebugOverrideButtons extends StatelessWidget {
               BlocBuilder<LiveHeartRateCubit, LiveHeartRateState>(
                 bloc: heartRate,
                 buildWhen: (previous, current) =>
-                    previous.isSimulated != current.isSimulated,
+                    previous.heartRateSource != current.heartRateSource,
                 builder: (context, heartRateState) => OutlinedButton.icon(
                   onPressed: onToggleDemoData,
                   icon: const Icon(Icons.swap_horiz),
-                  label: Text(_dataLabel(isDemo: heartRateState.isSimulated)),
+                  label: Text(_dataLabel(heartRateState.heartRateSource)),
                 ),
               ),
               const SizedBox(height: 8),
@@ -71,8 +72,10 @@ class DebugOverrideButtons extends StatelessWidget {
     );
   }
 
-  static String _dataLabel({required bool isDemo}) =>
-      isDemo ? 'Data: Demo' : 'Data: Real strap';
+  static String _dataLabel(HeartRateSource source) => switch (source) {
+    HeartRateSource.strap => 'Data: Real strap',
+    HeartRateSource.demo => 'Data: Demo',
+  };
 
   static String _detectionLabel(SkinContactDetection detection) =>
       switch (detection) {

@@ -12,6 +12,7 @@ import 'package:pulselink/data/tracker_service.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/heart_rate_measurement_parser.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_ble_identifier.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 
@@ -53,7 +54,7 @@ class BleStrapDataSource implements StrapDataSource {
   bool _isDisposed = false;
 
   @override
-  bool get isSimulated => false;
+  HeartRateSource get heartRateSource => HeartRateSource.strap;
 
   @override
   Stream<HeartRateSample> get samples => _samples.stream;

@@ -6,6 +6,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pulselink/data/strap_data_source.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 
 part 'debug_override_strap_data_source.freezed.dart';
@@ -139,7 +140,7 @@ class DebugOverrideStrapDataSource implements StrapDataSource {
   SkinContactDetection? get reportedDetection => _reportedDetection;
 
   @override
-  bool get isSimulated => _inner.isSimulated;
+  HeartRateSource get heartRateSource => _inner.heartRateSource;
 
   @override
   Stream<HeartRateSample> get samples => _inner.samples.expand(_apply);

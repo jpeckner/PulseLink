@@ -10,6 +10,7 @@ import 'package:pulselink/data/watch/watch_api.pigeon.dart' as pigeon;
 import 'package:pulselink/data/watch_bridge.dart';
 import 'package:pulselink/domain/bluetooth_problem.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 import 'package:pulselink/domain/watch_heart_rate_snapshot.dart';
 
@@ -90,9 +91,10 @@ class PigeonWatchBridge implements WatchBridge {
     WatchHeartRateSnapshot snapshot,
   ) => pigeon.WatchHeartRateSnapshot(
     sentAtMillis: snapshot.sentAt.millisecondsSinceEpoch,
-    source: snapshot.isSimulated
-        ? pigeon.WatchHeartRateSource.demo
-        : pigeon.WatchHeartRateSource.strap,
+    source: switch (snapshot.heartRateSource) {
+      HeartRateSource.strap => pigeon.WatchHeartRateSource.strap,
+      HeartRateSource.demo => pigeon.WatchHeartRateSource.demo,
+    },
     status: switch (snapshot.status) {
       WatchHeartRateNoStrap() => pigeon.WatchNoStrap(),
       WatchHeartRateWaiting() => pigeon.WatchWaiting(),

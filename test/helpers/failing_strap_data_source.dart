@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:pulselink/data/strap_data_source.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 
 /// What [FailingStrapDataSource] throws, so tests can check it's passed on.
@@ -62,7 +63,7 @@ class FailingStrapDataSource implements StrapDataSource {
   void emit(HeartRateSample sample) => _controller.add(sample);
 
   @override
-  bool get isSimulated => false;
+  HeartRateSource get heartRateSource => HeartRateSource.strap;
 
   @override
   Stream<HeartRateSample> get samples => _failing(_controller.stream);

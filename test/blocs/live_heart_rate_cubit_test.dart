@@ -13,6 +13,7 @@ import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_state.dart';
 import 'package:pulselink/data/strap_data_source.dart';
 import 'package:pulselink/domain/bluetooth_problem.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 
 import '../helpers/beats_per_minute.dart';
@@ -71,7 +72,7 @@ void main() {
         expect(states, [
           const LiveHeartRateState.connectionFailed(
             failure: StrapConnectionFailure.connectionLost(),
-            isSimulated: false,
+            heartRateSource: HeartRateSource.strap,
           ),
         ]);
 
@@ -88,7 +89,11 @@ void main() {
 
         unawaited(cubit.start());
         async.flushMicrotasks();
-        expect(states, [const LiveHeartRateState.waiting(isSimulated: false)]);
+        expect(states, [
+          const LiveHeartRateState.waiting(
+            heartRateSource: HeartRateSource.strap,
+          ),
+        ]);
         expect(source.startCount, 2);
       });
     });
@@ -105,13 +110,16 @@ void main() {
   group('LiveHeartRateCubit', () {
     test('starts out waiting, passing on whether the source is simulated', () {
       expect(
-        LiveHeartRateCubit(source: StubStrapDataSource(isSimulated: true))
-            .state,
-        const LiveHeartRateState.waiting(isSimulated: true),
+        LiveHeartRateCubit(
+          source: StubStrapDataSource(heartRateSource: HeartRateSource.demo),
+        ).state,
+        const LiveHeartRateState.waiting(heartRateSource: HeartRateSource.demo),
       );
       expect(
         LiveHeartRateCubit(source: StubStrapDataSource()).state,
-        const LiveHeartRateState.waiting(isSimulated: false),
+        const LiveHeartRateState.waiting(
+          heartRateSource: HeartRateSource.strap,
+        ),
       );
     });
 
@@ -153,7 +161,7 @@ void main() {
           expect: () => [
             LiveHeartRateState.connectionFailed(
               failure: failure,
-              isSimulated: false,
+              heartRateSource: HeartRateSource.strap,
             ),
           ],
         );
@@ -193,7 +201,9 @@ void main() {
         },
         expect: () => [
           const LiveHeartRateState.noStrap(),
-          const LiveHeartRateState.waiting(isSimulated: false),
+          const LiveHeartRateState.waiting(
+            heartRateSource: HeartRateSource.strap,
+          ),
           isA<LiveHeartRateReading>(),
         ],
       );
@@ -215,9 +225,11 @@ void main() {
         expect: () => [
           const LiveHeartRateState.connectionFailed(
             failure: StrapConnectionFailure.bluetooth(BluetoothProblem.off),
-            isSimulated: false,
+            heartRateSource: HeartRateSource.strap,
           ),
-          const LiveHeartRateState.waiting(isSimulated: false),
+          const LiveHeartRateState.waiting(
+            heartRateSource: HeartRateSource.strap,
+          ),
           isA<LiveHeartRateReading>(),
         ],
         verify: (_) => expect(source.startCount, 2),
@@ -303,12 +315,12 @@ void main() {
           LiveHeartRateState.reading(
             sample: first,
             isStale: false,
-            isSimulated: false,
+            heartRateSource: HeartRateSource.strap,
           ),
           LiveHeartRateState.reading(
             sample: second,
             isStale: false,
-            isSimulated: false,
+            heartRateSource: HeartRateSource.strap,
           ),
         ]);
       });
@@ -331,7 +343,7 @@ void main() {
           LiveHeartRateState.reading(
             sample: sample,
             isStale: true,
-            isSimulated: false,
+            heartRateSource: HeartRateSource.strap,
           ),
         );
         expect(states, hasLength(2));
@@ -431,7 +443,7 @@ void main() {
             LiveHeartRateState.reading(
               sample: sample,
               isStale: false,
-              isSimulated: false,
+              heartRateSource: HeartRateSource.strap,
             ),
           );
         });
@@ -514,7 +526,12 @@ void main() {
 
       // Long enough for any stale timer started during close to fire.
       await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(cubit.state, const LiveHeartRateState.waiting(isSimulated: false));
+      expect(
+        cubit.state,
+        const LiveHeartRateState.waiting(
+          heartRateSource: HeartRateSource.strap,
+        ),
+      );
     });
 
     group('close still finishes when', () {
@@ -554,7 +571,9 @@ void main() {
           unawaited(cubit.restart());
           async.flushMicrotasks();
           expect(states, [
-            const LiveHeartRateState.waiting(isSimulated: false),
+            const LiveHeartRateState.waiting(
+              heartRateSource: HeartRateSource.strap,
+            ),
           ]);
           expect(source.startCount, 2);
 
@@ -587,10 +606,12 @@ void main() {
           unawaited(cubit.restart());
           async.flushMicrotasks();
           expect(states, [
-            const LiveHeartRateState.waiting(isSimulated: false),
+            const LiveHeartRateState.waiting(
+              heartRateSource: HeartRateSource.strap,
+            ),
             const LiveHeartRateState.connectionFailed(
               failure: StrapConnectionFailure.strapUnreachable(),
-              isSimulated: false,
+              heartRateSource: HeartRateSource.strap,
             ),
           ]);
         });
@@ -616,31 +637,35 @@ void main() {
     });
   });
 
-  group('LiveHeartRateState.isSimulated', () {
-    test('is never true with no strap', () {
-      expect(const LiveHeartRateState.noStrap().isSimulated, isFalse);
+  group('LiveHeartRateState.heartRateSource', () {
+    test('is a strap with no strap picked, never demo', () {
+      expect(
+        const LiveHeartRateState.noStrap().heartRateSource,
+        HeartRateSource.strap,
+      );
     });
 
     test("is each other state's own value", () {
-      for (final isSimulated in [true, false]) {
+      for (final heartRateSource in HeartRateSource.values) {
         expect(
-          LiveHeartRateState.waiting(isSimulated: isSimulated).isSimulated,
-          isSimulated,
+          LiveHeartRateState.waiting(heartRateSource: heartRateSource)
+              .heartRateSource,
+          heartRateSource,
         );
         expect(
           LiveHeartRateState.connectionFailed(
             failure: const StrapConnectionFailure.strapUnreachable(),
-            isSimulated: isSimulated,
-          ).isSimulated,
-          isSimulated,
+            heartRateSource: heartRateSource,
+          ).heartRateSource,
+          heartRateSource,
         );
         expect(
           LiveHeartRateState.reading(
             sample: _sampleAt(_start),
             isStale: false,
-            isSimulated: isSimulated,
-          ).isSimulated,
-          isSimulated,
+            heartRateSource: heartRateSource,
+          ).heartRateSource,
+          heartRateSource,
         );
       }
     });

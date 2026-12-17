@@ -391,7 +391,7 @@ shown.
 | --- | --- | --- | --- | --- |
 | Format | | | | `version`: 1, `kind`: `"heartRateSnapshot"` |
 | Sent | `sentAt: DateTime` | `sentAtMillis: int` | `sentAt: Date` | `sentAt`: seconds since 1970, a Double |
-| Source | `isSimulated: bool` | `source: WatchHeartRateSource` (demo, strap) | `source: HeartRateSource` | `source`: `"demo"` or `"strap"` |
+| Source | `heartRateSource: HeartRateSource` (strap, demo) | `source: WatchHeartRateSource` (demo, strap) | `source: HeartRateSource` | `source`: `"demo"` or `"strap"` |
 | Status | `WatchHeartRateStatus`: noStrap, waiting, receiving, failed with a `StrapConnectionFailure` | `WatchNoStrap`, `WatchWaiting`, `WatchReceiving`, `WatchFailed(WatchStrapFailure)` | `HeartRateStatus`: `.noStrap`, `.waiting`, `.receiving`, `.failed(StrapConnectionFailure)` | `status`: `"noStrap"`, `"waiting"`, `"receiving"` or `"failed"`, plus `failure` when failed |
 | Latest reading | `HeartRateSample?`: measured with bpm, timestamp, skin contact and RR intervals, or unavailable with a reason | `WatchMeasuredReading(beatsPerMinute, measuredAtMillis)` or `WatchUnavailableReading(reason, measuredAtMillis)`; skin contact and RR intervals stay on the phone | `HeartRateReading?`: `.measured(BeatsPerMinute, measuredAt:)` or `.unavailable(reason, measuredAt:)` | `latestReading`: absent before the first, otherwise `kind`, `bpm` or `reason`, and `measuredAt` |
 

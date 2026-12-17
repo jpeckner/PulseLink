@@ -4,6 +4,7 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 
 part 'live_heart_rate_state.freezed.dart';
@@ -16,31 +17,31 @@ sealed class LiveHeartRateState with _$LiveHeartRateState {
   const factory noStrap() = LiveHeartRateNoStrap;
 
   /// No sample has arrived yet.
-  const factory waiting({required bool isSimulated}) = LiveHeartRateWaiting;
+  const factory waiting({required HeartRateSource heartRateSource}) =
+      LiveHeartRateWaiting;
 
   /// The latest sample. [isStale] is true once it's older than the stale
   /// threshold, and the UI must then not present it as current.
   const factory reading({
     required HeartRateSample sample,
     required bool isStale,
-    required bool isSimulated,
+    required HeartRateSource heartRateSource,
   }) = LiveHeartRateReading;
 
   /// The source couldn't start, for the reason in [failure]. No samples will
   /// arrive until it's started again.
   const factory connectionFailed({
     required StrapConnectionFailure failure,
-    required bool isSimulated,
+    required HeartRateSource heartRateSource,
   }) = LiveHeartRateConnectionFailed;
 
   const new _();
 
-  /// Whether the heart rate comes from demo data rather than a strap. Never
-  /// with no strap picked.
-  bool get isSimulated => switch (this) {
-    LiveHeartRateNoStrap() => false,
-    LiveHeartRateWaiting(:final isSimulated) ||
-    LiveHeartRateReading(:final isSimulated) ||
-    LiveHeartRateConnectionFailed(:final isSimulated) => isSimulated,
+  /// Where the heart rate comes from: never demo data with no strap picked.
+  HeartRateSource get heartRateSource => switch (this) {
+    LiveHeartRateNoStrap() => HeartRateSource.strap,
+    LiveHeartRateWaiting(:final heartRateSource) ||
+    LiveHeartRateReading(:final heartRateSource) ||
+    LiveHeartRateConnectionFailed(:final heartRateSource) => heartRateSource,
   };
 }

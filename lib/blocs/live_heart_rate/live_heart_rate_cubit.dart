@@ -21,7 +21,9 @@ class LiveHeartRateCubit extends Cubit<LiveHeartRateState> {
     required StrapDataSource source,
     this.staleAfter = const Duration(seconds: 10),
   }) : _source = source,
-       super(LiveHeartRateState.waiting(isSimulated: source.isSimulated));
+       super(
+         LiveHeartRateState.waiting(heartRateSource: source.heartRateSource),
+       );
 
   final Duration staleAfter;
 
@@ -41,7 +43,9 @@ class LiveHeartRateCubit extends Cubit<LiveHeartRateState> {
     }
     switch (state) {
       case LiveHeartRateConnectionFailed() || LiveHeartRateNoStrap():
-        emit(LiveHeartRateState.waiting(isSimulated: _source.isSimulated));
+        emit(
+          LiveHeartRateState.waiting(heartRateSource: _source.heartRateSource),
+        );
       case LiveHeartRateWaiting() || LiveHeartRateReading():
         // Already showing what's arrived so far.
         break;
@@ -67,7 +71,7 @@ class LiveHeartRateCubit extends Cubit<LiveHeartRateState> {
         emit(
           LiveHeartRateState.connectionFailed(
             failure: failure,
-            isSimulated: _source.isSimulated,
+            heartRateSource: _source.heartRateSource,
           ),
         );
       case StrapDataSourceNoStrap():
@@ -86,7 +90,7 @@ class LiveHeartRateCubit extends Cubit<LiveHeartRateState> {
     }
     _staleTimer?.cancel();
     _staleTimer = null;
-    emit(LiveHeartRateState.waiting(isSimulated: _source.isSimulated));
+    emit(LiveHeartRateState.waiting(heartRateSource: _source.heartRateSource));
     await start();
   }
 
@@ -99,7 +103,7 @@ class LiveHeartRateCubit extends Cubit<LiveHeartRateState> {
     emit(
       LiveHeartRateState.connectionFailed(
         failure: failure,
-        isSimulated: _source.isSimulated,
+        heartRateSource: _source.heartRateSource,
       ),
     );
   }
@@ -117,7 +121,7 @@ class LiveHeartRateCubit extends Cubit<LiveHeartRateState> {
       LiveHeartRateState.reading(
         sample: sample,
         isStale: isStale,
-        isSimulated: _source.isSimulated,
+        heartRateSource: _source.heartRateSource,
       ),
     );
 

@@ -15,6 +15,7 @@ import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/bluetooth_problem.dart';
 import 'package:pulselink/domain/heart_rate_measurement_parser.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 
 import '../../helpers/discovered_strap.dart';
@@ -64,7 +65,7 @@ void main() {
     });
 
     test('is not simulated', () {
-      expect(source.isSimulated, isFalse);
+      expect(source.heartRateSource, HeartRateSource.strap);
     });
 
     test('connects to its strap, then parses each measurement, stamped with '

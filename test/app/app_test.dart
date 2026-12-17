@@ -12,6 +12,7 @@ import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/ui/debug/debug_override_buttons.dart';
 
 import '../helpers/beats_per_minute.dart';
@@ -25,7 +26,7 @@ void main() {
     testWidgets('shows live samples from the cubit it is given', (
       tester,
     ) async {
-      final source = StubStrapDataSource(isSimulated: true);
+      final source = StubStrapDataSource(heartRateSource: HeartRateSource.demo);
       final cubit = LiveHeartRateCubit(source: source);
       final batteryCubit = StrapBatteryCubit(source: source);
       unawaited(cubit.start());
@@ -93,7 +94,7 @@ void main() {
     testWidgets('debug wiring: long-press reveals the override buttons, '
         'which rewrite samples, and hiding them restores them', (tester) async {
       // Wired the way main() does in debug and profile builds.
-      final source = StubStrapDataSource(isSimulated: true);
+      final source = StubStrapDataSource(heartRateSource: HeartRateSource.demo);
       final overrideSource = DebugOverrideStrapDataSource(source);
       final overrideCubit = DebugOverrideCubit(source: overrideSource);
       final cubit = LiveHeartRateCubit(source: overrideSource);

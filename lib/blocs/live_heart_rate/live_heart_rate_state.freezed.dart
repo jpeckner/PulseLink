@@ -126,13 +126,13 @@ return connectionFailed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  noStrap,TResult Function( bool isSimulated)?  waiting,TResult Function( HeartRateSample sample,  bool isStale,  bool isSimulated)?  reading,TResult Function( StrapConnectionFailure failure,  bool isSimulated)?  connectionFailed,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  noStrap,TResult Function( HeartRateSource heartRateSource)?  waiting,TResult Function( HeartRateSample sample,  bool isStale,  HeartRateSource heartRateSource)?  reading,TResult Function( StrapConnectionFailure failure,  HeartRateSource heartRateSource)?  connectionFailed,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case LiveHeartRateNoStrap() when noStrap != null:
 return noStrap();case LiveHeartRateWaiting() when waiting != null:
-return waiting(_that.isSimulated);case LiveHeartRateReading() when reading != null:
-return reading(_that.sample,_that.isStale,_that.isSimulated);case LiveHeartRateConnectionFailed() when connectionFailed != null:
-return connectionFailed(_that.failure,_that.isSimulated);case _:
+return waiting(_that.heartRateSource);case LiveHeartRateReading() when reading != null:
+return reading(_that.sample,_that.isStale,_that.heartRateSource);case LiveHeartRateConnectionFailed() when connectionFailed != null:
+return connectionFailed(_that.failure,_that.heartRateSource);case _:
   return orElse();
 
 }
@@ -150,13 +150,13 @@ return connectionFailed(_that.failure,_that.isSimulated);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  noStrap,required TResult Function( bool isSimulated)  waiting,required TResult Function( HeartRateSample sample,  bool isStale,  bool isSimulated)  reading,required TResult Function( StrapConnectionFailure failure,  bool isSimulated)  connectionFailed,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  noStrap,required TResult Function( HeartRateSource heartRateSource)  waiting,required TResult Function( HeartRateSample sample,  bool isStale,  HeartRateSource heartRateSource)  reading,required TResult Function( StrapConnectionFailure failure,  HeartRateSource heartRateSource)  connectionFailed,}) {final _that = this;
 switch (_that) {
 case LiveHeartRateNoStrap():
 return noStrap();case LiveHeartRateWaiting():
-return waiting(_that.isSimulated);case LiveHeartRateReading():
-return reading(_that.sample,_that.isStale,_that.isSimulated);case LiveHeartRateConnectionFailed():
-return connectionFailed(_that.failure,_that.isSimulated);}
+return waiting(_that.heartRateSource);case LiveHeartRateReading():
+return reading(_that.sample,_that.isStale,_that.heartRateSource);case LiveHeartRateConnectionFailed():
+return connectionFailed(_that.failure,_that.heartRateSource);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -170,13 +170,13 @@ return connectionFailed(_that.failure,_that.isSimulated);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  noStrap,TResult? Function( bool isSimulated)?  waiting,TResult? Function( HeartRateSample sample,  bool isStale,  bool isSimulated)?  reading,TResult? Function( StrapConnectionFailure failure,  bool isSimulated)?  connectionFailed,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  noStrap,TResult? Function( HeartRateSource heartRateSource)?  waiting,TResult? Function( HeartRateSample sample,  bool isStale,  HeartRateSource heartRateSource)?  reading,TResult? Function( StrapConnectionFailure failure,  HeartRateSource heartRateSource)?  connectionFailed,}) {final _that = this;
 switch (_that) {
 case LiveHeartRateNoStrap() when noStrap != null:
 return noStrap();case LiveHeartRateWaiting() when waiting != null:
-return waiting(_that.isSimulated);case LiveHeartRateReading() when reading != null:
-return reading(_that.sample,_that.isStale,_that.isSimulated);case LiveHeartRateConnectionFailed() when connectionFailed != null:
-return connectionFailed(_that.failure,_that.isSimulated);case _:
+return waiting(_that.heartRateSource);case LiveHeartRateReading() when reading != null:
+return reading(_that.sample,_that.isStale,_that.heartRateSource);case LiveHeartRateConnectionFailed() when connectionFailed != null:
+return connectionFailed(_that.failure,_that.heartRateSource);case _:
   return null;
 
 }
@@ -220,10 +220,10 @@ String toString() {
 
 
 class LiveHeartRateWaiting extends LiveHeartRateState {
-  const LiveHeartRateWaiting({required this.isSimulated}): super._();
+  const LiveHeartRateWaiting({required this.heartRateSource}): super._();
   
 
- final  bool isSimulated;
+ final  HeartRateSource heartRateSource;
 
 /// Create a copy of LiveHeartRateState
 /// with the given fields replaced by the non-null parameter values.
@@ -235,18 +235,18 @@ $LiveHeartRateWaitingCopyWith<LiveHeartRateWaiting> get copyWith => _$LiveHeartR
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is LiveHeartRateWaiting&&(identical(other.isSimulated, isSimulated) || other.isSimulated == isSimulated));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LiveHeartRateWaiting&&(identical(other.heartRateSource, heartRateSource) || other.heartRateSource == heartRateSource));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,isSimulated);
+    return Object.hash(runtimeType,heartRateSource);
 }
 
 @override
 String toString() {
-    return 'LiveHeartRateState.waiting(isSimulated: $isSimulated)';
+    return 'LiveHeartRateState.waiting(heartRateSource: $heartRateSource)';
 }
 
 
@@ -257,7 +257,7 @@ abstract mixin class $LiveHeartRateWaitingCopyWith<$Res> implements $LiveHeartRa
   factory $LiveHeartRateWaitingCopyWith(LiveHeartRateWaiting value, $Res Function(LiveHeartRateWaiting) _then) = _$LiveHeartRateWaitingCopyWithImpl;
 @useResult
 $Res call({
- bool isSimulated
+ HeartRateSource heartRateSource
 });
 
 
@@ -274,10 +274,10 @@ class _$LiveHeartRateWaitingCopyWithImpl<$Res>
 
 /// Create a copy of LiveHeartRateState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? isSimulated = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? heartRateSource = null,}) {
   return _then(LiveHeartRateWaiting(
-isSimulated: null == isSimulated ? _self.isSimulated : isSimulated // ignore: cast_nullable_to_non_nullable
-as bool,
+heartRateSource: null == heartRateSource ? _self.heartRateSource : heartRateSource // ignore: cast_nullable_to_non_nullable
+as HeartRateSource,
   ));
 }
 
@@ -288,12 +288,12 @@ as bool,
 
 
 class LiveHeartRateReading extends LiveHeartRateState {
-  const LiveHeartRateReading({required this.sample, required this.isStale, required this.isSimulated}): super._();
+  const LiveHeartRateReading({required this.sample, required this.isStale, required this.heartRateSource}): super._();
   
 
  final  HeartRateSample sample;
  final  bool isStale;
- final  bool isSimulated;
+ final  HeartRateSource heartRateSource;
 
 /// Create a copy of LiveHeartRateState
 /// with the given fields replaced by the non-null parameter values.
@@ -305,18 +305,18 @@ $LiveHeartRateReadingCopyWith<LiveHeartRateReading> get copyWith => _$LiveHeartR
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is LiveHeartRateReading&&(identical(other.sample, sample) || other.sample == sample)&&(identical(other.isStale, isStale) || other.isStale == isStale)&&(identical(other.isSimulated, isSimulated) || other.isSimulated == isSimulated));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LiveHeartRateReading&&(identical(other.sample, sample) || other.sample == sample)&&(identical(other.isStale, isStale) || other.isStale == isStale)&&(identical(other.heartRateSource, heartRateSource) || other.heartRateSource == heartRateSource));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,sample,isStale,isSimulated);
+    return Object.hash(runtimeType,sample,isStale,heartRateSource);
 }
 
 @override
 String toString() {
-    return 'LiveHeartRateState.reading(sample: $sample, isStale: $isStale, isSimulated: $isSimulated)';
+    return 'LiveHeartRateState.reading(sample: $sample, isStale: $isStale, heartRateSource: $heartRateSource)';
 }
 
 
@@ -327,7 +327,7 @@ abstract mixin class $LiveHeartRateReadingCopyWith<$Res> implements $LiveHeartRa
   factory $LiveHeartRateReadingCopyWith(LiveHeartRateReading value, $Res Function(LiveHeartRateReading) _then) = _$LiveHeartRateReadingCopyWithImpl;
 @useResult
 $Res call({
- HeartRateSample sample, bool isStale, bool isSimulated
+ HeartRateSample sample, bool isStale, HeartRateSource heartRateSource
 });
 
 
@@ -344,12 +344,12 @@ class _$LiveHeartRateReadingCopyWithImpl<$Res>
 
 /// Create a copy of LiveHeartRateState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? sample = null,Object? isStale = null,Object? isSimulated = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? sample = null,Object? isStale = null,Object? heartRateSource = null,}) {
   return _then(LiveHeartRateReading(
 sample: null == sample ? _self.sample : sample // ignore: cast_nullable_to_non_nullable
 as HeartRateSample,isStale: null == isStale ? _self.isStale : isStale // ignore: cast_nullable_to_non_nullable
-as bool,isSimulated: null == isSimulated ? _self.isSimulated : isSimulated // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,heartRateSource: null == heartRateSource ? _self.heartRateSource : heartRateSource // ignore: cast_nullable_to_non_nullable
+as HeartRateSource,
   ));
 }
 
@@ -369,11 +369,11 @@ $HeartRateSampleCopyWith<$Res> get sample {
 
 
 class LiveHeartRateConnectionFailed extends LiveHeartRateState {
-  const LiveHeartRateConnectionFailed({required this.failure, required this.isSimulated}): super._();
+  const LiveHeartRateConnectionFailed({required this.failure, required this.heartRateSource}): super._();
   
 
  final  StrapConnectionFailure failure;
- final  bool isSimulated;
+ final  HeartRateSource heartRateSource;
 
 /// Create a copy of LiveHeartRateState
 /// with the given fields replaced by the non-null parameter values.
@@ -385,18 +385,18 @@ $LiveHeartRateConnectionFailedCopyWith<LiveHeartRateConnectionFailed> get copyWi
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is LiveHeartRateConnectionFailed&&(identical(other.failure, failure) || other.failure == failure)&&(identical(other.isSimulated, isSimulated) || other.isSimulated == isSimulated));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LiveHeartRateConnectionFailed&&(identical(other.failure, failure) || other.failure == failure)&&(identical(other.heartRateSource, heartRateSource) || other.heartRateSource == heartRateSource));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,failure,isSimulated);
+    return Object.hash(runtimeType,failure,heartRateSource);
 }
 
 @override
 String toString() {
-    return 'LiveHeartRateState.connectionFailed(failure: $failure, isSimulated: $isSimulated)';
+    return 'LiveHeartRateState.connectionFailed(failure: $failure, heartRateSource: $heartRateSource)';
 }
 
 
@@ -407,7 +407,7 @@ abstract mixin class $LiveHeartRateConnectionFailedCopyWith<$Res> implements $Li
   factory $LiveHeartRateConnectionFailedCopyWith(LiveHeartRateConnectionFailed value, $Res Function(LiveHeartRateConnectionFailed) _then) = _$LiveHeartRateConnectionFailedCopyWithImpl;
 @useResult
 $Res call({
- StrapConnectionFailure failure, bool isSimulated
+ StrapConnectionFailure failure, HeartRateSource heartRateSource
 });
 
 
@@ -424,11 +424,11 @@ class _$LiveHeartRateConnectionFailedCopyWithImpl<$Res>
 
 /// Create a copy of LiveHeartRateState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? failure = null,Object? isSimulated = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? failure = null,Object? heartRateSource = null,}) {
   return _then(LiveHeartRateConnectionFailed(
 failure: null == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
-as StrapConnectionFailure,isSimulated: null == isSimulated ? _self.isSimulated : isSimulated // ignore: cast_nullable_to_non_nullable
-as bool,
+as StrapConnectionFailure,heartRateSource: null == heartRateSource ? _self.heartRateSource : heartRateSource // ignore: cast_nullable_to_non_nullable
+as HeartRateSource,
   ));
 }
 

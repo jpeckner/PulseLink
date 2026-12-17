@@ -13,6 +13,7 @@ import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/data/debug/fake_strap_data_source.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
 import 'package:pulselink/data/switchable_strap_data_source.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/ui/debug/debug_override_buttons.dart';
 
 /// The debug and profile app: the release app (see `releaseApp`), plus
@@ -50,11 +51,10 @@ Widget debugApp(AppPlatform platform) {
       heartRate: cubit,
       // Not awaited, as for picking a strap. Real data means no strap until
       // one is picked, as at launch.
-      onToggleDemoData: () => unawaited(
-        source.isSimulated
-            ? selection.clear()
-            : selection.use(FakeStrapDataSource()),
-      ),
+      onToggleDemoData: () => unawaited(switch (source.heartRateSource) {
+        HeartRateSource.strap => selection.use(FakeStrapDataSource()),
+        HeartRateSource.demo => selection.clear(),
+      }),
     ),
     onTitleLongPress: overrideCubit.toggleVisibility,
   );

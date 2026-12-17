@@ -10,6 +10,7 @@ import 'package:pulselink/blocs/live_heart_rate/strap_selection.dart';
 import 'package:pulselink/data/ble/ble_api.pigeon.dart';
 import 'package:pulselink/data/ble/ble_strap_data_source.dart';
 import 'package:pulselink/data/switchable_strap_data_source.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_ble_identifier.dart';
 
 import '../helpers/discovered_strap.dart';
@@ -26,7 +27,7 @@ void main() {
     late StrapSelection selection;
 
     setUp(() async {
-      demo = StubStrapDataSource(isSimulated: true);
+      demo = StubStrapDataSource(heartRateSource: HeartRateSource.demo);
       strap = StubStrapDataSource();
       source = SwitchableStrapDataSource(demo);
       cubit = LiveHeartRateCubit(source: source);
@@ -53,18 +54,26 @@ void main() {
       expect(created, [strapIdOf('strap-1')]);
       expect(demo.isDisposed, isTrue);
       expect(strap.startCount, 1);
-      expect(cubit.state, const LiveHeartRateState.waiting(isSimulated: false));
+      expect(
+        cubit.state,
+        const LiveHeartRateState.waiting(
+          heartRateSource: HeartRateSource.strap,
+        ),
+      );
     });
 
     test('use switches to the source it is given and starts it, as for '
         'demo data', () async {
-      final other = StubStrapDataSource(isSimulated: true);
+      final other = StubStrapDataSource(heartRateSource: HeartRateSource.demo);
       addTearDown(other.dispose);
       await selection.use(other);
       expect(created, isEmpty);
       expect(demo.isDisposed, isTrue);
       expect(other.startCount, 1);
-      expect(cubit.state, const LiveHeartRateState.waiting(isSimulated: true));
+      expect(
+        cubit.state,
+        const LiveHeartRateState.waiting(heartRateSource: HeartRateSource.demo),
+      );
     });
 
     test('clear goes back to no strap, disposing the current source', () async {
@@ -82,7 +91,12 @@ void main() {
         throwsA(same(failure)),
       );
       expect(strap.startCount, 1);
-      expect(cubit.state, const LiveHeartRateState.waiting(isSimulated: false));
+      expect(
+        cubit.state,
+        const LiveHeartRateState.waiting(
+          heartRateSource: HeartRateSource.strap,
+        ),
+      );
     });
   });
 
@@ -129,7 +143,7 @@ void main() {
             MockStreamHandler.inline(onListen: (_, _) {}),
           );
         final source = SwitchableStrapDataSource(
-          StubStrapDataSource(isSimulated: true),
+          StubStrapDataSource(heartRateSource: HeartRateSource.demo),
         );
         final cubit = LiveHeartRateCubit(source: source);
         await cubit.start();
@@ -149,7 +163,9 @@ void main() {
         ]);
         expect(
           cubit.state,
-          const LiveHeartRateState.waiting(isSimulated: false),
+          const LiveHeartRateState.waiting(
+            heartRateSource: HeartRateSource.strap,
+          ),
         );
 
         await cubit.close();

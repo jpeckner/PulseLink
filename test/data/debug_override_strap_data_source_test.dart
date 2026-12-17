@@ -8,6 +8,7 @@ import 'package:pulselink/data/strap_data_source.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/bluetooth_problem.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 
 import '../helpers/beats_per_minute.dart';
@@ -159,7 +160,7 @@ void main() {
     late List<HeartRateSample> received;
 
     setUp(() {
-      inner = StubStrapDataSource(isSimulated: true);
+      inner = StubStrapDataSource(heartRateSource: HeartRateSource.demo);
       source = DebugOverrideStrapDataSource(inner);
       received = [];
       source.samples.listen(received.add);
@@ -338,11 +339,11 @@ void main() {
       expect(received, [_measured(SkinContact.detected)]);
     });
 
-    test('passes through isSimulated, start, stop and dispose', () async {
-      expect(source.isSimulated, isTrue);
+    test('passes through heartRateSource, start, stop and dispose', () async {
+      expect(source.heartRateSource, HeartRateSource.demo);
       expect(
-        DebugOverrideStrapDataSource(StubStrapDataSource()).isSimulated,
-        isFalse,
+        DebugOverrideStrapDataSource(StubStrapDataSource()).heartRateSource,
+        HeartRateSource.strap,
       );
 
       expect(await source.start(), const StrapDataSourceStartResult.started());

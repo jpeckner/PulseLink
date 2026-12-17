@@ -14,6 +14,7 @@ import 'package:pulselink/domain/app_version.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/discovered_strap.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 import 'package:pulselink/l10n/l10n.dart';
 import 'package:pulselink/ui/widgets/app_version_label.dart';
@@ -89,7 +90,10 @@ class LiveHeartRateScreen extends StatelessWidget {
               // returns; connecting reports through the cubit's state.
               onPressed: () => unawaited(_findStrap(context)),
             ),
-            if (state.isSimulated) const _DemoBadge(),
+            ...switch (state.heartRateSource) {
+              HeartRateSource.strap => const <Widget>[],
+              HeartRateSource.demo => const [_DemoBadge()],
+            },
           ],
         ),
         body: SafeArea(
