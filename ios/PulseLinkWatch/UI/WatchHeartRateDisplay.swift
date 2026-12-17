@@ -25,10 +25,6 @@ struct WatchHeartRateDisplay: Equatable {
     /// What's going on, under the number.
     let status: WatchStatus
 
-    /// Where the phone's heart rate comes from, or nil before the first
-    /// snapshot.
-    let source: HeartRateSource?
-
     /// True shows "iPhone not reachable" over the rest: the iPhone has been
     /// unreachable for at least `unreachableGrace`.
     let showsPhoneNotReachable: Bool
@@ -47,11 +43,8 @@ struct WatchHeartRateDisplay: Equatable {
         guard let snapshot else {
             readout = .none
             status = .noSnapshotYet
-            source = nil
             return
         }
-
-        source = snapshot.source
 
         let reading = snapshot.latestReading
         let isStale = reading.map { Self.isStale(reading: $0, now: now) } ?? false

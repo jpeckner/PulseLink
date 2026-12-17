@@ -24,6 +24,7 @@ class PulseLinkApp extends StatelessWidget {
     required this.onStrapSelected,
     required this.appVersion,
     this.debugControls,
+    this.debugBadge,
     this.onTitleLongPress,
     super.key,
   });
@@ -49,6 +50,10 @@ class PulseLinkApp extends StatelessWidget {
 
   /// Debug tooling for the live screen. Only supplied in non-release builds.
   final Widget? debugControls;
+
+  /// Shown in the live screen's app bar, such as the demo badge. Only
+  /// supplied in non-release builds.
+  final Widget? debugBadge;
   final VoidCallback? onTitleLongPress;
 
   @override
@@ -68,6 +73,7 @@ class PulseLinkApp extends StatelessWidget {
         onStrapSelected: onStrapSelected,
         appVersion: appVersion,
         debugControls: debugControls,
+        debugBadge: debugBadge,
         onTitleLongPress: onTitleLongPress,
       ),
     );

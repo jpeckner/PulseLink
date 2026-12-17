@@ -62,9 +62,6 @@ class FailingStrapDataSource implements StrapDataSource {
   void emit(HeartRateSample sample) => _controller.add(sample);
 
   @override
-  bool get isSimulated => false;
-
-  @override
   Stream<HeartRateSample> get samples => _failing(_controller.stream);
 
   @override

@@ -30,7 +30,7 @@ void main() {
     late List<BatteryLevel?> levels;
 
     setUp(() {
-      demo = StubStrapDataSource(isSimulated: true);
+      demo = StubStrapDataSource();
       strap = StubStrapDataSource();
       source = SwitchableStrapDataSource(demo);
       levels = [];
@@ -68,7 +68,7 @@ void main() {
     late List<StrapConnectionFailure> lost;
 
     setUp(() {
-      demo = StubStrapDataSource(isSimulated: true);
+      demo = StubStrapDataSource();
       strap = StubStrapDataSource();
       source = SwitchableStrapDataSource(demo);
       lost = [];
@@ -99,7 +99,7 @@ void main() {
     late List<HeartRateSample> samples;
 
     setUp(() {
-      demo = StubStrapDataSource(isSimulated: true);
+      demo = StubStrapDataSource();
       strap = StubStrapDataSource();
       source = SwitchableStrapDataSource(demo);
       samples = [];
@@ -108,9 +108,8 @@ void main() {
 
     tearDown(() => source.dispose());
 
-    test('passes on the initial source: its samples, whether it is '
-        'simulated, and starting and stopping', () async {
-      expect(source.isSimulated, isTrue);
+    test('passes on the initial source: its samples, and starting and '
+        'stopping', () async {
       expect(await source.start(), const StrapDataSourceStartResult.started());
       expect(demo.startCount, 1);
 
@@ -126,7 +125,6 @@ void main() {
       test('passes on the new source from then on, and disposes the old '
           'one', () async {
         await source.switchTo(strap);
-        expect(source.isSimulated, isFalse);
         expect(demo.isDisposed, isTrue);
         expect(demo.hasListener, isFalse);
 
@@ -159,7 +157,6 @@ void main() {
         final failure = Exception('dispose failed');
         demo.disposeError = failure;
         await expectLater(source.switchTo(strap), throwsA(same(failure)));
-        expect(source.isSimulated, isFalse);
         strap.emit(_sample(80));
         await _delivered();
         expect(samples.map(_beatsPerMinute), [80]);
@@ -216,9 +213,7 @@ void main() {
 
     tearDown(() => source.dispose());
 
-    test('reports no strap until a source is switched to, and is not '
-        'simulated', () async {
-      expect(source.isSimulated, isFalse);
+    test('reports no strap until a source is switched to', () async {
       expect(await source.start(), const StrapDataSourceStartResult.noStrap());
     });
 
@@ -252,18 +247,16 @@ void main() {
 
     test('clearing goes back to no source, disposing the current one, and '
         'stops passing it on', () async {
-      final demo = StubStrapDataSource(isSimulated: true);
+      final demo = StubStrapDataSource();
       final samples = <HeartRateSample>[];
       final levels = <BatteryLevel?>[];
       source.samples.listen(samples.add);
       source.batteryLevel.listen(levels.add);
       await source.switchTo(demo);
-      expect(source.isSimulated, isTrue);
 
       await source.clear();
       expect(demo.isDisposed, isTrue);
       expect(demo.hasListener, isFalse);
-      expect(source.isSimulated, isFalse);
       expect(await source.start(), const StrapDataSourceStartResult.noStrap());
       expect(samples, isEmpty);
       expect(levels.last, isNull);

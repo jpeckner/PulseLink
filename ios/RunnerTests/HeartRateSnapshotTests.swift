@@ -22,7 +22,6 @@ private func validDictionary() -> [String: Any] {
         "version": 1,
         "kind": "heartRateSnapshot",
         "sentAt": 1_794_000_010.0,
-        "source": "strap",
         "status": "receiving",
         "latestReading": [
             "kind": "measured",
@@ -53,7 +52,6 @@ struct HeartRateSnapshotEncodingTests {
             snapshot
                 == HeartRateSnapshot(
                     sentAt: sentAt,
-                    source: .strap,
                     status: .receiving,
                     latestReading: .measured(try bpm(value: 72), measuredAt: measuredAt)
                 )
@@ -64,7 +62,6 @@ struct HeartRateSnapshotEncodingTests {
     func encodesTheDocumentedFormat() throws {
         let snapshot = HeartRateSnapshot(
             sentAt: sentAt,
-            source: .strap,
             status: .failed(.connectionLost),
             latestReading: .unavailable(.noSkinContact, measuredAt: measuredAt)
         )
@@ -74,7 +71,7 @@ struct HeartRateSnapshotEncodingTests {
         #expect(dictionary["version"] as? Int == 1)
         #expect(dictionary["kind"] as? String == "heartRateSnapshot")
         #expect(dictionary["sentAt"] as? Double == 1_794_000_010)
-        #expect(dictionary["source"] as? String == "strap")
+        #expect(dictionary["source"] == nil)
         #expect(dictionary["status"] as? String == "failed")
         #expect(dictionary["failure"] as? String == "connectionLost")
         let reading = try #require(dictionary["latestReading"] as? [String: Any])
@@ -88,7 +85,6 @@ struct HeartRateSnapshotEncodingTests {
     func leavesOutAMissingReadingAndFailure() {
         let snapshot = HeartRateSnapshot(
             sentAt: sentAt,
-            source: .demo,
             status: .waiting,
             latestReading: nil
         )
@@ -114,20 +110,7 @@ struct HeartRateSnapshotEncodingTests {
     func roundTripsEachStatus(status: HeartRateStatus) {
         let snapshot = HeartRateSnapshot(
             sentAt: sentAt,
-            source: .strap,
             status: status,
-            latestReading: nil
-        )
-
-        #expect(HeartRateSnapshot(dictionary: snapshot.dictionary) == snapshot)
-    }
-
-    @Test(arguments: [HeartRateSource.demo, .strap])
-    func roundTripsEachSource(source: HeartRateSource) {
-        let snapshot = HeartRateSnapshot(
-            sentAt: sentAt,
-            source: source,
-            status: .receiving,
             latestReading: nil
         )
 
@@ -142,7 +125,6 @@ struct HeartRateSnapshotEncodingTests {
     func roundTripsEachUnavailableReason(reason: HeartRateUnavailableReason) {
         let snapshot = HeartRateSnapshot(
             sentAt: sentAt,
-            source: .strap,
             status: .receiving,
             latestReading: .unavailable(reason, measuredAt: measuredAt)
         )
@@ -154,7 +136,6 @@ struct HeartRateSnapshotEncodingTests {
     func roundTripsMeasuredReadings(value: Int) throws {
         let snapshot = HeartRateSnapshot(
             sentAt: sentAt,
-            source: .strap,
             status: .failed(.strapUnreachable),
             latestReading: .measured(try bpm(value: value), measuredAt: measuredAt)
         )
@@ -255,7 +236,6 @@ struct HeartRateSnapshotDecodingTests {
         Malformation.snapshot(testDescription: "no version", key: "version", value: nil),
         .snapshot(testDescription: "no kind", key: "kind", value: nil),
         .snapshot(testDescription: "no sentAt", key: "sentAt", value: nil),
-        .snapshot(testDescription: "no source", key: "source", value: nil),
         .snapshot(testDescription: "no status", key: "status", value: nil),
         .reading(testDescription: "no reading kind", key: "kind", value: nil),
         .reading(testDescription: "no measuredAt", key: "measuredAt", value: nil),
@@ -266,7 +246,6 @@ struct HeartRateSnapshotDecodingTests {
         .snapshot(testDescription: "kind as a number", key: "kind", value: 1),
         .snapshot(testDescription: "sentAt as a string", key: "sentAt", value: "1794000010"),
         .snapshot(testDescription: "sentAt as a date", key: "sentAt", value: Date(timeIntervalSince1970: 0)),
-        .snapshot(testDescription: "source as a number", key: "source", value: 1),
         .snapshot(testDescription: "status as a number", key: "status", value: 1),
         .snapshot(testDescription: "latestReading as a string", key: "latestReading", value: "72"),
         .snapshot(testDescription: "latestReading as an array", key: "latestReading", value: [72]),
@@ -278,7 +257,6 @@ struct HeartRateSnapshotDecodingTests {
         .snapshot(testDescription: "an older version", key: "version", value: 0),
         .snapshot(testDescription: "a newer version", key: "version", value: 2),
         .snapshot(testDescription: "another kind of message", key: "kind", value: "startSession"),
-        .snapshot(testDescription: "an unknown source", key: "source", value: "simulator"),
         .snapshot(testDescription: "an unknown status", key: "status", value: "connecting"),
         .reading(testDescription: "an unknown reading kind", key: "kind", value: "estimated"),
 
@@ -336,5 +314,29 @@ struct HeartRateSnapshotDecodingTests {
     @Test
     func rejectsAnEmptyDictionary() {
         #expect(HeartRateSnapshot(dictionary: [:]) == nil)
+    }
+}
+
+/// Debug and profile builds' label on each message, beside the snapshot.
+struct HeartRateSourceMessageTests {
+    @Test(arguments: [HeartRateSource.strap, .demo])
+    func readsEachSource(source: HeartRateSource) {
+        var message = validDictionary()
+        message[HeartRateSource.messageKey] = source.rawValue
+        #expect(HeartRateSource(message: message) == source)
+    }
+
+    @Test(arguments: [nil, 1, "simulator"] as [Any?])
+    func readsNoneFromAMissingOrUnknownSource(value: Any?) {
+        var message = validDictionary()
+        message[HeartRateSource.messageKey] = value
+        #expect(HeartRateSource(message: message) == nil)
+    }
+
+    /// The snapshot itself ignores the label, as release builds do.
+    @Test func leavesTheSnapshotAsItIs() {
+        var message = validDictionary()
+        message[HeartRateSource.messageKey] = HeartRateSource.demo.rawValue
+        #expect(HeartRateSnapshot(dictionary: message) == HeartRateSnapshot(dictionary: validDictionary()))
     }
 }

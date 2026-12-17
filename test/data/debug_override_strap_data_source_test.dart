@@ -159,7 +159,7 @@ void main() {
     late List<HeartRateSample> received;
 
     setUp(() {
-      inner = StubStrapDataSource(isSimulated: true);
+      inner = StubStrapDataSource();
       source = DebugOverrideStrapDataSource(inner);
       received = [];
       source.samples.listen(received.add);
@@ -338,13 +338,7 @@ void main() {
       expect(received, [_measured(SkinContact.detected)]);
     });
 
-    test('passes through isSimulated, start, stop and dispose', () async {
-      expect(source.isSimulated, isTrue);
-      expect(
-        DebugOverrideStrapDataSource(StubStrapDataSource()).isSimulated,
-        isFalse,
-      );
-
+    test('passes through start, stop and dispose', () async {
       expect(await source.start(), const StrapDataSourceStartResult.started());
       await source.stop();
       await source.dispose();

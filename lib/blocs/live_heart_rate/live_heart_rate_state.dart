@@ -16,31 +16,17 @@ sealed class LiveHeartRateState with _$LiveHeartRateState {
   const factory noStrap() = LiveHeartRateNoStrap;
 
   /// No sample has arrived yet.
-  const factory waiting({required bool isSimulated}) = LiveHeartRateWaiting;
+  const factory waiting() = LiveHeartRateWaiting;
 
   /// The latest sample. [isStale] is true once it's older than the stale
   /// threshold, and the UI must then not present it as current.
   const factory reading({
     required HeartRateSample sample,
     required bool isStale,
-    required bool isSimulated,
   }) = LiveHeartRateReading;
 
   /// The source couldn't start, for the reason in [failure]. No samples will
   /// arrive until it's started again.
-  const factory connectionFailed({
-    required StrapConnectionFailure failure,
-    required bool isSimulated,
-  }) = LiveHeartRateConnectionFailed;
-
-  const new _();
-
-  /// Whether the heart rate comes from demo data rather than a strap. Never
-  /// with no strap picked.
-  bool get isSimulated => switch (this) {
-    LiveHeartRateNoStrap() => false,
-    LiveHeartRateWaiting(:final isSimulated) ||
-    LiveHeartRateReading(:final isSimulated) ||
-    LiveHeartRateConnectionFailed(:final isSimulated) => isSimulated,
-  };
+  const factory connectionFailed({required StrapConnectionFailure failure}) =
+      LiveHeartRateConnectionFailed;
 }

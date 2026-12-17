@@ -30,9 +30,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get findStrapTooltip => 'Find strap';
 
   @override
-  String get demoBadge => 'Demo';
-
-  @override
   String batteryPercent(int percent) {
     return '$percent%';
   }

@@ -232,7 +232,8 @@ CI often doesn't build the apps, or builds them only on one platform.
     an import outside the debug-only branch.
   - **SwiftUI previews:** Swift keeps the names of `PreviewRegistry` and
     `PreviewProvider` in the binary even when stripped, so a mention means
-    preview code shipped.
+    preview code shipped. The same goes for Swift type names kept behind a
+    debug-only compilation condition, such as demo data's.
   - Make a missing binary an error, so a wrong path can't pass.
   - Note what defeats a check, such as obfuscation hiding type names.
 

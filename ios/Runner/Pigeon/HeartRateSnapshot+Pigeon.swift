@@ -45,7 +45,6 @@ extension HeartRateSnapshot {
 
         self.init(
             sentAt: Date(millisecondsSince1970: pigeon.sentAtMillis),
-            source: HeartRateSource(pigeon: pigeon.source),
             status: status,
             latestReading: latestReading
         )
@@ -82,17 +81,20 @@ extension HeartRateReading {
     }
 }
 
+// Debug and profile builds only, like DemoWatchApi.pigeon.swift.
+#if DEMO_DATA
 extension HeartRateSource {
-    init(pigeon: WatchHeartRateSource) {
+    init(pigeon: DemoWatchHeartRateSource) {
         switch pigeon {
-        case .demo:
-            self = .demo
-
         case .strap:
             self = .strap
+
+        case .demo:
+            self = .demo
         }
     }
 }
+#endif
 
 extension StrapConnectionFailure {
     init(pigeon: WatchStrapFailure) {

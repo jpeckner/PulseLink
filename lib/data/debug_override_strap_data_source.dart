@@ -139,9 +139,6 @@ class DebugOverrideStrapDataSource implements StrapDataSource {
   SkinContactDetection? get reportedDetection => _reportedDetection;
 
   @override
-  bool get isSimulated => _inner.isSimulated;
-
-  @override
   Stream<HeartRateSample> get samples => _inner.samples.expand(_apply);
 
   @override

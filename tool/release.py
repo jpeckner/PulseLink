@@ -577,13 +577,27 @@ def check_finish() -> tuple[list[str], list[str]]:
     return errors, info
 
 
-def milestone() -> str:
-    """The milestone number in the latest commit subject that has one."""
-    for subject in git("log", "-50", "--format=%s", check=False).splitlines():
+def milestone(base: str) -> str | None:
+    """The milestone a new commit's subject names, if any, following the branch.
+
+    If the branch has commits of its own since `base`, it's the milestone in
+    the newest of those that names one, or none if none of them do: a branch
+    whose commits leave the milestone out goes on leaving it out. A branch
+    with no commits of its own yet, such as a release just cut, follows the
+    recent history instead."""
+    own = git("log", "--format=%s", f"{base}..HEAD", check=False).splitlines() if ref_exists(base) else []
+    subjects = own or git("log", "-50", "--format=%s", check=False).splitlines()
+    for subject in subjects:
         match = MILESTONE.search(subject)
         if match:
             return match.group(1)
-    raise Failed("No recent commit says `Milestone <N> - `, so the commit can't be named.")
+    return None
+
+
+def subject_of(kind: str, topic: str, milestone_number: str | None) -> str:
+    """`<type>(<scope>): Milestone <N> - <topic>`, or without the milestone."""
+    prefix = f"Milestone {milestone_number} - " if milestone_number else ""
+    return f"{kind}({SCOPE}): {prefix}{topic}"
 
 
 def wrap_bullet(text: str) -> list[str]:
@@ -593,10 +607,12 @@ def wrap_bullet(text: str) -> list[str]:
                          break_on_hyphens=False, break_long_words=False)
 
 
-def commit(paths: list[str], kind: str, topic: str, bullets: list[str], ai_model: str) -> str:
+def commit(paths: list[str], kind: str, topic: str, bullets: list[str], ai_model: str,
+           milestone_number: str | None) -> str:
     """Commits exactly these paths with a message in .gitmessage's format, and
-    returns the new commit's short hash."""
-    subject = f"{kind}({SCOPE}): Milestone {milestone()} - {topic}"
+    returns the new commit's short hash. The subject names `milestone_number`,
+    if given; see `milestone()`."""
+    subject = subject_of(kind, topic, milestone_number)
     if len(subject) > 50:
         raise Failed(f"The subject {subject!r} is {len(subject)} characters; the limit is 50.")
     if not ai_model.strip():
@@ -816,7 +832,7 @@ def commit_cut(ai_model: str, docs: list[str]) -> int:
     other_docs = [path for path in changed if path in docs]
     if other_docs:
         bullets.append("Update " + ", ".join(other_docs) + f" for {version}.")
-    sha = commit([path for path in changed], "chore", f"v{version}", bullets, ai_model)
+    sha = commit([path for path in changed], "chore", f"v{version}", bullets, ai_model, milestone(base))
     print(f"Committed {sha}: v{version} on {branch}.")
     return 0
 
@@ -881,7 +897,8 @@ def finish_prepare(ai_model: str, date: str) -> int:
     version = info["tag"][1:]
     if changelog_date(version, date):
         sha = commit(["CHANGELOG.md"], "docs", "release date",
-                     [f"Date {version}'s changelog entry {date}, the day it's released."], ai_model)
+                     [f"Date {version}'s changelog entry {date}, the day it's released."], ai_model,
+                     milestone(KINDS[info["kind"]]))
         print(f"Committed {sha}: dated {version}'s entry {date}.")
     else:
         print(f"CHANGELOG.md: [{version}] already dated {date}.")

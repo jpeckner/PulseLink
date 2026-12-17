@@ -21,12 +21,10 @@ final _sentAt = DateTime.utc(2026, 11, 14, 9, 30, 10);
 final _measuredAt = DateTime.utc(2026, 11, 14, 9, 30, 9, 500);
 
 WatchHeartRateSnapshot _snapshot({
-  bool isSimulated = false,
   WatchHeartRateStatus status = const .receiving(),
   HeartRateSample? latestReading,
 }) => WatchHeartRateSnapshot(
   sentAt: _sentAt,
-  isSimulated: isSimulated,
   status: status,
   latestReading: latestReading,
 );
@@ -50,7 +48,6 @@ void main() {
     registerFallbackValue(
       pigeon.WatchHeartRateSnapshot(
         sentAtMillis: 0,
-        source: pigeon.WatchHeartRateSource.demo,
         status: pigeon.WatchWaiting(),
       ),
     );
@@ -88,17 +85,6 @@ void main() {
           expect(await call.on(bridge, _snapshot()), WatchDeliveryResult.sent);
 
           expect(sentFor(call).sentAtMillis, _sentAt.millisecondsSinceEpoch);
-        });
-
-        test('sends demo mode and a strap as sources', () async {
-          expect(
-            await call.on(bridge, _snapshot(isSimulated: true)),
-            WatchDeliveryResult.sent,
-          );
-          expect(sentFor(call).source, pigeon.WatchHeartRateSource.demo);
-
-          expect(await call.on(bridge, _snapshot()), WatchDeliveryResult.sent);
-          expect(sentFor(call).source, pigeon.WatchHeartRateSource.strap);
         });
 
         test('sends no strap, waiting and receiving', () async {
