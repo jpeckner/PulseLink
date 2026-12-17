@@ -14,7 +14,6 @@ import 'package:pulselink/domain/app_version.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/discovered_strap.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
-import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 import 'package:pulselink/l10n/l10n.dart';
 import 'package:pulselink/ui/widgets/app_version_label.dart';
@@ -32,6 +31,7 @@ class LiveHeartRateScreen extends StatelessWidget {
     required this.onStrapSelected,
     required this.appVersion,
     this.debugControls,
+    this.debugBadge,
     this.onTitleLongPress,
     super.key,
   });
@@ -58,6 +58,10 @@ class LiveHeartRateScreen extends StatelessWidget {
   /// Shown just above the disclaimer, overlaid so it takes no layout space.
   /// Only supplied in non-release builds.
   final Widget? debugControls;
+
+  /// Shown at the end of the app bar: debug and profile builds' demo
+  /// badge. Release builds pass none.
+  final Widget? debugBadge;
 
   /// Called when the title is long-pressed. Only supplied in non-release
   /// builds.
@@ -90,10 +94,7 @@ class LiveHeartRateScreen extends StatelessWidget {
               // returns; connecting reports through the cubit's state.
               onPressed: () => unawaited(_findStrap(context)),
             ),
-            ...switch (state.heartRateSource) {
-              HeartRateSource.strap => const <Widget>[],
-              HeartRateSource.demo => const [_DemoBadge()],
-            },
+            ?debugBadge,
           ],
         ),
         body: SafeArea(
@@ -487,25 +488,6 @@ class _BatteryIndicator extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _DemoBadge extends StatelessWidget {
-  const new();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(right: 16),
-      child: Chip(
-        label: Text(context.l10n.demoBadge),
-        labelStyle: TextStyle(color: colors.onTertiaryContainer),
-        backgroundColor: colors.tertiaryContainer,
-        side: BorderSide.none,
-        visualDensity: VisualDensity.compact,
       ),
     );
   }

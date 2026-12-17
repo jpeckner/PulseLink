@@ -7,7 +7,6 @@ import 'dart:async';
 import 'package:pulselink/data/strap_data_source.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
-import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 
 /// A [StrapDataSource] that passes on whichever source is current: none at
@@ -41,13 +40,6 @@ class SwitchableStrapDataSource implements StrapDataSource {
   StreamSubscription<StrapConnectionFailure>? _forwardingLost;
   StreamSubscription<BatteryLevel?>? _forwardingBattery;
   bool _isDisposed = false;
-
-  /// Where the current source's heart rate comes from. It changes when
-  /// [switchTo] switches between demo data and a strap. A strap with no
-  /// source: real data only, waiting for one to be picked.
-  @override
-  HeartRateSource get heartRateSource =>
-      _current?.heartRateSource ?? HeartRateSource.strap;
 
   /// Samples from the current source only. A broadcast stream that stays
   /// open across switches, and closes on [dispose].

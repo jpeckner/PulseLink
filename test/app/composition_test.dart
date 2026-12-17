@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/composition.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
-import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_ble_identifier.dart';
 import 'package:pulselink/domain/watch_heart_rate_snapshot.dart';
 
@@ -64,7 +63,7 @@ void main() {
       await pumpReleaseApp(tester);
 
       expect(find.text(english.noStrapTitle), findsOneWidget);
-      expect(find.text(english.demoBadge), findsNothing);
+      expect(find.text('Demo'), findsNothing);
       expect(find.text('Use demo data'), findsNothing);
       // The debug override's controls, and its title long-press.
       await tester.longPress(find.text(english.appTitle));
@@ -78,7 +77,6 @@ void main() {
 
       final latest = watch.contexts.last;
       expect(latest.status, const WatchHeartRateStatus.noStrap());
-      expect(latest.heartRateSource, HeartRateSource.strap);
       expect(latest.latestReading, isNull);
     });
 
@@ -113,7 +111,7 @@ void main() {
       );
       await tester.pump();
       expect(find.text('72'), findsOneWidget);
-      expect(find.text(english.demoBadge), findsNothing);
+      expect(find.text('Demo'), findsNothing);
       expect(
         watch.contexts.last.status,
         const WatchHeartRateStatus.receiving(),

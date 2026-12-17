@@ -26,7 +26,7 @@ flowchart TB
 
   subgraph UI["Widgets · lib/app, lib/ui"]
     app["PulseLinkApp<br/>MaterialApp"]
-    live["LiveHeartRateScreen<br/>No strap connected · Find strap<br/>bpm readout · Updated or stale<br/>skin-contact chip · battery · Demo badge"]
+    live["LiveHeartRateScreen<br/>No strap connected · Find strap<br/>bpm readout · Updated or stale<br/>skin-contact chip · battery"]
     problem["ProblemView<br/>why there's no heart rate,<br/>Try again · Open Settings"]
     disclaimer["DisclaimerBanner<br/>not a medical device"]
     picker["StrapPickerScreen<br/>owns a StrapPickerCubit"]
@@ -36,7 +36,7 @@ flowchart TB
     lhr["LiveHeartRateCubit<br/>noStrap · waiting · reading with isStale · connectionFailed<br/>stale 10 s after the sample's timestamp"]
     battery["StrapBatteryCubit<br/>BatteryLevel or unknown"]
     pickerCubit["StrapPickerCubit<br/>scanning with straps found · failed"]
-    selection["StrapSelection<br/>switches to the picked strap,<br/>or back to no strap,<br/>restarts the live cubit"]
+    selection["StrapSelection<br/>switches to the picked strap,<br/>restarts the live cubit"]
     sync["WatchSync<br/>iOS only · not a Cubit<br/>sends each change to the watch"]
   end
 
@@ -86,10 +86,12 @@ flowchart TB
   fake["FakeStrapDataSource<br/>debug and profile builds: demo data,<br/>from the override's data toggle"]:::swap
   override["DebugOverrideStrapDataSource<br/>debug and profile builds: wraps the<br/>switchable source to fake readings"]:::swap
   overrideUi["DebugOverrideCubit + DebugOverrideButtons<br/>debug and profile builds: long-press the title<br/>data toggle · skin contact · condition"]:::swap
+  demoSelection["DemoSelection + DemoBadge + DemoWatch<br/>debug and profile builds: where the heart rate<br/>comes from (HeartRateSource), in place of<br/>StrapSelection; labels the phone and the watch"]:::swap
   fake -. "swap-in" .-> switchable
   override -. "wraps" .-> switchable
   overrideUi -. "drives" .-> override
-  overrideUi -. "data toggle: demo data or no strap" .-> selection
+  overrideUi -. "data toggle: demo data or no strap" .-> demoSelection
+  demoSelection -. "replaces" .-> selection
   overrideUi -. "shown on" .-> live
 
   classDef swap stroke:#c77d12,stroke-width:2px,stroke-dasharray:6 4
@@ -102,7 +104,7 @@ flowchart TB
 | Widgets | `StrapPickerScreen` | Lists straps while scanning. Its `BlocProvider` creates the picker cubit and closes it with the screen. |
 | State | `LiveHeartRateCubit` | Turns the source's samples, failures and connection drops into screen state. A timer marks a reading stale 10 seconds after its timestamp. |
 | State | `StrapBatteryCubit` | The strap's battery level, kept apart so a battery update doesn't redraw the readout. |
-| State | `StrapSelection` | Switches the switchable source to the picked strap, back to no strap (`clear`), or, in debug and profile builds, to demo data, then restarts the live cubit. |
+| State | `StrapSelection` | Switches the switchable source to the picked strap, then restarts the live cubit. Release builds only; debug and profile builds use `DemoSelection` (`lib/blocs/debug/`), which also switches to demo data and back to no strap, and holds the `HeartRateSource` that labels demo data. |
 | State | `WatchSync` | Sends a snapshot of the live state to the watch at start and on each change (section 3). |
 | Data | `SwitchableStrapDataSource` | Owns whichever `StrapDataSource` is current, so the cubits never change source themselves. Starts with none, reporting no strap until one is picked. |
 | Data | `BleStrapDataSource` | The strap through `ble_api`. Parses raw Heart Rate Measurement bytes in exactly one place. Expected failures come back as typed results, never exceptions. |
@@ -115,7 +117,8 @@ flowchart TB
 | --- | --- | --- |
 | `StrapDataSource` (current source) | none at launch, then `BleStrapDataSource` | `FakeStrapDataSource`, demo data in debug and profile builds only (`lib/data/debug/`). Tests: `StubStrapDataSource`, `FailingStrapDataSource`. |
 | `StrapDataSource` (what the cubits see) | `SwitchableStrapDataSource` | `DebugOverrideStrapDataSource` wraps it in debug and profile builds, to fake skin contact, a bpm of 0, an implausible bpm or no data on demand. |
-| Debug controls | none in release | `DebugOverrideCubit` and `DebugOverrideButtons`, shown by long-pressing the title; the first button switches between demo data and real data. `kReleaseMode` leaves them, and demo data, out of release builds, and the pre-merge checks look for them in the binaries. |
+| Debug controls | none in release | `DebugOverrideCubit` and `DebugOverrideButtons`, shown by long-pressing the title; the first button switches between demo data and real data. `DemoBadge`, passed to the screen as its `debugBadge`, shows "Demo" in the app bar. `kReleaseMode` leaves them, and demo data, out of release builds, and the pre-merge checks look for them in the binaries. |
+| Demo label on the watch | none in release | `PigeonDemoWatch` (`lib/data/watch/debug/`) sends the `HeartRateSource` over its own Pigeon API, `DemoWatchApi`, which only Swift builds with the `DEMO_DATA` condition (Debug and Profile) compile. The phone adds it to each message as a `source` key, and the watch shows a "Demo" tag. Release builds have neither the API nor the key. |
 | `StrapScanner` | `BleStrapScanner` | Tests: `StubStrapScanner`. |
 | `AppSettings` | `PlatformAppSettings` | Tests: `StubAppSettings`. |
 | `WatchBridge` | `PigeonWatchBridge` | Tests: `FakeWatchBridge`, which records snapshots and can fail before or after returning a future. |
@@ -265,7 +268,8 @@ What the watch shows for each case, worked out by `WatchHeartRateDisplay`:
 | waiting | any or none | last bpm dimmed, or `--` | Waiting for heart-rate data… |
 | failed | any or none | last bpm dimmed, or `--` | the phone's title: Bluetooth is off, Can't reach the strap, Strap disconnected… |
 
-On top of any of these: a "Demo" tag in demo mode, and an "iPhone not
+On top of any of these: a "Demo" tag in demo mode (debug and profile builds
+only, see below), and an "iPhone not
 reachable" banner once WatchConnectivity has reported the iPhone unreachable
 for 5 seconds in a row. It reports that for a moment whenever the app wakes,
 such as on raising the wrist, and the grace period keeps the banner from
@@ -391,7 +395,6 @@ shown.
 | --- | --- | --- | --- | --- |
 | Format | | | | `version`: 1, `kind`: `"heartRateSnapshot"` |
 | Sent | `sentAt: DateTime` | `sentAtMillis: int` | `sentAt: Date` | `sentAt`: seconds since 1970, a Double |
-| Source | `heartRateSource: HeartRateSource` (strap, demo) | `source: WatchHeartRateSource` (demo, strap) | `source: HeartRateSource` | `source`: `"demo"` or `"strap"` |
 | Status | `WatchHeartRateStatus`: noStrap, waiting, receiving, failed with a `StrapConnectionFailure` | `WatchNoStrap`, `WatchWaiting`, `WatchReceiving`, `WatchFailed(WatchStrapFailure)` | `HeartRateStatus`: `.noStrap`, `.waiting`, `.receiving`, `.failed(StrapConnectionFailure)` | `status`: `"noStrap"`, `"waiting"`, `"receiving"` or `"failed"`, plus `failure` when failed |
 | Latest reading | `HeartRateSample?`: measured with bpm, timestamp, skin contact and RR intervals, or unavailable with a reason | `WatchMeasuredReading(beatsPerMinute, measuredAtMillis)` or `WatchUnavailableReading(reason, measuredAtMillis)`; skin contact and RR intervals stay on the phone | `HeartRateReading?`: `.measured(BeatsPerMinute, measuredAt:)` or `.unavailable(reason, measuredAt:)` | `latestReading`: absent before the first, otherwise `kind`, `bpm` or `reason`, and `measuredAt` |
 
@@ -408,7 +411,6 @@ context:
   "version": 1,
   "kind": "heartRateSnapshot",
   "sentAt": 1794000000.0,           // seconds since 1970, by the phone's clock
-  "source": "strap",                // or "demo"
   "status": "failed",               // or "noStrap", "waiting", "receiving"
   "failure": "connectionLost",      // only when status is "failed"
   "latestReading": [                // absent before the first reading
@@ -428,7 +430,16 @@ context:
 | `latestReading.reason` | `noSkinContact` · `zeroBeatsPerMinute` · `implausibleBeatsPerMinute` |
 
 The watch rejects the whole snapshot for any other `version` or `kind`, an
-unknown code, a missing or mistyped field, or a bpm outside 1 to 250.
+unknown code, a missing or mistyped field, or a bpm outside 1 to 250. It
+ignores keys it doesn't know.
+
+Debug and profile builds add one: `source`, `"strap"` or `"demo"`, so the
+watch can tag demo data. Only Swift built with the `DEMO_DATA` compilation
+condition (the Debug and Profile configurations) writes or reads it, so
+release builds of both apps have no notion of demo data at all. Dart sends
+it separately, through `DemoWatchApi`, rather than in the snapshot. On a
+switch, the phone resends the latest snapshot, relabelled and stamped now,
+and leaves out the reading from the other source until a new one arrives.
 
 ### Delivery results
 
@@ -539,7 +550,7 @@ sequenceDiagram
 
 | Step | Decided by | Why there |
 | --- | --- | --- |
-| Which source is current | `StrapSelection`, through `SwitchableStrapDataSource` | The cubits never change source themselves, so switching straps or demo data is one place |
+| Which source is current | `StrapSelection` (`DemoSelection` in debug and profile builds), through `SwitchableStrapDataSource` | The cubits never change source themselves, so switching straps or demo data is one place |
 | Connected or why not | The native connection, as a typed `BleConnectResult` | Only the native side sees CoreBluetooth's and Android's states; Dart gets a closed set of outcomes it must handle |
 | When to give up connecting | The native connection: 10 s | Explicit, rather than left to each OS's own timing |
 | What the bytes mean | `parseHeartRateMeasurement`, in Dart, once | One parser for both platforms, tested with fixtures; native code passes bytes through untouched |

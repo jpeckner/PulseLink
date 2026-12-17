@@ -4,7 +4,6 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
-import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 
 part 'watch_heart_rate_snapshot.freezed.dart';
@@ -36,10 +35,6 @@ abstract class WatchHeartRateSnapshot with _$WatchHeartRateSnapshot {
   const factory({
     /// When the phone sent it, by the phone's clock.
     required DateTime sentAt,
-
-    /// Where the heart rate comes from: demo in demo mode, when it's
-    /// simulated.
-    required HeartRateSource heartRateSource,
 
     required WatchHeartRateStatus status,
 

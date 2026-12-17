@@ -7,14 +7,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/composition.dart';
 import 'package:pulselink/app/debug/debug_app.dart';
+import 'package:pulselink/domain/debug/heart_rate_source.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
-import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/watch_heart_rate_snapshot.dart';
 
 import '../../helpers/app_version.dart';
 import '../../helpers/beats_per_minute.dart';
 import '../../helpers/discovered_strap.dart';
 import '../../helpers/english.dart';
+import '../../helpers/fake_demo_watch.dart';
 import '../../helpers/fake_watch_bridge.dart';
 import '../../helpers/recording_tracker_service.dart';
 import '../../helpers/stub_app_settings.dart';
@@ -26,24 +27,37 @@ void main() {
     late StubStrapScanner scanner;
     late FakeWatchBridge watch;
     late StubStrapDataSource strap;
+    late FakeDemoWatch demoWatch;
+    late int demoWatchesMade;
 
     setUp(() {
       scanner = StubStrapScanner();
       watch = FakeWatchBridge();
       strap = StubStrapDataSource();
+      demoWatch = FakeDemoWatch();
+      demoWatchesMade = 0;
     });
 
-    Future<void> pumpDebugApp(WidgetTester tester) async {
+    /// [withWatchApp] false stands for a platform with no watch app, such
+    /// as Android.
+    Future<void> pumpDebugApp(
+      WidgetTester tester, {
+      bool withWatchApp = true,
+    }) async {
       await tester.pumpWidget(
         debugApp(
           AppPlatform(
             strapScanner: scanner,
             appSettings: StubAppSettings(),
-            watchBridge: watch,
+            watchBridge: withWatchApp ? watch : null,
             appVersion: appVersionOf('1.0.0', '2'),
             tracker: RecordingTrackerService(),
             createStrapSource: (_) => strap,
           ),
+          createDemoWatch: (_) {
+            demoWatchesMade++;
+            return demoWatch;
+          },
         ),
       );
       await tester.pump();
@@ -88,10 +102,18 @@ void main() {
       await pumpDebugApp(tester);
 
       expect(find.text(english.noStrapTitle), findsOneWidget);
-      expect(find.text(english.demoBadge), findsNothing);
+      expect(find.text('Demo'), findsNothing);
       expect(find.text('Use demo data'), findsNothing);
       expect(watch.contexts.last.status, const WatchHeartRateStatus.noStrap());
-      expect(watch.contexts.last.heartRateSource, HeartRateSource.strap);
+      // The watch starts out labelling a strap, so there's nothing to say.
+      expect(demoWatch.shown, isEmpty);
+    });
+
+    testWidgets('makes no demo label for the watch with no watch app', (
+      tester,
+    ) async {
+      await pumpDebugApp(tester, withWatchApp: false);
+      expect(demoWatchesMade, 0);
     });
 
     testWidgets('long-pressing the title shows the three override buttons, '
@@ -121,21 +143,21 @@ void main() {
       await tester.pump();
       // The demo source sends a reading a second.
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text(english.demoBadge), findsOneWidget);
+      expect(find.text('Demo'), findsOneWidget);
       expect(find.text(english.noStrapTitle), findsNothing);
       expect(find.text(english.beatsPerMinuteUnit), findsOneWidget);
       expect(find.text('Data: Demo'), findsOneWidget);
-      expect(watch.contexts.last.heartRateSource, HeartRateSource.demo);
+      expect(demoWatch.shown, [HeartRateSource.demo]);
 
       // Back to real data: no strap, as at launch. Disposing the demo
       // source stops its timer.
       await tester.tap(find.text('Data: Demo'));
       await settleSwitch(tester);
       expect(find.text(english.noStrapTitle), findsOneWidget);
-      expect(find.text(english.demoBadge), findsNothing);
+      expect(find.text('Demo'), findsNothing);
       expect(find.text('Data: Real strap'), findsOneWidget);
       expect(watch.contexts.last.status, const WatchHeartRateStatus.noStrap());
-      expect(watch.contexts.last.heartRateSource, HeartRateSource.strap);
+      expect(demoWatch.shown, [HeartRateSource.demo, HeartRateSource.strap]);
     });
 
     testWidgets('picking a strap replaces demo data', (tester) async {
@@ -144,13 +166,13 @@ void main() {
       await tester.tap(find.text('Data: Real strap'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text(english.demoBadge), findsOneWidget);
+      expect(find.text('Demo'), findsOneWidget);
 
       // Picking a strap disposes the demo source, which stops its timer.
       await pickStrap(tester);
       await settleSwitch(tester);
       expect(strap.startCount, 1);
-      expect(find.text(english.demoBadge), findsNothing);
+      expect(find.text('Demo'), findsNothing);
       expect(find.text(english.waitingForData), findsOneWidget);
 
       strap.emit(
@@ -163,7 +185,7 @@ void main() {
       await settleSwitch(tester);
       expect(find.text('72'), findsOneWidget);
       expect(find.text('Data: Real strap'), findsOneWidget);
-      expect(watch.contexts.last.heartRateSource, HeartRateSource.strap);
+      expect(demoWatch.shown, [HeartRateSource.demo, HeartRateSource.strap]);
 
       // Lets the reading go stale, so no timer outlives the test.
       await tester.pump(const Duration(seconds: 11));

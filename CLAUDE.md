@@ -279,8 +279,14 @@ as the demo source and the debug override (with its demo-data toggle), goes in
 debug-only files: named `debug_*.dart`, or in a `debug/` folder. Only
 `debugApp`, which `main()` uses when not in release mode, may reach it, so
 release builds don't contain it, and the pre-merge release-binary check
-proves that. On the watch, preview data stays inside `#if DEBUG` (see
-"SwiftUI previews").
+proves that. That includes the idea of demo data itself: `HeartRateSource`
+(strap or demo) and everything that holds or shows it, such as the demo
+badge, are debug-only, and release code has no demo case to switch on. On
+the watch, preview data stays inside `#if DEBUG` (see "SwiftUI previews").
+Swift code about demo data, such as the watch's demo label and its Pigeon
+API, goes inside `#if DEMO_DATA` ... `#endif`, a condition only the Debug
+and Profile configurations define, since profile builds run `debugApp` too;
+the pre-merge release-preview check looks for it in the release binaries.
 
 ## User-facing text
 

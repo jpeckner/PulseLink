@@ -15,10 +15,11 @@ import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/domain/app_version.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/bluetooth_problem.dart';
+import 'package:pulselink/domain/debug/heart_rate_source.dart';
 import 'package:pulselink/domain/discovered_strap.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
-import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
+import 'package:pulselink/ui/debug/demo_badge.dart';
 import 'package:pulselink/ui/live/live_heart_rate_screen.dart';
 import 'package:pulselink/ui/widgets/app_version_label.dart';
 
@@ -28,6 +29,7 @@ import '../helpers/discovered_strap.dart';
 import '../helpers/english.dart';
 import '../helpers/strap_connection_failures.dart';
 import '../helpers/stub_app_settings.dart';
+import '../helpers/stub_heart_rate_source.dart';
 
 class _MockLiveHeartRateCubit extends MockCubit<LiveHeartRateState>
     implements LiveHeartRateCubit;
@@ -42,7 +44,6 @@ LiveHeartRateState _reading({
   int beatsPerMinute = 72,
   SkinContact skinContact = SkinContact.detected,
   bool isStale = false,
-  HeartRateSource heartRateSource = HeartRateSource.strap,
 }) => LiveHeartRateState.reading(
   sample: HeartRateSample.measured(
     beatsPerMinute: beatsPerMinuteOf(beatsPerMinute),
@@ -50,7 +51,6 @@ LiveHeartRateState _reading({
     skinContact: skinContact,
   ),
   isStale: isStale,
-  heartRateSource: heartRateSource,
 );
 
 LiveHeartRateState _unavailable(
@@ -59,7 +59,6 @@ LiveHeartRateState _unavailable(
 }) => LiveHeartRateState.reading(
   sample: HeartRateSample.unavailable(timestamp: _timestamp, reason: reason),
   isStale: isStale,
-  heartRateSource: HeartRateSource.strap,
 );
 
 /// For tests that never open the strap picker.
@@ -85,6 +84,7 @@ void main() {
       WidgetTester tester,
       LiveHeartRateState state, {
       AppVersion? appVersion,
+      Widget? debugBadge,
     }) {
       when(() => cubit.state).thenReturn(state);
       // A new key gives a fresh BlocBuilder, which reads the new state. With
@@ -100,6 +100,7 @@ void main() {
             buildStrapPicker: _noPicker,
             onStrapSelected: _noSelection,
             appVersion: appVersion,
+            debugBadge: debugBadge,
           ),
         ),
       );
@@ -142,9 +143,7 @@ void main() {
       testWidgets('shows it whatever the connection state', (tester) async {
         for (final state in [
           const LiveHeartRateState.noStrap(),
-          const LiveHeartRateState.waiting(
-            heartRateSource: HeartRateSource.strap,
-          ),
+          const LiveHeartRateState.waiting(),
           _reading(),
         ]) {
           await pumpScreen(
@@ -186,14 +185,11 @@ void main() {
         );
       }
 
-      testWidgets('asks for a strap, with no reading and no Demo badge', (
-        tester,
-      ) async {
+      testWidgets('asks for a strap, with no reading', (tester) async {
         await pumpNoStrap(tester);
         expect(find.text(english.noStrapTitle), findsOneWidget);
         expect(find.text(english.noStrapDetail), findsOneWidget);
         expect(find.text('--'), findsNothing);
-        expect(find.text(english.demoBadge), findsNothing);
       });
 
       testWidgets('its Find strap button opens the strap picker', (
@@ -210,12 +206,7 @@ void main() {
 
     group('waiting', () {
       testWidgets('shows no number and says it is waiting', (tester) async {
-        await pumpScreen(
-          tester,
-          const LiveHeartRateState.waiting(
-            heartRateSource: HeartRateSource.strap,
-          ),
-        );
+        await pumpScreen(tester, const LiveHeartRateState.waiting());
         expect(find.text('--'), findsOneWidget);
         expect(find.text('Waiting for heart-rate data…'), findsOneWidget);
         expect(find.bySemanticsLabel('No heart-rate reading'), findsOneWidget);
@@ -435,10 +426,7 @@ void main() {
         ) async {
           await pumpScreen(
             tester,
-            LiveHeartRateState.connectionFailed(
-              failure: failure,
-              heartRateSource: HeartRateSource.strap,
-            ),
+            LiveHeartRateState.connectionFailed(failure: failure),
           );
           expect(find.text(title), findsOneWidget);
           expect(find.text(detail), findsOneWidget);
@@ -457,7 +445,6 @@ void main() {
           tester,
           const LiveHeartRateState.connectionFailed(
             failure: .bluetooth(.permissionDenied),
-            heartRateSource: HeartRateSource.strap,
           ),
         );
         await tester.tap(find.text('Open Settings'));
@@ -471,7 +458,6 @@ void main() {
           tester,
           const LiveHeartRateState.connectionFailed(
             failure: StrapConnectionFailure.bluetooth(BluetoothProblem.off),
-            heartRateSource: HeartRateSource.strap,
           ),
         );
         await tester.tap(find.text('Try again'));
@@ -480,11 +466,7 @@ void main() {
     });
 
     testWidgets('Find strap opens the strap picker', (tester) async {
-      when(() => cubit.state).thenReturn(
-        const LiveHeartRateState.waiting(
-          heartRateSource: HeartRateSource.strap,
-        ),
-      );
+      when(() => cubit.state).thenReturn(const LiveHeartRateState.waiting());
       await tester.pumpWidget(
         MaterialApp(
           home: LiveHeartRateScreen(
@@ -543,9 +525,12 @@ void main() {
           ..devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         when(() => battery.state).thenReturn(BatteryLevel.tryFrom(100));
+        final demo = StubHeartRateSource(HeartRateSource.demo);
+        addTearDown(demo.close);
         await pumpScreen(
           tester,
-          _reading(heartRateSource: HeartRateSource.demo),
+          _reading(),
+          debugBadge: DemoBadge(heartRateSource: demo),
         );
         expect(tester.takeException(), isNull);
         expect(find.text('100%'), findsOneWidget);
@@ -562,11 +547,7 @@ void main() {
         required DiscoveredStrap? pickedStrap,
       }) {
         selected = [];
-        when(() => cubit.state).thenReturn(
-          const LiveHeartRateState.waiting(
-            heartRateSource: HeartRateSource.demo,
-          ),
-        );
+        when(() => cubit.state).thenReturn(const LiveHeartRateState.waiting());
         return tester.pumpWidget(
           MaterialApp(
             home: LiveHeartRateScreen(
@@ -606,26 +587,25 @@ void main() {
       });
     });
 
-    group('demo badge', () {
-      testWidgets('shows for simulated data', (tester) async {
+    group('debug badge', () {
+      testWidgets('shows in the app bar when given one', (tester) async {
         await pumpScreen(
           tester,
-          _reading(heartRateSource: HeartRateSource.demo),
+          _reading(),
+          debugBadge: const Text('debug badge'),
         );
-        expect(find.text('Demo'), findsOneWidget);
-      });
-
-      testWidgets('shows while waiting for simulated data', (tester) async {
-        await pumpScreen(
-          tester,
-          const LiveHeartRateState.waiting(
-            heartRateSource: HeartRateSource.demo,
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('debug badge'),
           ),
+          findsOneWidget,
         );
-        expect(find.text('Demo'), findsOneWidget);
       });
 
-      testWidgets('is hidden for real data', (tester) async {
+      testWidgets('shows nothing extra without one, as in release builds', (
+        tester,
+      ) async {
         await pumpScreen(tester, _reading());
         expect(find.text('Demo'), findsNothing);
       });
@@ -637,9 +617,7 @@ void main() {
       whenListen(
         cubit,
         states.stream,
-        initialState: const LiveHeartRateState.waiting(
-          heartRateSource: HeartRateSource.strap,
-        ),
+        initialState: const LiveHeartRateState.waiting(),
       );
       await tester.pumpWidget(
         MaterialApp(
@@ -677,19 +655,16 @@ void main() {
       addTearDown(tester.view.reset);
 
       for (final state in [
-        const LiveHeartRateState.waiting(heartRateSource: HeartRateSource.demo),
-        _reading(heartRateSource: HeartRateSource.demo),
-        _reading(isStale: true, heartRateSource: HeartRateSource.demo),
+        const LiveHeartRateState.waiting(),
+        _reading(),
+        _reading(isStale: true),
         _reading(skinContact: SkinContact.notSupported),
         _unavailable(HeartRateUnavailableReason.noSkinContact),
         _unavailable(HeartRateUnavailableReason.zeroBeatsPerMinute),
         _unavailable(HeartRateUnavailableReason.implausibleBeatsPerMinute),
         _unavailable(HeartRateUnavailableReason.noSkinContact, isStale: true),
         for (final failure in allStrapConnectionFailures)
-          LiveHeartRateState.connectionFailed(
-            failure: failure,
-            heartRateSource: HeartRateSource.strap,
-          ),
+          LiveHeartRateState.connectionFailed(failure: failure),
       ]) {
         await pumpScreen(tester, state);
         expect(tester.takeException(), isNull, reason: '$state');

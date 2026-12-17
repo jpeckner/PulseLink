@@ -6,10 +6,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_state.dart';
-import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
-import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_state.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
-import 'package:pulselink/domain/heart_rate_source.dart';
+import 'package:pulselink/domain/debug/heart_rate_source.dart';
 
 /// Debug and profile builds only. While revealed, shows three buttons: the
 /// first switches between demo data and real data, the second switches
@@ -18,15 +16,15 @@ import 'package:pulselink/domain/heart_rate_source.dart';
 class DebugOverrideButtons extends StatelessWidget {
   const new({
     required this.cubit,
-    required this.heartRate,
+    required this.heartRateSource,
     required this.onToggleDemoData,
     super.key,
   });
 
   final DebugOverrideCubit cubit;
 
-  /// The live heart rate, which says whether its data is simulated.
-  final LiveHeartRateCubit heartRate;
+  /// Where the heart rate comes from now.
+  final StateStreamable<HeartRateSource> heartRateSource;
 
   /// Switches to demo data, or from it back to real data (no strap, until
   /// one is picked).
@@ -43,14 +41,12 @@ class DebugOverrideButtons extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              BlocBuilder<LiveHeartRateCubit, LiveHeartRateState>(
-                bloc: heartRate,
-                buildWhen: (previous, current) =>
-                    previous.heartRateSource != current.heartRateSource,
-                builder: (context, heartRateState) => OutlinedButton.icon(
+              BlocBuilder<StateStreamable<HeartRateSource>, HeartRateSource>(
+                bloc: heartRateSource,
+                builder: (context, source) => OutlinedButton.icon(
                   onPressed: onToggleDemoData,
                   icon: const Icon(Icons.swap_horiz),
-                  label: Text(_dataLabel(heartRateState.heartRateSource)),
+                  label: Text(_dataLabel(source)),
                 ),
               ),
               const SizedBox(height: 8),

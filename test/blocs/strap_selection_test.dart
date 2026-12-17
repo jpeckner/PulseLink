@@ -10,7 +10,6 @@ import 'package:pulselink/blocs/live_heart_rate/strap_selection.dart';
 import 'package:pulselink/data/ble/ble_api.pigeon.dart';
 import 'package:pulselink/data/ble/ble_strap_data_source.dart';
 import 'package:pulselink/data/switchable_strap_data_source.dart';
-import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_ble_identifier.dart';
 
 import '../helpers/discovered_strap.dart';
@@ -19,7 +18,7 @@ import '../helpers/stub_strap_data_source.dart';
 
 void main() {
   group('StrapSelection', () {
-    late StubStrapDataSource demo;
+    late StubStrapDataSource previous;
     late StubStrapDataSource strap;
     late SwitchableStrapDataSource source;
     late LiveHeartRateCubit cubit;
@@ -27,9 +26,9 @@ void main() {
     late StrapSelection selection;
 
     setUp(() async {
-      demo = StubStrapDataSource(heartRateSource: HeartRateSource.demo);
+      previous = StubStrapDataSource();
       strap = StubStrapDataSource();
-      source = SwitchableStrapDataSource(demo);
+      source = SwitchableStrapDataSource(previous);
       cubit = LiveHeartRateCubit(source: source);
       await cubit.start();
       created = [];
@@ -48,55 +47,25 @@ void main() {
       await source.dispose();
     });
 
-    test("switches to the picked strap's source and starts it, leaving "
-        'demo mode', () async {
+    test("switches to the picked strap's source and starts it, disposing "
+        'the previous one', () async {
       await selection.select(discoveredStrapOf('strap-1', 'TICKR'));
       expect(created, [strapIdOf('strap-1')]);
-      expect(demo.isDisposed, isTrue);
+      expect(previous.isDisposed, isTrue);
       expect(strap.startCount, 1);
-      expect(
-        cubit.state,
-        const LiveHeartRateState.waiting(
-          heartRateSource: HeartRateSource.strap,
-        ),
-      );
+      expect(cubit.state, const LiveHeartRateState.waiting());
     });
 
-    test('use switches to the source it is given and starts it, as for '
-        'demo data', () async {
-      final other = StubStrapDataSource(heartRateSource: HeartRateSource.demo);
-      addTearDown(other.dispose);
-      await selection.use(other);
-      expect(created, isEmpty);
-      expect(demo.isDisposed, isTrue);
-      expect(other.startCount, 1);
-      expect(
-        cubit.state,
-        const LiveHeartRateState.waiting(heartRateSource: HeartRateSource.demo),
-      );
-    });
-
-    test('clear goes back to no strap, disposing the current source', () async {
-      await selection.clear();
-      expect(demo.isDisposed, isTrue);
-      expect(cubit.state, const LiveHeartRateState.noStrap());
-    });
-
-    test('still switches and starts if disposing demo mode fails, and '
-        'reports the failure', () async {
+    test('still switches and starts if disposing the previous source fails, '
+        'and reports the failure', () async {
       final failure = Exception('dispose failed');
-      demo.disposeError = failure;
+      previous.disposeError = failure;
       await expectLater(
         selection.select(discoveredStrapOf('strap-1')),
         throwsA(same(failure)),
       );
       expect(strap.startCount, 1);
-      expect(
-        cubit.state,
-        const LiveHeartRateState.waiting(
-          heartRateSource: HeartRateSource.strap,
-        ),
-      );
+      expect(cubit.state, const LiveHeartRateState.waiting());
     });
   });
 
@@ -142,9 +111,7 @@ void main() {
             eventsChannel,
             MockStreamHandler.inline(onListen: (_, _) {}),
           );
-        final source = SwitchableStrapDataSource(
-          StubStrapDataSource(heartRateSource: HeartRateSource.demo),
-        );
+        final source = SwitchableStrapDataSource(StubStrapDataSource());
         final cubit = LiveHeartRateCubit(source: source);
         await cubit.start();
 
@@ -161,12 +128,7 @@ void main() {
         expect(connected, [
           ['strap-1'],
         ]);
-        expect(
-          cubit.state,
-          const LiveHeartRateState.waiting(
-            heartRateSource: HeartRateSource.strap,
-          ),
-        );
+        expect(cubit.state, const LiveHeartRateState.waiting());
 
         await cubit.close();
         await source.dispose();

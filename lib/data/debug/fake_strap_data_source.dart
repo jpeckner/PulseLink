@@ -10,7 +10,6 @@ import 'package:pulselink/data/strap_data_source.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/beats_per_minute.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
-import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 
 /// Simulated heart rate for demo mode, screenshots and tests.
@@ -42,9 +41,6 @@ class FakeStrapDataSource implements StrapDataSource {
   double _beatsPerMinute = _initialBeatsPerMinute;
   double _targetBeatsPerMinute = _initialBeatsPerMinute;
   int _samplesUntilNewTarget = 0;
-
-  @override
-  HeartRateSource get heartRateSource => HeartRateSource.demo;
 
   @override
   Stream<HeartRateSample> get samples => _controller.stream;

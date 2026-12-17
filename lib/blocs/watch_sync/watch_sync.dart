@@ -10,7 +10,6 @@ import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_state.dart';
 import 'package:pulselink/data/tracker_service.dart';
 import 'package:pulselink/data/watch_bridge.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
-import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/watch_heart_rate_snapshot.dart';
 
 /// Keeps the Apple Watch app showing what the live heart-rate screen shows.
@@ -40,10 +39,6 @@ class WatchSync {
   /// The latest sample, kept while the source waits or fails, so the watch
   /// can still show the last bpm and when it was measured.
   HeartRateSample? _latestReading;
-
-  /// Where the last state's heart rate came from, to tell when the source
-  /// switches between demo mode and a strap.
-  HeartRateSource? _lastHeartRateSource;
 
   /// What the last snapshot sent said, apart from when it was sent.
   _SnapshotContent? _lastSent;
@@ -83,20 +78,6 @@ class WatchSync {
       return;
     }
 
-    // A demo bpm must never be shown as a strap's, or the other way round.
-    switch ((_lastHeartRateSource, state.heartRateSource)) {
-      case (HeartRateSource.strap, HeartRateSource.demo) ||
-          (HeartRateSource.demo, HeartRateSource.strap):
-        _latestReading = null;
-      case (null, HeartRateSource.strap) ||
-          (null, HeartRateSource.demo) ||
-          (HeartRateSource.strap, HeartRateSource.strap) ||
-          (HeartRateSource.demo, HeartRateSource.demo):
-        // The first state, or the same source as before.
-        break;
-    }
-    _lastHeartRateSource = state.heartRateSource;
-
     final WatchHeartRateStatus status;
     switch (state) {
       case LiveHeartRateNoStrap():
@@ -110,11 +91,7 @@ class WatchSync {
         status = WatchHeartRateStatus.failed(failure);
     }
 
-    final content = (
-      heartRateSource: state.heartRateSource,
-      status: status,
-      latestReading: _latestReading,
-    );
+    final content = (status: status, latestReading: _latestReading);
     if (content == _lastSent) {
       return;
     }
@@ -122,7 +99,6 @@ class WatchSync {
 
     final snapshot = WatchHeartRateSnapshot(
       sentAt: clock.now(),
-      heartRateSource: content.heartRateSource,
       status: content.status,
       latestReading: content.latestReading,
     );
@@ -174,7 +150,6 @@ class WatchSync {
 
 /// A snapshot without its `sentAt`, to tell whether anything changed.
 typedef _SnapshotContent = ({
-  HeartRateSource heartRateSource,
   WatchHeartRateStatus status,
   HeartRateSample? latestReading,
 });

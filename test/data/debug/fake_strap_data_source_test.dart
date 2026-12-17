@@ -12,7 +12,6 @@ import 'package:pulselink/data/debug/fake_strap_data_source.dart';
 import 'package:pulselink/data/strap_data_source.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
-import 'package:pulselink/domain/heart_rate_source.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 
 final _start = DateTime(2026, 11, 11, 10);
@@ -86,10 +85,6 @@ void main() {
     expect(closed, isTrue);
   });
   group('FakeStrapDataSource', () {
-    test('is simulated', () {
-      expect(FakeStrapDataSource().heartRateSource, HeartRateSource.demo);
-    });
-
     test('emits nothing before start', () {
       _withFakeTime((async) {
         final source = FakeStrapDataSource();

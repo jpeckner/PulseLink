@@ -166,14 +166,6 @@ private func nilOrValue<T>(_ value: Any?) -> T? {
 }
 
 
-/// Where the phone's heart rate comes from.
-enum WatchHeartRateSource: Int, CaseIterable {
-  /// The app's demo mode: simulated data, no strap.
-  case demo = 0
-  /// A Bluetooth heart-rate strap.
-  case strap = 1
-}
-
 /// Why the phone can't get heart-rate data: one value per Dart
 /// `StrapConnectionFailure`, with the Bluetooth problems spelled out.
 enum WatchStrapFailure: Int, CaseIterable {
@@ -465,7 +457,6 @@ struct WatchUnavailableReading: WatchHeartRateReading, Hashable, CustomStringCon
 struct WatchHeartRateSnapshot: Hashable, CustomStringConvertible {
   /// When the phone sent it, in milliseconds since 1970 (UTC).
   var sentAtMillis: Int64
-  var source: WatchHeartRateSource
   var status: WatchHeartRateStatus
   /// The latest reading, or null before the first one.
   var latestReading: WatchHeartRateReading? = nil
@@ -474,13 +465,11 @@ struct WatchHeartRateSnapshot: Hashable, CustomStringConvertible {
   // swift-format-ignore: AlwaysUseLowerCamelCase
   static func fromList(_ pigeonVar_list: [Any?]) -> WatchHeartRateSnapshot? {
     let sentAtMillis = pigeonVar_list[0] as! Int64
-    let source = pigeonVar_list[1] as! WatchHeartRateSource
-    let status = pigeonVar_list[2] as! WatchHeartRateStatus
-    let latestReading: WatchHeartRateReading? = nilOrValue(pigeonVar_list[3])
+    let status = pigeonVar_list[1] as! WatchHeartRateStatus
+    let latestReading: WatchHeartRateReading? = nilOrValue(pigeonVar_list[2])
 
     return WatchHeartRateSnapshot(
       sentAtMillis: sentAtMillis,
-      source: source,
       status: status,
       latestReading: latestReading
     )
@@ -488,7 +477,6 @@ struct WatchHeartRateSnapshot: Hashable, CustomStringConvertible {
   func toList() -> [Any?] {
     return [
       sentAtMillis,
-      source,
       status,
       latestReading,
     ]
@@ -497,19 +485,18 @@ struct WatchHeartRateSnapshot: Hashable, CustomStringConvertible {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return WatchPigeonInternal.deepEquals(lhs.sentAtMillis, rhs.sentAtMillis) && WatchPigeonInternal.deepEquals(lhs.source, rhs.source) && WatchPigeonInternal.deepEquals(lhs.status, rhs.status) && WatchPigeonInternal.deepEquals(lhs.latestReading, rhs.latestReading)
+    return WatchPigeonInternal.deepEquals(lhs.sentAtMillis, rhs.sentAtMillis) && WatchPigeonInternal.deepEquals(lhs.status, rhs.status) && WatchPigeonInternal.deepEquals(lhs.latestReading, rhs.latestReading)
   }
 
   func hash(into hasher: inout Hasher) {
     hasher.combine("WatchHeartRateSnapshot")
     WatchPigeonInternal.deepHash(value: sentAtMillis, hasher: &hasher)
-    WatchPigeonInternal.deepHash(value: source, hasher: &hasher)
     WatchPigeonInternal.deepHash(value: status, hasher: &hasher)
     WatchPigeonInternal.deepHash(value: latestReading, hasher: &hasher)
   }
 
   public var description: String {
-    return "WatchHeartRateSnapshot(sentAtMillis: \(String(describing: sentAtMillis)), source: \(String(describing: source)), status: \(String(describing: status)), latestReading: \(String(describing: latestReading)))"
+    return "WatchHeartRateSnapshot(sentAtMillis: \(String(describing: sentAtMillis)), status: \(String(describing: status)), latestReading: \(String(describing: latestReading)))"
   }
 }
 
@@ -519,40 +506,34 @@ private class WatchPigeonCodecReader: FlutterStandardReader {
     case 129:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return WatchHeartRateSource(rawValue: enumResultAsInt)
+        return WatchStrapFailure(rawValue: enumResultAsInt)
       }
       return nil
     case 130:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return WatchStrapFailure(rawValue: enumResultAsInt)
+        return WatchUnavailableReason(rawValue: enumResultAsInt)
       }
       return nil
     case 131:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return WatchUnavailableReason(rawValue: enumResultAsInt)
-      }
-      return nil
-    case 132:
-      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
-      if let enumResultAsInt = enumResultAsInt {
         return WatchDeliveryOutcome(rawValue: enumResultAsInt)
       }
       return nil
-    case 133:
+    case 132:
       return WatchWaiting.fromList(self.readValue() as! [Any?])
-    case 134:
+    case 133:
       return WatchReceiving.fromList(self.readValue() as! [Any?])
-    case 135:
+    case 134:
       return WatchFailed.fromList(self.readValue() as! [Any?])
-    case 136:
+    case 135:
       return WatchNoStrap.fromList(self.readValue() as! [Any?])
-    case 137:
+    case 136:
       return WatchMeasuredReading.fromList(self.readValue() as! [Any?])
-    case 138:
+    case 137:
       return WatchUnavailableReading.fromList(self.readValue() as! [Any?])
-    case 139:
+    case 138:
       return WatchHeartRateSnapshot.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -562,38 +543,35 @@ private class WatchPigeonCodecReader: FlutterStandardReader {
 
 private class WatchPigeonCodecWriter: FlutterStandardWriter {
   override func writeValue(_ value: Any) {
-    if let value = value as? WatchHeartRateSource {
+    if let value = value as? WatchStrapFailure {
       super.writeByte(129)
       super.writeValue(value.rawValue)
-    } else if let value = value as? WatchStrapFailure {
+    } else if let value = value as? WatchUnavailableReason {
       super.writeByte(130)
       super.writeValue(value.rawValue)
-    } else if let value = value as? WatchUnavailableReason {
+    } else if let value = value as? WatchDeliveryOutcome {
       super.writeByte(131)
       super.writeValue(value.rawValue)
-    } else if let value = value as? WatchDeliveryOutcome {
-      super.writeByte(132)
-      super.writeValue(value.rawValue)
     } else if let value = value as? WatchWaiting {
-      super.writeByte(133)
+      super.writeByte(132)
       super.writeValue(value.toList())
     } else if let value = value as? WatchReceiving {
-      super.writeByte(134)
+      super.writeByte(133)
       super.writeValue(value.toList())
     } else if let value = value as? WatchFailed {
-      super.writeByte(135)
+      super.writeByte(134)
       super.writeValue(value.toList())
     } else if let value = value as? WatchNoStrap {
-      super.writeByte(136)
+      super.writeByte(135)
       super.writeValue(value.toList())
     } else if let value = value as? WatchMeasuredReading {
-      super.writeByte(137)
+      super.writeByte(136)
       super.writeValue(value.toList())
     } else if let value = value as? WatchUnavailableReading {
-      super.writeByte(138)
+      super.writeByte(137)
       super.writeValue(value.toList())
     } else if let value = value as? WatchHeartRateSnapshot {
-      super.writeByte(139)
+      super.writeByte(138)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)

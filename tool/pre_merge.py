@@ -606,7 +606,7 @@ def phase_builds(state: State) -> None:
                            ["python3", str(SKILL / "check_release_previews.py"), str(ios_app / "Runner"),
                             str(ios_app / "Watch/PulseLinkWatch.app/PulseLinkWatch")])
         state.set("previews in release", "pass" if code == 0 else "fail",
-                  "none in the iOS or watch app" if code == 0 else "SwiftUI preview code outside #if DEBUG",
+                  "none in the iOS or watch app" if code == 0 else "SwiftUI preview code outside #if DEBUG, or demo code outside #if DEMO_DATA",
                   [] if code == 0 else tail(output))
     else:
         state.set("previews in release", "skipped", "no iOS build")
