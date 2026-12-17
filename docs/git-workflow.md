@@ -63,11 +63,15 @@ Save as `.gitmessage` at the repository root:
     `style`, `docs`, `test`, `chore`.
   - `scope` is fixed for the project (its package or module name, such as
     `heart_rate_monitor`), unless the project splits scopes by module.
-  - In a project planned in milestones, the subject starts with the
-    milestone: `<type>(<scope>): Milestone 3 - <topic>`, with `<N>` taken
-    from the work's milestone (a commit that plans a later milestone uses
-    that one's number). The topic is short, since the prefix uses most of
-    the 50: `Milestone 8 - labels`, `Milestone 3 - battery`.
+  - In a project planned in milestones, work for a milestone starts the
+    subject with it: `<type>(<scope>): Milestone 3 - <topic>`, with `<N>`
+    taken from the work's milestone (a commit that plans a later milestone
+    uses that one's number). The topic is short, since the prefix uses most
+    of the 50: `Milestone 8 - labels`, `Milestone 3 - battery`. Work that
+    isn't part of a milestone leaves it out: `refactor(<scope>): source`.
+    A branch's commits all do one or the other, and `tool/pre_merge.py
+    commit` follows the branch's own commits unless given `--milestone <N>`
+    or `--no-milestone`.
   - Imperative mood, no trailing period.
   - **Measure the subject before committing.** If it's over 50, shorten the
     topic; never let it run over.

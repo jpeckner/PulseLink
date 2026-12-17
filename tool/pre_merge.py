@@ -24,9 +24,12 @@ Usage:
       Records Claude's judgment on a row (a review, or a fail it overrides
       with a reason the report shows).
   pre_merge.py commit --type <type> --topic <topic> --ai-model <name>
+                      [--milestone <N> | --no-milestone]
                       --bullet <text> [--bullet <text> ...] <path> [...]
       Commits exactly these paths with a .gitmessage-style message, for a
-      fix Claude made during the checks.
+      fix Claude made during the checks. The subject names a milestone
+      only if the branch's own commits do (or, with none yet, recent
+      history does); --milestone and --no-milestone override that.
   pre_merge.py report [--logs <dir>]
       Prints the report from the state file.
   pre_merge.py merge --confirmed [--logs <dir>]
@@ -122,7 +125,8 @@ GENERATED = re.compile(
     r"(\.freezed\.dart|\.g\.dart|\.pigeon\.(dart|swift|kt)|(^|/)pubspec\.lock"
     r"|^lib/l10n/app_localizations[a-z_]*\.dart)$")
 NATIVE = re.compile(r"^(ios|android)/")
-SUBJECT = re.compile(r"^(feat|fix|refactor|style|docs|test|chore)\(heart_rate_monitor\): Milestone [0-9]+ - .+")
+# The milestone is optional: work outside a milestone leaves it out.
+SUBJECT = re.compile(r"^(feat|fix|refactor|style|docs|test|chore)\(heart_rate_monitor\): (Milestone [0-9]+ - )?.+")
 WIP = re.compile(r"\bwip\b|^(fixup|squash|amend)!|\b(tmp|temp|todo)\b", re.IGNORECASE)
 SECRET = re.compile(r"(api[_-]?key|secret|token|password)\s*[:=]\s*[\"'][^\"']{8,}|BEGIN [A-Z ]*PRIVATE KEY",
                     re.IGNORECASE)
@@ -201,7 +205,7 @@ def tail(text: str, count: int = 15) -> list[str]:
 
 
 def commit_fix(state: State, kind: str, topic: str, bullets: list[str], paths: list[str]) -> str:
-    return release.commit(paths, kind, topic, bullets, state.ai_model)
+    return release.commit(paths, kind, topic, bullets, state.ai_model, release.milestone(state.base))
 
 
 def branch_kind(branch: str, base_note: str | None) -> tuple[str, str]:
@@ -767,7 +771,7 @@ def phase_hygiene(state: State) -> None:
         if subject.startswith("Merge "):
             continue
         if not SUBJECT.match(subject):
-            problems.append(f"{sha}: subject doesn't match <type>(heart_rate_monitor): Milestone N - <topic>")
+            problems.append(f"{sha}: subject doesn't match <type>(heart_rate_monitor): [Milestone N - ]<topic>")
         if len(subject) > 50:
             problems.append(f"{sha}: subject is {len(subject)} characters (limit 50)")
         if len(lines) > 1 and lines[1].strip():
@@ -970,6 +974,10 @@ def command_commit(args: list[str]) -> int:
     kind = option(args, "--type")
     topic = option(args, "--topic")
     ai_model = option(args, "--ai-model") or ""
+    milestone_number = option(args, "--milestone")
+    no_milestone = flag(args, "--no-milestone")
+    if milestone_number is not None and (no_milestone or not milestone_number.isdigit()):
+        raise Failed("--milestone takes a number, and can't go with --no-milestone.")
     bullets = []
     while (bullet := option(args, "--bullet")) is not None:
         bullets.append(bullet)
@@ -980,7 +988,9 @@ def command_commit(args: list[str]) -> int:
     missing = [path for path in args if not Path(path).exists() and not git("ls-files", path)]
     if missing:
         raise Failed("No such paths: " + ", ".join(missing))
-    sha = release.commit(args, kind, topic, bullets, ai_model)
+    if milestone_number is None and not no_milestone:
+        milestone_number = release.milestone(branch_kind(git("branch", "--show-current"), None)[1])
+    sha = release.commit(args, kind, topic, bullets, ai_model, milestone_number)
     print(f"Committed {sha}: {git('log', '-1', '--format=%s')}")
     return 0
 
