@@ -91,7 +91,7 @@ Never edit generated files: fix their source. "Used only by tests" findings are 
 
 **`changelog` fail:** a `feat` or `fix` commit changed app code, and `[Unreleased]` has no new entry. Report it, and suggest the entry's wording for the user. If the change truly isn't visible to the app's user, such as an internal refactor labeled `feat`, resolve the row as a pass with that reason.
 
-**`Apple Developer setup` fail:** `tool/apple_developer_setup.py` found something in the Xcode project or export options that the checklist in `docs/apple-developer-setup.md` can't be made from, such as an app the export options don't sign or an entitlement it doesn't know. The row lists each problem. Report them; for an unknown entitlement, the fix is a line in the tool's `CAPABILITIES`, saying which capability it needs.
+**`Apple Developer setup` or `Google Play setup` fail:** `tool/apple_developer_setup.py` or `tool/google_play_setup.py` found something in the project that its checklist (`docs/apple-developer-setup.md` or `docs/google-play-setup.md`) can't be made from: an app the export options don't sign, two Android build types with one application ID, or an entitlement or permission it doesn't know. The row lists each problem. Report them; for an unknown entitlement or permission, the fix is a line in the tool's `CAPABILITIES` or `PERMISSIONS`, saying what it needs in the account.
 
 **`tests` fail:** the script classifies each failing file as consistent, order-dependent or flaky. It does this by rerunning the file with the same seed and in five random orders.
 
@@ -145,7 +145,7 @@ Give the user its output: the verdict, the table, the commits this run made, and
   - the original commit, and the branches that contain it;
   - that merging those branches later won't conflict;
   - that the user can drop the cherry-pick if they'd rather merge one of those branches first;
-- if the `Apple Developer setup` row is `fixed`, what changed in `docs/apple-developer-setup.md`, as the App IDs, capabilities and profiles to add or change in the Apple Developer account. Nothing in the build checks those, so the user has to make the changes by hand;
+- if the `Apple Developer setup` or `Google Play setup` row is `fixed`, what changed in its checklist, as what to add or change in the Apple Developer account (App IDs, capabilities, profiles) or Play Console (package names, signing, permission declarations, Data safety). Nothing in the build checks those, so the user has to make the changes by hand;
 - **"If you'd like a review before merging, run `/code-review`."** Don't run it yourself.
 
 ## 4. Merge, only if the notes ask
