@@ -6,6 +6,11 @@ except to the user's own Apple Watch. The aim is that someone who gets the
 phone's files, a backup of it, the app's logs or another app on the same
 phone learns nothing from them.
 
+Keeping readings only on the phone is a choice for PulseLink as it is
+now, not a rule for every health app. A consumer health app would
+usually back them up to the cloud and download them again, onto a new
+phone or once there's room; section 11 says what that would take.
+
 Each practice names the code that does it and the check that proves it,
 so this can be verified rather than trusted. Section 10 lists what isn't
 covered.
@@ -125,7 +130,8 @@ without the value.
     both cloud backups and device-to-device transfer. The app's minimum is
     Android 12, where these rules apply.
 - **The cost:** readings don't move to a new phone. History export, if it
-  comes, would be the way to keep them, as a file the user chooses to share.
+  comes, would be one way to keep them, as a file the user chooses to share;
+  a cloud backup the app runs itself would be another (section 11).
 
 ## 4. SQL can't be injected
 
@@ -243,7 +249,9 @@ so nothing that reaches a tracker may be health data.
   is in the app's memory while the database is open. Someone who can
   inspect a jailbroken or rooted phone's memory, or who has the phone
   unlocked in hand, can see what the app can.
-- **Readings don't survive a new phone,** by design (section 3).
+- **Readings don't survive a new phone,** by design (section 3), and
+  readings deleted to make room on a full phone are gone for good. Cloud
+  backup would change both (section 11).
 - **The iOS Keychain item outlives the app.** iOS keeps Keychain items
   after an app is deleted. A reinstall finds the old key with no database,
   and makes a new database with it; the key alone reveals nothing.
@@ -256,3 +264,34 @@ so nothing that reaches a tracker may be health data.
 - **Code obfuscation isn't used.** Dart is compiled ahead of time, and the
   binary holds no secrets to hide, so `--obfuscate` would add little but
   harder-to-read crash reports.
+
+## 11. If readings leave the phone later
+
+PulseLink doesn't move readings off the phone, apart from the snapshot sent
+to the watch (section 7). A consumer health app usually would: it would
+upload them to the cloud, and download them back to the phone when the user
+gets a new phone, reinstalls the app, or frees up space after older readings
+were deleted to make room. That's a reasonable feature, not a mistake to
+avoid, but it changes most of this document, so it would be designed as a
+change of its own rather than added in passing:
+
+- **The user chooses it.** Uploading is off until the user turns it on,
+  and they can see what's stored, download it, turn it off, and delete it
+  from the cloud along with their account.
+- **Encrypted all the way.** TLS in transit, and readings encrypted before
+  they leave the phone, ideally under a key the user holds (such as a
+  passkey or a recovery key) so the service can't read them. The phone's
+  own database key (section 2) still never leaves the phone.
+- **Downloads are untrusted input.** Readings coming back are checked like
+  any other outside data (section 6), merged without duplicates, and stored
+  under this phone's own key.
+- **The rules here change with it.** Section 7 and the network permission,
+  section 3's backup exclusion and its cost, the logging rules for a service
+  that now sees requests, and the Security rules in `CLAUDE.md` and the build
+  plan would all be updated in the same change.
+- **The law changes too.** Health data held on a server brings in laws a
+  phone-only app mostly avoids, such as the GDPR's rules for health data in
+  the EU, US state health privacy laws, and the FTC's Health Breach
+  Notification Rule. HIPAA usually doesn't apply to a consumer app the user
+  picks for themselves, unless it works for a healthcare provider or
+  insurer.

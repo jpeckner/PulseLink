@@ -279,7 +279,11 @@ keep it current in the same change.
 
 - Readings never leave the phone, except the current snapshot sent to the
   user's own watch. No networking code, analytics or third-party services
-  that see them.
+  that see them. That's PulseLink's scope, not a rule for every health app:
+  a consumer one would usually back readings up to the cloud and download
+  them again, onto a new phone or once there's room. Doing that here would
+  be its own change to these rules, designed as section 11 of
+  `docs/security.md` describes.
 - The database stays encrypted (`EncryptedDatabase`), in its
   backup-excluded folder (`pulseLinkDatabasePath`).
 - Keys and other secrets go only in `SecretStore` (the Keychain or Android
