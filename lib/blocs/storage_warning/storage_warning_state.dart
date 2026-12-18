@@ -15,6 +15,10 @@ sealed class StorageWarningState with _$StorageWarningState {
   /// Nothing to warn about, or the warning was dismissed.
   const factory none() = StorageWarningNone;
 
+  /// The phone is nearly out of space, though readings are still being
+  /// saved.
+  const factory nearlyFull() = StorageWarningNearlyFull;
+
   /// Readings since [since] aren't being saved, for the reason in
   /// [problem]; they're kept in memory and saving is tried again. [limit]
   /// says whether the earliest of them will soon be, or are being, lost.

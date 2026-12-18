@@ -409,12 +409,14 @@ data or a real strap:
 
    No data (stale) drops samples, so "No data from strap" appears after the
    real 10-second threshold.
-5. **Disk space override: None / Full** fakes a full disk: readings keep
-   showing, but none are saved, and the storage banner says so. Back to
-   **None**, the readings waiting in memory are saved at once, or 5 seconds
-   after the last try, as when you come back to the app after freeing space.
-   It fakes the disk above the real database, so no real readings are
-   deleted to make room.
+5. **Disk space override: None → Close to full → Full** fakes the disk.
+   Close to full reports 100 MB free: readings still save, and the banner
+   warns the phone is nearly full. Full fakes a full disk: readings keep
+   showing, but none are saved, and the banner says so. Back to **None**,
+   the free space is checked again, and the readings waiting in memory are
+   saved at once, or 5 seconds after the last try, as when you come back to
+   the app after freeing space. It fakes the disk above the real database,
+   so no real readings are deleted to make room.
 6. Long-press the title again to hide the buttons and turn the reading and
    disk space overrides off. Demo data, if on, stays on until switched
    back.
@@ -433,9 +435,9 @@ information, which remove nothing yet.
 
 | Code | Class | Where it goes for now | How to read it |
 | --- | --- | --- | --- |
-| Dart | `TrackerService` (`lib/data/tracker_service.dart`) | `dart:developer`, named `ble`, `bloc`, `watch`, `settings`, `readings` or `uncaught` | DevTools' Logging view, while `flutter run` is attached |
+| Dart | `TrackerService` (`lib/data/tracker_service.dart`) | `dart:developer`, named `ble`, `bloc`, `watch`, `settings`, `storage`, `readings` or `uncaught` | DevTools' Logging view, while `flutter run` is attached |
 | Swift (iPhone and watch) | `OSLogTracker` (`ios/Shared/ErrorTracker.swift`) | Apple's unified log, under the build's bundle ID, such as `com.jpeckner.pulselink.debug` | Console.app on a Mac, with the device selected, filtered on that subsystem |
-| Kotlin | `LogcatTracker` (`ErrorTracker.kt`) | Logcat, tagged `LeScan`, `LeConnection` or `AppSettingsOpener` | Android Studio's Logcat, or `adb logcat` |
+| Kotlin | `LogcatTracker` (`ErrorTracker.kt`) | Logcat, tagged `LeScan`, `LeConnection`, `AppSettingsOpener` or `FreeSpaceReader` | Android Studio's Logcat, or `adb logcat` |
 
 `main()`, `AppDelegate`, `PulseLinkWatchApp` and `MainActivity` each create
 their app's only tracker and pass it to everything that logs, as a required

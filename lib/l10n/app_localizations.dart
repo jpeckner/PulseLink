@@ -328,6 +328,12 @@ abstract class AppLocalizations {
   /// **'Readings since {time} can\'t be saved right now. PulseLink will keep trying.'**
   String storageFailedBanner(DateTime time);
 
+  /// Banner at the top of the live screen when the phone has under 500 MB free. Readings are still being saved; this warns before they can't be.
+  ///
+  /// In en, this message translates to:
+  /// **'Your phone is nearly out of storage. Free up space so PulseLink can keep saving readings.'**
+  String get storageNearlyFullBanner;
+
   /// Second line of the storage banner, when the readings waiting to be saved are close to the most PulseLink keeps in memory (about 4 hours).
   ///
   /// In en, this message translates to:

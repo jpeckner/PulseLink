@@ -181,6 +181,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get storageNearlyFullBanner =>
+      'Your phone is nearly out of storage. Free up space so PulseLink can keep saving readings.';
+
+  @override
   String get unsavedLimitNear =>
       'If this goes on, the earliest unsaved readings will soon be lost.';
 

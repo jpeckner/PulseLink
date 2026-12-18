@@ -83,6 +83,7 @@ class DebugOverrideButtons extends StatelessWidget {
   static String _diskSpaceLabel(DiskSpaceOverride diskSpace) =>
       switch (diskSpace) {
         DiskSpaceOverride.none => 'None',
+        DiskSpaceOverride.closeToFull => 'Close to full',
         DiskSpaceOverride.full => 'Full',
       };
 

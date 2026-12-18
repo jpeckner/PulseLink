@@ -46,6 +46,10 @@ extension AppDelegate: FlutterImplicitEngineDelegate {
         StrapEventsStreamHandler.register(with: messenger, streamHandler: strapLink)
         BleConnectionApiSetup.setUp(binaryMessenger: messenger, api: strapLink)
         AppSettingsApiSetup.setUp(binaryMessenger: messenger, api: AppSettingsOpener())
+        DeviceStorageApiSetup.setUp(
+            binaryMessenger: messenger,
+            api: FreeSpaceReader(tracker: tracker)
+        )
         let watchLink = WatchLink(tracker: tracker)
         WatchSessionApiSetup.setUp(binaryMessenger: messenger, api: watchLink)
         #if DEMO_DATA

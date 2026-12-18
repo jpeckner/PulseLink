@@ -25,9 +25,10 @@ folder imports the generated code; everything above it sees domain types.
 The `keep_pigeon_imports_local` lint enforces that, since Pigeon can't make
 the generated fields private.
 
-`app_settings/` works the same way, with its own contract,
-`pigeons/app_settings_api.dart`. Pigeon allows one Swift or Kotlin error
-class per module, so that contract leaves it to `ble_api.dart`'s generated
+`app_settings/` and `device_storage/` work the same way, with their own
+contracts, `pigeons/app_settings_api.dart` and
+`pigeons/device_storage_api.dart`. Pigeon allows one Swift or Kotlin error
+class per module, so those contracts leave it to `ble_api.dart`'s generated
 code.
 
 `app_version/` reads the installed app's version and build number through

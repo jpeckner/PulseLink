@@ -9,5 +9,6 @@ as the application context.
 
 Readings are stored, and deleted once they're 30 days old, in the data layer:
 `SwitchableStrapDataSource` and `ReadingRetention`. `storage_warning/` says
-when they aren't being saved, following `ReadingRecorder`, for the banner
-above the heart rate.
+when they aren't being saved, following `ReadingRecorder`, or when the phone
+is nearly full, following `LowStorageMonitor`, for the banner above the heart
+rate.
