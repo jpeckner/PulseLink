@@ -167,7 +167,7 @@ void main() {
           database.customStatement(
             // The test's own column names and placeholders, no outside
             // values: those are bound.
-            // ignore: pulselink_lints/no_sql_string_building
+            // ignore: pulselink_lints/avoid_sql_string_building
             'INSERT INTO readings (measured_at, $columns) '
             'VALUES (0, ${List.filled(values.length, '?').join(', ')})',
             values,
@@ -255,7 +255,7 @@ void main() {
       await database.customStatement(
         // A pragma takes no bound variables; the value is an int SQLite
         // returned.
-        // ignore: pulselink_lints/no_sql_string_building
+        // ignore: pulselink_lints/avoid_sql_string_building
         'PRAGMA max_page_count = ${pages.read<int>('page_count')}',
       );
     });
@@ -578,7 +578,7 @@ void main() {
     await background.customStatement(
       // A pragma takes no bound variables; the value is an int SQLite
       // returned.
-      // ignore: pulselink_lints/no_sql_string_building
+      // ignore: pulselink_lints/avoid_sql_string_building
       'PRAGMA max_page_count = ${pages.read<int>('page_count')}',
     );
     final backgroundStore = DriftReadingStore(

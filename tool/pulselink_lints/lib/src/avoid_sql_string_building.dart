@@ -23,22 +23,22 @@ import 'package:analyzer/error/error.dart';
 ///
 /// Only calls whose SQL argument is a `String` are checked, so drift's
 /// `select(table)` isn't.
-class NoSqlStringBuilding extends AnalysisRule {
+class AvoidSqlStringBuilding extends AnalysisRule {
   new()
     : super(
-        name: 'no_sql_string_building',
+        name: 'avoid_sql_string_building',
         description: 'Pass SQL as a constant, with values in variables.',
       );
 
   static const LintCode code = LintCode(
-    'no_sql_string_building',
+    'avoid_sql_string_building',
     "Don't build SQL from strings: a value could change the statement.",
     correctionMessage:
         'Write the SQL as a string literal or const, with `?` for each value, '
         "and pass the values as bound variables (drift's `Variable`, "
         "sqlite3's parameter list). If it's truly needed, add a comment "
         "saying why it's safe, then "
-        "'// ignore: pulselink_lints/no_sql_string_building'.",
+        "'// ignore: pulselink_lints/avoid_sql_string_building'.",
   );
 
   /// Methods whose first argument is SQL text.
@@ -72,7 +72,7 @@ class _Visitor extends SimpleAstVisitor<void> {
 
   @override
   void visitMethodInvocation(MethodInvocation node) {
-    if (!NoSqlStringBuilding._sqlMethods.contains(node.methodName.name)) {
+    if (!AvoidSqlStringBuilding._sqlMethods.contains(node.methodName.name)) {
       return;
     }
     // The SQL is the first argument, positional. Argument's other subtypes

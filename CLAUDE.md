@@ -276,7 +276,7 @@ skill (`.claude/skills/error-handling-review/`) and resolve its findings.
 Heart-rate readings are health data.
 
 - SQL is constant text, with values in bound variables. The
-  `no_sql_string_building` lint (`tool/pulselink_lints`) enforces this, in
+  `avoid_sql_string_building` lint (`tool/pulselink_lints`) enforces this, in
   tests too. Where a value truly can't be bound, such as a pragma, check it
   can't change the statement and ignore the lint with a comment saying why.
 - No health data (a heart rate, RR intervals, skin contact) in a log

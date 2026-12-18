@@ -6,12 +6,12 @@
 // ignore_for_file: non_constant_identifier_names
 
 import 'package:analyzer_testing/analysis_rule/analysis_rule.dart';
-import 'package:pulselink_lints/src/no_sql_string_building.dart';
+import 'package:pulselink_lints/src/avoid_sql_string_building.dart';
 import 'package:test_reflective_loader/test_reflective_loader.dart';
 
 void main() {
   defineReflectiveSuite(() {
-    defineReflectiveTests(NoSqlStringBuildingTest);
+    defineReflectiveTests(AvoidSqlStringBuildingTest);
   });
 }
 
@@ -27,10 +27,10 @@ class Database {
 ''';
 
 @reflectiveTest
-class NoSqlStringBuildingTest extends AnalysisRuleTest {
+class AvoidSqlStringBuildingTest extends AnalysisRuleTest {
   @override
   void setUp() {
-    rule = NoSqlStringBuilding();
+    rule = AvoidSqlStringBuilding();
     super.setUp();
   }
 

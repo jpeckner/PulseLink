@@ -57,7 +57,7 @@ class _Db {
   void execute(String sql) {}
 }
 
-void noSqlStringBuilding(_Db db, int id) =>
+void avoidSqlStringBuilding(_Db db, int id) =>
     db.execute('DELETE FROM t WHERE id = $id');
 EOF
 

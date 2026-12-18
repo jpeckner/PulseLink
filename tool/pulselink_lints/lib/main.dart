@@ -4,13 +4,13 @@
 
 import 'package:analysis_server_plugin/plugin.dart';
 import 'package:analysis_server_plugin/registry.dart';
+import 'package:pulselink_lints/src/avoid_sql_string_building.dart';
 import 'package:pulselink_lints/src/keep_pigeon_imports_local.dart';
 import 'package:pulselink_lints/src/no_assertions.dart';
 import 'package:pulselink_lints/src/no_catch_all_cases.dart';
 import 'package:pulselink_lints/src/no_dynamic.dart';
 import 'package:pulselink_lints/src/no_hardcoded_ui_strings.dart';
 import 'package:pulselink_lints/src/no_ignored_results.dart';
-import 'package:pulselink_lints/src/no_sql_string_building.dart';
 import 'package:pulselink_lints/src/use_switch_on_closed_types.dart';
 
 /// The entry point the analysis server looks for.
@@ -27,13 +27,13 @@ class PulseLinkLintsPlugin extends Plugin {
   @override
   void register(PluginRegistry registry) {
     registry
+      ..registerLintRule(AvoidSqlStringBuilding())
       ..registerLintRule(KeepPigeonImportsLocal())
       ..registerLintRule(NoAssertions())
       ..registerLintRule(NoCatchAllCases())
       ..registerLintRule(NoDynamic())
       ..registerLintRule(NoHardcodedUiStrings())
       ..registerLintRule(NoIgnoredResults())
-      ..registerLintRule(NoSqlStringBuilding())
       ..registerLintRule(UseSwitchOnClosedTypes());
   }
 }
