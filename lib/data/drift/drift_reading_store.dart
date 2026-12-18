@@ -9,6 +9,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
+import 'package:pulselink/data/drift/database_key.dart';
 import 'package:pulselink/data/drift/pulselink_database.dart';
 import 'package:pulselink/data/drift/row_marker.dart';
 import 'package:pulselink/data/reading_store.dart';
@@ -432,7 +433,9 @@ class DriftReadingStore implements ReadingStore {
     DriftRemoteException(:final remoteCause) =>
       _databaseCause(remoteCause) ?? remoteCause,
     CouldNotRollBackException(:final cause) => _databaseCause(cause) ?? cause,
-    // Finding or opening the database file, the first time it's used.
+    // Finding or opening the database file, or getting its key, the first
+    // time it's used.
+    DatabaseKeyUnavailable() ||
     FileSystemException() ||
     PlatformException() ||
     MissingPluginException() => error,

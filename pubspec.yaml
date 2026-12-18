@@ -30,6 +30,8 @@ dependencies:
   material_ui: ^1.11.0
   meta: ^1.19.0
   package_info_plus: ^10.2.2
+  path_provider: ^2.1.6
+  sqlite3: ^3.9.3
 
 dev_dependencies:
   bloc_test: ^10.0.0
@@ -50,3 +52,12 @@ flutter:
     # iOS native dependencies come from Swift Package Manager only; this
     # project never uses CocoaPods (CI fails if an ios/Podfile appears).
     enable-swift-package-manager: true
+
+# The database is encrypted (docs/security.md): package:sqlite3 bundles
+# SQLite3MultipleCiphers in place of plain SQLite. PulseLinkDatabase checks
+# at open that this build is the one loaded, so a fallback to an
+# unencrypted SQLite can't go unnoticed.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc

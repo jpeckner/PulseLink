@@ -14,6 +14,12 @@ Every branch that changes what the app's user sees adds a line under
 
 ## [Unreleased]
 
+### Security
+
+- **Readings are encrypted on your phone,** with a key that never leaves
+  it, and are left out of phone backups and transfers to a new phone. A
+  new phone starts with no readings.
+
 ## [1.0.0] - 2026-12-08
 
 The first release: Milestones 1-6 of the

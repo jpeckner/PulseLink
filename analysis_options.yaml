@@ -57,7 +57,7 @@ plugins:
     path: tool/pulselink_lints
     diagnostics:
       # SQL is constant text, with values in bound variables, so no value
-      # can change a statement.
+      # can change a statement (docs/security.md).
       avoid_sql_string_building: true
       # Pigeon's generated types have public, mutable fields, so only the
       # folder holding them uses them, converting them into domain types.

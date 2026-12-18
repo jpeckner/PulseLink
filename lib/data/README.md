@@ -6,8 +6,8 @@ faked in tests: `StrapDataSource` (BLE or fake), `StrapScanner` (BLE),
 reading, in SQLite through drift), and `WatchBridge` (WatchConnectivity via
 platform channels).
 `ReadingRetention` deletes readings once they're 30 days old, as new ones are
-stored. `SecretStore` (the Keychain or Android Keystore) holds keys and other
-secrets; `secret_store/` has its implementation.
+stored. `SecretStore` (the Keychain or Android Keystore) holds the database's
+key; `secret_store/` has its implementation.
 `TrackerService` is where errors are reported from, and normal events
 noted, for now through `dart:developer`; a crash reporting service would
 plug in there.
@@ -32,7 +32,10 @@ it's one read at launch, which needs no native code of PulseLink's.
 an interface to fake.
 
 `drift/` holds PulseLink's SQLite database, `PulseLinkDatabase`, whose
-tables drift generates code for, and `DriftReadingStore`. Times are stored
+tables drift generates code for, and `DriftReadingStore`. The database is
+encrypted: `EncryptedDatabase` opens it with the key `DatabaseKeys` finds or
+makes, in the app's backup-excluded Application Support folder (see
+[docs/security.md](../../docs/security.md)). Times are stored
 as microseconds since the epoch, and enums by name, so changing an enum
 never changes what a stored row means. A row read back is checked like any
 outside input: one that isn't a valid reading is left out and reported.

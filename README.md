@@ -78,9 +78,9 @@ still to come, in that order, built one at a time. See the
 [build plan](<BLE Heart-Rate Monitor Flutter + Apple Watch Build Plan.md>), the
 [learning log](docs/learning-log.md), the
 [architecture](docs/architecture.md) diagrams, the
-[hazard table](docs/hazards.md), and the
-[manual test plan](docs/test-plan.md) for checks that need a real phone,
-strap or watch.
+[hazard table](docs/hazards.md), the [security](docs/security.md)
+practices, and the [manual test plan](docs/test-plan.md) for checks that
+need a real phone, strap or watch.
 
 - [x] 1. Setup and skeleton
 - [x] 2. Domain and fake data (demo mode)

@@ -46,7 +46,8 @@ flowchart TB
     scanner["BleStrapScanner<br/>StrapScanner"]
     settings["PlatformAppSettings<br/>AppSettings"]
     bridge["PigeonWatchBridge<br/>WatchBridge"]
-    store["DriftReadingStore<br/>ReadingStore: SQLite through drift,<br/>on a background isolate"]
+    store["DriftReadingStore<br/>ReadingStore: SQLite through drift,<br/>on a background isolate,<br/>encrypted (EncryptedDatabase)"]
+    secrets["PlatformSecretStore<br/>SecretStore: Keychain or Keystore,<br/>holds the database key"]
     retention["ReadingRetention<br/>deletes readings after 30 days,<br/>as new ones are stored"]
   end
 
@@ -78,6 +79,7 @@ flowchart TB
   sync -- "follows state" --> lhr
   sync --> bridge
   retention -- "follows saves, deletes" --> store
+  store -- "database key" --> secrets
   switchable -- "current source" --> ble
   ble --> bleApi
   scanner --> bleApi
@@ -114,7 +116,8 @@ flowchart TB
 | Data | `ReadingRetention` | Deletes readings older than 30 days at launch, then at the first reading stored at least a day after the last deletion, following `ReadingStore.addReadingResults`. |
 | Data | `BleStrapDataSource` | The strap through `ble_api`. Parses raw Heart Rate Measurement bytes in exactly one place. Expected failures come back as typed results, never exceptions. |
 | Data | `PigeonWatchBridge` | The watch through `watch_api`. Turns platform errors into a `WatchDeliveryResult`. |
-| Data | `DriftReadingStore` | Every reading and connection event in SQLite, through drift (`lib/data/drift/`). Turns what the database throws into a `ReadingStoreResult`, with storage full as its own case. On a full disk it deletes one batch of the oldest readings to make room, in journal space `PulseLinkDatabase.reserveJournalSpace` set aside while there was some. Watches the newest stored reading, reports each save's result on `addReadingResults`, and leaves out, and reports, any stored row that isn't a valid reading. Rows don't say where they came from: debug and profile builds mark demo data in tables of its own through `DebugDemoMarker`, the debug-only `RowMarker` `debugApp` passes; `releaseApp` passes none. |
+| Data | `DriftReadingStore` | Every reading and connection event in SQLite, through drift (`lib/data/drift/`). Turns what the database throws into a `ReadingStoreResult`, with storage full as its own case. On a full disk it deletes one batch of the oldest readings to make room, in journal space `PulseLinkDatabase.reserveJournalSpace` set aside while there was some. Watches the newest stored reading, reports each save's result on `addReadingResults`, and leaves out, and reports, any stored row that isn't a valid reading. Rows don't say where they came from: debug and profile builds mark demo data in tables of its own through `DebugDemoMarker`, the debug-only `RowMarker` `debugApp` passes; `releaseApp` passes none. Its database is an `EncryptedDatabase`, which `DatabaseKeys` unlocks with a key from `SecretStore` (docs/security.md). |
+| Data | `PlatformSecretStore` | The database key, in the iOS Keychain (after first unlock, this device only) or encrypted under an Android Keystore key, through `flutter_secure_storage`. Platform errors come back as typed results. |
 | Data | `TrackerService` | Where errors are reported from: fatal from `UncaughtErrorReporter`, non-fatal from `AppBlocObserver`, from the platform-channel failures `BleStrapDataSource`, `PlatformAppSettings` and `PigeonWatchBridge` catch, and from database failures `DriftReadingStore` catches. Logs through `dart:developer` for now; a crash reporting service, and Milestone 7's in-app debug log, would plug in there. Expected failures and normal events, such as a malformed packet, aren't errors: they're noted through its `logInfo()`, by `AppBlocObserver`, `BleStrapDataSource`, `WatchSync` and `ReadingRetention`. |
 
 ### Swap points
@@ -128,8 +131,9 @@ flowchart TB
 | Demo marks | none in release | `DebugDemoMarker`, which marks what's stored while demo data is on, in the `demo_readings` and `demo_connection_events` tables. It creates them itself, with the first demo row, so release databases never have them. |
 | `StrapScanner` | `BleStrapScanner` | Tests: `StubStrapScanner`. |
 | `AppSettings` | `PlatformAppSettings` | Tests: `StubAppSettings`. |
+| `SecretStore` | `PlatformSecretStore` | Tests: `FakeSecretStore`, which can be unreadable or fail writes. |
 | `WatchBridge` | `PigeonWatchBridge` | Tests: `FakeWatchBridge`, which records snapshots and can fail before or after returning a future. |
-| `ReadingStore` | `DriftReadingStore` on a file in the app's documents folder | Tests: `DriftReadingStore` on an in-memory database, and `RecordingReadingStore`, which records each change and answers with a chosen result. |
+| `ReadingStore` | `DriftReadingStore` on an encrypted file in the app's Application Support folder | Tests: `DriftReadingStore` on an in-memory database, and `RecordingReadingStore`, which records each change and answers with a chosen result. |
 | `TrackerService` | the one `main()` creates, a required constructor argument wherever errors are reported | Tests: `RecordingTrackerService`, which records each error. |
 | Clock | system clock | Tests: `package:clock` with a fixed or fake-async clock, for staleness and `sentAt`. |
 
