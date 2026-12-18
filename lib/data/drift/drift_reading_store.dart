@@ -20,6 +20,9 @@ import 'package:pulselink/domain/stored_reading.dart';
 /// SQLite's result code for a full disk or database.
 const _sqliteFull = 13;
 
+/// ENOSPC, the system's error for a full disk, on iOS and Android alike.
+const _noSpaceLeft = 28;
+
 /// A [ReadingStore] in PulseLink's SQLite database, through drift.
 ///
 /// drift runs statements on its one connection in the order they're sent,
@@ -29,8 +32,9 @@ class DriftReadingStore implements ReadingStore {
   /// running out noted, once for each run of the same failure, rather than
   /// once a second while readings arrive.
   ///
-  /// `makeRoomBatch` is how many of the oldest readings go at a time when
-  /// the device is out of storage: an hour's worth, by default.
+  /// `makeRoomBatch` is how many of the oldest readings go when the device
+  /// is out of storage: an hour's worth, by default. Deleting that many has
+  /// to fit in the space [PulseLinkDatabase.reserveJournalSpace] reserves.
   ///
   /// `marker`, which only debug and profile builds pass, adds rows with each
   /// reading and connection event, in the same transaction: demo marks.
@@ -48,6 +52,14 @@ class DriftReadingStore implements ReadingStore {
   /// Never closed: the store, like its database, lives as long as the app.
   final _addReadingResults = StreamController<ReadingStoreResult>.broadcast();
   final TrackerService _tracker;
+
+  /// Reserving space to delete readings in, once each time the app runs, or
+  /// null before the first reading is stored.
+  Future<ReadingStoreResult>? _reservingSpace;
+
+  /// Whether to delete the oldest readings if the next one doesn't fit:
+  /// not after doing so, until a reading is stored again.
+  bool _canMakeRoom = true;
 
   /// How the last call failed, already reported, or null if it didn't.
   _Failure? _lastFailure;
@@ -69,22 +81,46 @@ class DriftReadingStore implements ReadingStore {
     StoredReading reading,
     RowWrite? mark,
   ) async {
-    var result = await _change('store a reading', () => _insert(reading, mark));
+    final result = await _store(reading, mark);
+    if (!result.isStorageFull || !_canMakeRoom) {
+      return result;
+    }
     // Deleting rows frees pages inside the database file, which SQLite
     // reuses, so a reading that didn't fit can fit after some are deleted.
-    // Ends: each pass deletes at least one reading, and once none are left
-    // _deleteOldest returns storageFull.
-    while (result.isStorageFull) {
-      switch (await _deleteOldest()) {
-        case ReadingStoreResult.done:
-          result = await _change(
-            'store a reading',
-            () => _insert(reading, mark),
-          );
-        case final failure &&
-            (ReadingStoreResult.storageFull || ReadingStoreResult.failed):
-          return failure;
-      }
+    // Only one batch, and no more until a reading is stored: if that wasn't
+    // enough, deleting more won't help, and would lose the history for
+    // nothing.
+    _canMakeRoom = false;
+    return switch (await _deleteOldest()) {
+      ReadingStoreResult.done => await _store(reading, mark),
+      final failure &&
+          (ReadingStoreResult.storageFull || ReadingStoreResult.failed) =>
+        failure,
+    };
+  }
+
+  /// Stores [reading]. Once it has, making room can be tried again, and the
+  /// space that needs is reserved, the first time.
+  Future<ReadingStoreResult> _store(
+    StoredReading reading,
+    RowWrite? mark,
+  ) async {
+    final result = await _change(
+      'store a reading',
+      () => _insert(reading, mark),
+    );
+    switch (result) {
+      case ReadingStoreResult.done:
+        _canMakeRoom = true;
+        // Ignored: the reading is stored either way, and _change has noted
+        // or reported the failure. Only making room on a full disk may not
+        // work.
+        final _ = await (_reservingSpace ??= _change(
+          'reserve space for deleting readings',
+          _database.reserveJournalSpace,
+        ));
+      case ReadingStoreResult.storageFull || ReadingStoreResult.failed:
+        break;
     }
     return result;
   }
@@ -422,7 +458,10 @@ class DriftReadingStore implements ReadingStore {
 
   _Failure _failed(String action, Object cause, StackTrace stackTrace) {
     final failure = switch (cause) {
-      SqliteException(resultCode: _sqliteFull) => _Failure.storageFull,
+      SqliteException(resultCode: _sqliteFull) ||
+      FileSystemException(
+        osError: OSError(errorCode: _noSpaceLeft),
+      ) => _Failure.storageFull,
       // Anything but a full disk is a failure that shouldn't happen, and an
       // Object can't list its kinds.
       // ignore: pulselink_lints/no_catch_all_cases

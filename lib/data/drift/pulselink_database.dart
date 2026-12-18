@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See the LICENSE file in the project root for the full license text.
 
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 
 part 'pulselink_database.g.dart';
@@ -87,8 +89,52 @@ class PulseLinkDatabase extends _$PulseLinkDatabase {
       // Keeps the rollback journal's file between transactions rather than
       // deleting it. On a full disk SQLite couldn't create it again, and
       // would say it can't open the database file, not that the disk is
-      // full.
+      // full. It also keeps the space reserveJournalSpace gives it.
       await customStatement('PRAGMA journal_mode = PERSIST');
     },
   );
+
+  /// How big [reserveJournalSpace] makes the journal: 1 MB. Deleting an hour
+  /// of readings with four RR intervals each, as at 240 bpm, needs about
+  /// 600 KB.
+  static const int _reservedJournalBytes = 1024 * 1024;
+
+  /// Grows the rollback journal's file to 1 MB, if it's smaller, so old
+  /// readings can be deleted even once the disk is full.
+  ///
+  /// SQLite copies each page to the journal before changing it, so deleting
+  /// needs space too. The file never shrinks (see [migration]), so once it's
+  /// this big, a transaction that needs no more of it than this fits.
+  ///
+  /// SQLite has no setting for this, so it adds zeros to the end of the
+  /// file, between transactions. SQLite ignores what's past the end of its
+  /// own records, as it does what earlier transactions leave there. Doing it
+  /// through SQL instead would grow the database file too, and on a nearly
+  /// full iPhone, undoing that can fail, which leaves the database unusable
+  /// until there's space.
+  ///
+  /// Call it once something has been written, which creates the journal.
+  /// Throws a [FileSystemException] if there's no room, leaving the journal
+  /// as big as it could get.
+  Future<void> reserveJournalSpace() => exclusively(() async {
+    final path = await customSelect(
+      "SELECT file FROM pragma_database_list WHERE name = 'main'",
+    ).map((row) => row.read<String>('file')).getSingle();
+    final journal = File('$path-journal');
+    // A database in memory has no path, and no journal file.
+    if (path.isEmpty || !journal.existsSync()) {
+      return;
+    }
+    final missing = _reservedJournalBytes - journal.lengthSync();
+    if (missing <= 0) {
+      return;
+    }
+    final file = await journal.open(mode: FileMode.writeOnlyAppend);
+    try {
+      await file.writeFrom(Uint8List(missing));
+      await file.flush();
+    } finally {
+      await file.close();
+    }
+  });
 }
