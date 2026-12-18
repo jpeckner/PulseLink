@@ -6,13 +6,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_state.dart';
+import 'package:pulselink/data/debug/debug_disk_space_store.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
 import 'package:pulselink/domain/debug/heart_rate_source.dart';
 
-/// Debug and profile builds only. While revealed, shows three buttons: the
+/// Debug and profile builds only. While revealed, shows four buttons: the
 /// first switches between demo data and real data, the second switches
-/// whether the strap can detect skin contact, and the third cycles through
-/// the conditions that kind of strap can be in.
+/// whether the strap can detect skin contact, the third cycles through the
+/// conditions that kind of strap can be in, and the fourth cycles through
+/// the disk space the reading store fakes.
 class DebugOverrideButtons extends StatelessWidget {
   const new({
     required this.cubit,
@@ -36,7 +38,7 @@ class DebugOverrideButtons extends StatelessWidget {
       bloc: cubit,
       builder: (context, state) => switch (state) {
         DebugOverrideHidden() => const SizedBox.shrink(),
-        DebugOverrideShown(:final readingOverride) => Padding(
+        DebugOverrideShown(:final readingOverride, :final diskSpace) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -61,12 +63,26 @@ class DebugOverrideButtons extends StatelessWidget {
                 icon: const Icon(Icons.bug_report_outlined),
                 label: Text('Override: ${_conditionLabel(readingOverride)}'),
               ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: cubit.cycleDiskSpace,
+                icon: const Icon(Icons.sd_storage_outlined),
+                label: Text(
+                  'Disk space override: ${_diskSpaceLabel(diskSpace)}',
+                ),
+              ),
             ],
           ),
         ),
       },
     );
   }
+
+  static String _diskSpaceLabel(DiskSpaceOverride diskSpace) =>
+      switch (diskSpace) {
+        DiskSpaceOverride.none => 'None',
+        DiskSpaceOverride.full => 'Full',
+      };
 
   static String _dataLabel(HeartRateSource source) => switch (source) {
     HeartRateSource.strap => 'Data: Real strap',

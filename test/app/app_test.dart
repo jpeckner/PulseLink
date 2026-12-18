@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pulselink/app/app.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
+import 'package:pulselink/blocs/storage_warning/storage_warning_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
 import 'package:pulselink/data/switchable_strap_data_source.dart';
@@ -22,6 +23,11 @@ import '../helpers/stub_app_settings.dart';
 import '../helpers/stub_heart_rate_source.dart';
 import '../helpers/stub_strap_data_source.dart';
 import '../helpers/stub_strap_scanner.dart';
+
+/// A storage banner with nothing to say: nothing is stored, so nothing
+/// fails.
+StorageWarningCubit _noWarnings() =>
+    StorageWarningCubit(recorder: recorderFor(RecordingReadingStore()));
 
 void main() {
   group('PulseLinkApp', () {
@@ -41,6 +47,7 @@ void main() {
         PulseLinkApp(
           liveHeartRateCubit: cubit,
           strapBatteryCubit: batteryCubit,
+          storageWarningCubit: _noWarnings(),
           strapScanner: StubStrapScanner(),
           appSettings: StubAppSettings(),
           onStrapSelected: (_) {},
@@ -79,6 +86,7 @@ void main() {
         PulseLinkApp(
           liveHeartRateCubit: cubit,
           strapBatteryCubit: batteryCubit,
+          storageWarningCubit: _noWarnings(),
           strapScanner: scanner,
           appSettings: StubAppSettings(),
           onStrapSelected: (_) {},
@@ -116,6 +124,7 @@ void main() {
         PulseLinkApp(
           liveHeartRateCubit: cubit,
           strapBatteryCubit: batteryCubit,
+          storageWarningCubit: _noWarnings(),
           strapScanner: StubStrapScanner(),
           appSettings: StubAppSettings(),
           onStrapSelected: (_) {},

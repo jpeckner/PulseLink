@@ -4,6 +4,7 @@
 
 import 'package:bloc/bloc.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_state.dart';
+import 'package:pulselink/data/debug/debug_disk_space_store.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
 
 /// Debug and profile builds only. Shows and hides the override buttons, and
@@ -23,8 +24,12 @@ class DebugOverrideCubit extends Cubit<DebugOverrideState> {
   /// can't. Does nothing while hidden.
   void toggleSkinContactDetection() {
     switch (state) {
-      case DebugOverrideShown(:final readingOverride):
-        _apply(DebugOverrideState.shown(readingOverride.withOtherDetection));
+      case final DebugOverrideShown shown:
+        _apply(
+          shown.copyWith(
+            readingOverride: shown.readingOverride.withOtherDetection,
+          ),
+        );
       case DebugOverrideHidden():
         // No buttons are showing, so there's nothing to switch.
         break;
@@ -34,8 +39,31 @@ class DebugOverrideCubit extends Cubit<DebugOverrideState> {
   /// Moves to the strap's next condition. Does nothing while hidden.
   void cycleCondition() {
     switch (state) {
-      case DebugOverrideShown(:final readingOverride):
-        _apply(DebugOverrideState.shown(readingOverride.withNextCondition));
+      case final DebugOverrideShown shown:
+        _apply(
+          shown.copyWith(
+            readingOverride: shown.readingOverride.withNextCondition,
+          ),
+        );
+      case DebugOverrideHidden():
+        // No buttons are showing, so there's nothing to cycle.
+        break;
+    }
+  }
+
+  /// Moves to the next disk space to fake: none, then full. Does nothing
+  /// while hidden.
+  void cycleDiskSpace() {
+    switch (state) {
+      case final DebugOverrideShown shown:
+        _apply(
+          shown.copyWith(
+            diskSpace: switch (shown.diskSpace) {
+              DiskSpaceOverride.none => DiskSpaceOverride.full,
+              DiskSpaceOverride.full => DiskSpaceOverride.none,
+            },
+          ),
+        );
       case DebugOverrideHidden():
         // No buttons are showing, so there's nothing to cycle.
         break;
@@ -60,10 +88,15 @@ class DebugOverrideCubit extends Cubit<DebugOverrideState> {
     }
     // The override is always derived from the state, never set apart
     // from it, so hiding the buttons can't leave an override running.
-    _settings.readingOverride = switch (next) {
-      DebugOverrideHidden() => null,
-      DebugOverrideShown(:final readingOverride) => readingOverride,
-    };
+    _settings
+      ..readingOverride = switch (next) {
+        DebugOverrideHidden() => null,
+        DebugOverrideShown(:final readingOverride) => readingOverride,
+      }
+      ..diskSpace = switch (next) {
+        DebugOverrideHidden() => DiskSpaceOverride.none,
+        DebugOverrideShown(:final diskSpace) => diskSpace,
+      };
     emit(next);
   }
 }

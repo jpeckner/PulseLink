@@ -171,7 +171,7 @@ void main() {
           ReadingSaveStatus.behind(
             problem: ReadingStorageProblem.full,
             since: _now,
-            droppedSome: false,
+            limit: UnsavedLimit.farOff,
           ),
         ]);
 
@@ -201,7 +201,7 @@ void main() {
           ReadingSaveStatus.behind(
             problem: ReadingStorageProblem.failed,
             since: _now,
-            droppedSome: false,
+            limit: UnsavedLimit.farOff,
           ),
         );
       });
@@ -329,6 +329,36 @@ void main() {
       });
     });
 
+    test('says when the limit is near, then reached, and stays there until '
+        'storing works', () {
+      inFakeTime((async) {
+        store.result = ReadingStoreResult.failed;
+        // Near at 7 of 8 waiting.
+        final recorder = recorderWith(maxUnsaved: 8)..record(_sample(60));
+        async.flushMicrotasks();
+        final limits = <UnsavedLimit>[];
+        recorder.statuses.listen(
+          (status) => switch (status) {
+            ReadingSaveStatusBehind(:final limit) => limits.add(limit),
+            ReadingSaveStatusSaving() => null,
+          },
+        );
+        // The receiving event and 60 wait; 61 to 65 make 7, 66 makes 8 and
+        // 67 is one too many.
+        for (var bpm = 61; bpm < 68; bpm++) {
+          recorder.record(_sample(bpm));
+        }
+        async.flushMicrotasks();
+        expect(limits, [UnsavedLimit.near, UnsavedLimit.reached]);
+
+        store.result = ReadingStoreResult.done;
+        async.elapse(const Duration(seconds: 5));
+        expect(recorder.status, const ReadingSaveStatus.saving());
+        // The receiving event was dropped.
+        expect(store.readings, hasLength(8));
+      });
+    });
+
     test('says some were dropped', () {
       inFakeTime((async) {
         store.result = ReadingStoreResult.failed;
@@ -343,7 +373,7 @@ void main() {
           ReadingSaveStatus.behind(
             problem: ReadingStorageProblem.failed,
             since: _now,
-            droppedSome: true,
+            limit: UnsavedLimit.reached,
           ),
         );
       });

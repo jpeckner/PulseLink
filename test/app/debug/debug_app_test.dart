@@ -128,13 +128,13 @@ void main() {
       expect(demoWatchesMade, 0);
     });
 
-    testWidgets('long-pressing the title shows the three override buttons, '
+    testWidgets('long-pressing the title shows the four override buttons, '
         'the data toggle first', (tester) async {
       await pumpDebugApp(tester);
       await showOverride(tester);
 
       final buttons = find.byType(OutlinedButton);
-      expect(buttons, findsNWidgets(3));
+      expect(buttons, findsNWidgets(4));
       expect(
         find.descendant(
           of: buttons.first,
@@ -144,6 +144,7 @@ void main() {
       );
       expect(find.textContaining('Skin-contact detection'), findsOneWidget);
       expect(find.textContaining('Override:'), findsOneWidget);
+      expect(find.text('Disk space override: None'), findsOneWidget);
     });
 
     testWidgets('the data toggle switches to demo data, and back to no '
@@ -181,6 +182,41 @@ void main() {
         ConnectionEventKind.receiving,
         ConnectionEventKind.stopped,
       ]);
+    });
+
+    testWidgets('faking a full disk shows the storage banner, while the '
+        'heart rate carries on, and saves once it ends', (tester) async {
+      await pumpDebugApp(tester);
+      await pickStrap(tester);
+      await showOverride(tester);
+      await tester.tap(find.text('Disk space override: None'));
+      await tester.pump();
+
+      strap.emit(
+        HeartRateSample.measured(
+          beatsPerMinute: beatsPerMinuteOf(72),
+          timestamp: clock.now(),
+          skinContact: SkinContact.detected,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('72'), findsOneWidget);
+      expect(find.byType(MaterialBanner), findsOneWidget);
+      expect(find.textContaining('Phone storage is full'), findsOneWidget);
+      expect(store.batches, isEmpty);
+
+      // Back to the real disk: the next try, 5 seconds after the failure,
+      // saves the reading, and the banner goes.
+      await tester.tap(find.text('Disk space override: Full'));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      expect(store.readings, hasLength(1));
+      expect(find.byType(MaterialBanner), findsNothing);
+
+      // Lets the reading go stale, so no timer outlives the test.
+      await tester.pump(const Duration(seconds: 11));
     });
 
     testWidgets('opens the reading store once, with a demo marker that marks '

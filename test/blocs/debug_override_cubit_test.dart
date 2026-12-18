@@ -6,6 +6,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_state.dart';
+import 'package:pulselink/data/debug/debug_disk_space_store.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 
@@ -173,6 +174,60 @@ void main() {
       expect: () => <DebugOverrideState>[],
       verify: (_) => expect(settings.readingOverride, isNull),
     );
+
+    group('disk space', () {
+      blocTest<DebugOverrideCubit, DebugOverrideState>(
+        'cycles none and full, and the store fakes it',
+        build: build,
+        act: (cubit) => cubit
+          ..toggleVisibility()
+          ..cycleDiskSpace(),
+        skip: 1,
+        expect: () => [
+          DebugOverrideState.shown(
+            _detecting(DetectingStrapCondition.normal),
+            diskSpace: DiskSpaceOverride.full,
+          ),
+        ],
+        verify: (_) => expect(settings.diskSpace, DiskSpaceOverride.full),
+      );
+
+      blocTest<DebugOverrideCubit, DebugOverrideState>(
+        'stays as the other buttons change the strap',
+        build: build,
+        act: (cubit) => cubit
+          ..toggleVisibility()
+          ..cycleDiskSpace()
+          ..cycleCondition()
+          ..toggleSkinContactDetection(),
+        skip: 3,
+        expect: () => [
+          DebugOverrideState.shown(
+            _nonDetecting(NonDetectingStrapCondition.stale),
+            diskSpace: DiskSpaceOverride.full,
+          ),
+        ],
+      );
+
+      blocTest<DebugOverrideCubit, DebugOverrideState>(
+        'goes back to none when the buttons are hidden',
+        build: build,
+        act: (cubit) => cubit
+          ..toggleVisibility()
+          ..cycleDiskSpace()
+          ..toggleVisibility(),
+        skip: 2,
+        expect: () => [const DebugOverrideState.hidden()],
+        verify: (_) => expect(settings.diskSpace, DiskSpaceOverride.none),
+      );
+
+      blocTest<DebugOverrideCubit, DebugOverrideState>(
+        'does nothing while hidden',
+        build: build,
+        act: (cubit) => cubit.cycleDiskSpace(),
+        expect: () => <DebugOverrideState>[],
+      );
+    });
 
     test('does nothing after close', () async {
       final cubit = build();

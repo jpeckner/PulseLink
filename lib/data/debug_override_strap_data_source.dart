@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for the full license text.
 
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:pulselink/data/debug/debug_disk_space_store.dart';
 import 'package:pulselink/data/strap_data_source.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
@@ -129,6 +130,9 @@ class DebugOverrideSettings {
   /// Applied to each sample as it arrives. Null passes samples through
   /// untouched.
   ReadingOverride? readingOverride;
+
+  /// What `DebugDiskSpaceStore` fakes.
+  DiskSpaceOverride diskSpace = DiskSpaceOverride.none;
 
   /// Whether the strap itself last indicated it can detect skin contact, or
   /// null if it hasn't said yet. Tracked from the incoming samples, before

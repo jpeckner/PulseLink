@@ -390,7 +390,7 @@ Debug and profile builds (never release builds) include a debug override,
 for switching to demo data and exercising the app's warning states, with demo
 data or a real strap:
 
-1. Long-press the **PulseLink** title. Three buttons appear above the
+1. Long-press the **PulseLink** title. Four buttons appear above the
    disclaimer. They start out matching what's on screen, so revealing them
    doesn't change anything.
 2. **Data: Real strap / Demo** switches between real data and demo data. The
@@ -407,8 +407,14 @@ data or a real strap:
 
    No data (stale) drops samples, so "No data from strap" appears after the
    real 10-second threshold.
-5. Long-press the title again to hide the buttons and turn the reading
-   override off. Demo data, if on, stays on until switched back.
+5. **Disk space override: None / Full** fakes a full disk: readings keep
+   showing, but none are saved, and the storage banner says so. Back to
+   **None**, the next try saves the readings waiting in memory. It fakes
+   the disk above the real database, so no real readings are deleted to
+   make room.
+6. Long-press the title again to hide the buttons and turn the reading and
+   disk space overrides off. Demo data, if on, stays on until switched
+   back.
 
 Release builds don't contain this code: only `debugApp`
 (`lib/app/debug/debug_app.dart`) creates it, `main()` uses `debugApp` only in

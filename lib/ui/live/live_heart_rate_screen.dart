@@ -30,6 +30,7 @@ class LiveHeartRateScreen extends StatelessWidget {
     required this.buildStrapPicker,
     required this.onStrapSelected,
     required this.appVersion,
+    this.storageWarning,
     this.debugControls,
     this.debugBadge,
     this.onTitleLongPress,
@@ -54,6 +55,10 @@ class LiveHeartRateScreen extends StatelessWidget {
   /// Shown under the disclaimer; nothing is shown there if it's null,
   /// because the platform couldn't say.
   final AppVersion? appVersion;
+
+  /// Shown across the top, above the heart rate rather than in its place:
+  /// the storage banner, which takes no space when there's nothing to say.
+  final Widget? storageWarning;
 
   /// Shown just above the disclaimer, overlaid so it takes no layout space.
   /// Only supplied in non-release builds.
@@ -98,60 +103,66 @@ class LiveHeartRateScreen extends StatelessWidget {
           ],
         ),
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                Expanded(
-                  // Debug controls float over the bottom of this area rather
-                  // than taking layout space, so the readout never moves when
-                  // they appear or disappear, and debug and release layouts
-                  // match.
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Center(
-                        child: switch (state) {
-                          LiveHeartRateNoStrap() => _NoStrapView(
-                            // Not awaited, as for the app bar's button.
-                            onFindStrap: () => unawaited(_findStrap(context)),
-                          ),
-                          LiveHeartRateWaiting() => const _WaitingView(),
-                          LiveHeartRateReading(:final sample, :final isStale) =>
-                            _ReadingView(sample: sample, isStale: isStale),
-                          LiveHeartRateConnectionFailed(:final failure) =>
-                            _ConnectionFailedView(
-                              failure: failure,
-                              appSettings: appSettings,
-                              // Not awaited: start() reports how it went by
-                              // changing the cubit's state, which this screen
-                              // already shows. It only throws on a bug in a
-                              // source, which is left to the zone's error
-                              // handler (see main.dart).
-                              onTryAgain: () => unawaited(cubit.start()),
-                            ),
-                        },
-                      ),
-                      if (debugControls case final controls?)
-                        Align(
-                          alignment: Alignment.bottomCenter,
-                          child: controls,
-                        ),
-                    ],
-                  ),
+          child: Column(
+            children: [
+              ?storageWarning,
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: _content(context, state),
                 ),
-                const DisclaimerBanner(),
-                if (appVersion case final version?) ...[
-                  const SizedBox(height: 4),
-                  AppVersionLabel(version: version),
-                ],
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+
+  /// Everything below the storage banner: the heart rate, or why there's
+  /// none, then the disclaimer and the app's version.
+  Widget _content(BuildContext context, LiveHeartRateState state) => Column(
+    children: [
+      Expanded(
+        // Debug controls float over the bottom of this area rather than
+        // taking layout space, so the readout never moves when they appear
+        // or disappear, and debug and release layouts match.
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Center(
+              child: switch (state) {
+                LiveHeartRateNoStrap() => _NoStrapView(
+                  // Not awaited, as for the app bar's button.
+                  onFindStrap: () => unawaited(_findStrap(context)),
+                ),
+                LiveHeartRateWaiting() => const _WaitingView(),
+                LiveHeartRateReading(:final sample, :final isStale) =>
+                  _ReadingView(sample: sample, isStale: isStale),
+                LiveHeartRateConnectionFailed(:final failure) =>
+                  _ConnectionFailedView(
+                    failure: failure,
+                    appSettings: appSettings,
+                    // Not awaited: start() reports how it went by changing
+                    // the cubit's state, which this screen already shows.
+                    // It only throws on a bug in a source, which is left to
+                    // the zone's error handler (see main.dart).
+                    onTryAgain: () => unawaited(cubit.start()),
+                  ),
+              },
+            ),
+            if (debugControls case final controls?)
+              Align(alignment: Alignment.bottomCenter, child: controls),
+          ],
+        ),
+      ),
+      const DisclaimerBanner(),
+      if (appVersion case final version?) ...[
+        const SizedBox(height: 4),
+        AppVersionLabel(version: version),
+      ],
+    ],
+  );
 
   /// Opens the strap picker, and passes on the strap picked there, if any.
   /// Closing the picker without picking one changes nothing.

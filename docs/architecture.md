@@ -29,12 +29,14 @@ flowchart TB
     live["LiveHeartRateScreen<br/>No strap connected · Find strap<br/>bpm readout · Updated or stale<br/>skin-contact chip · battery"]
     problem["ProblemView<br/>why there's no heart rate,<br/>Try again · Open Settings"]
     disclaimer["DisclaimerBanner<br/>not a medical device"]
+    storageBanner["StorageWarningBanner<br/>above the heart rate: readings not saved,<br/>Retry now · Dismiss"]
     picker["StrapPickerScreen<br/>owns a StrapPickerCubit"]
   end
 
   subgraph STATE["State · lib/blocs"]
     lhr["LiveHeartRateCubit<br/>noStrap · waiting · reading with isStale · connectionFailed<br/>stale 10 s after the sample's timestamp"]
     battery["StrapBatteryCubit<br/>BatteryLevel or unknown"]
+    storageWarning["StorageWarningCubit<br/>none · notSaving with reason, since and limit<br/>dismissed until worse, back, or an hour on"]
     pickerCubit["StrapPickerCubit<br/>scanning with straps found · failed"]
     selection["StrapSelection<br/>switches to the picked strap,<br/>restarts the live cubit"]
     sync["WatchSync<br/>iOS only · not a Cubit<br/>sends each change to the watch"]
@@ -66,6 +68,9 @@ flowchart TB
   app --> live
   live --> problem
   live --> disclaimer
+  live --> storageBanner
+  storageBanner -- "reads state" --> storageWarning
+  storageWarning -- "follows its ReadingRecorder" --> switchable
   live -- "Find strap" --> picker
   live -- "reads state" --> lhr
   live -- "reads state" --> battery
@@ -94,7 +99,7 @@ flowchart TB
 
   fake["FakeStrapDataSource<br/>debug and profile builds: demo data,<br/>from the override's data toggle"]:::swap
   override["DebugOverrideStrapDataSource<br/>debug and profile builds: wraps each<br/>source switched to, before storing, to fake readings"]:::swap
-  overrideUi["DebugOverrideCubit + DebugOverrideButtons<br/>debug and profile builds: long-press the title<br/>data toggle · skin contact · condition"]:::swap
+  overrideUi["DebugOverrideCubit + DebugOverrideButtons<br/>debug and profile builds: long-press the title<br/>data toggle · skin contact · condition · disk space"]:::swap
   demoSelection["DemoSelection + DemoBadge + DemoWatch<br/>debug and profile builds: where the heart rate<br/>comes from (HeartRateSource), in place of<br/>StrapSelection; labels the phone and the watch"]:::swap
   fake -. "swap-in" .-> switchable
   override -. "wraps each source in" .-> switchable
@@ -112,6 +117,7 @@ flowchart TB
 | Widgets | `LiveHeartRateScreen` | Shows the cubits' state. Holds no logic beyond choosing what to draw. |
 | Widgets | `StrapPickerScreen` | Lists straps while scanning. Its `BlocProvider` creates the picker cubit and closes it with the screen. |
 | State | `LiveHeartRateCubit` | Turns the source's samples, failures and connection drops into screen state. A timer marks a reading stale 10 seconds after its timestamp. |
+| State | `StorageWarningCubit` | What the storage banner says, from `ReadingRecorder`'s status: readings not being saved (storage full, or another failure), and whether the earliest will soon be, or are being, lost. Dismissing hides the warning showing now; it comes back when it gets worse, clears and returns, or an hour later if it goes on. Retry now asks the recorder to save. `StorageWarningBanner`, a `MaterialBanner` above the heart rate, shows it. |
 | State | `StrapBatteryCubit` | The strap's battery level, kept apart so a battery update doesn't redraw the readout. |
 | State | `StrapSelection` | Switches the switchable source to the picked strap, then restarts the live cubit. Release builds only; debug and profile builds use `DemoSelection` (`lib/blocs/debug/`), which also switches to demo data and back to no strap, and holds the `HeartRateSource` that labels demo data. |
 | State | `WatchSync` | Sends a snapshot of the live state to the watch at start and on each change (section 3). |
@@ -130,7 +136,7 @@ flowchart TB
 | --- | --- | --- |
 | `StrapDataSource` (current source) | none at launch, then `BleStrapDataSource` | `FakeStrapDataSource`, demo data in debug and profile builds only (`lib/data/debug/`). Tests: `StubStrapDataSource`, `FailingStrapDataSource`. |
 | `StrapDataSource` (what the cubits see) | `SwitchableStrapDataSource` | In debug and profile builds, `DebugOverrideStrapDataSource` wraps each source it switches to, through its `wrap` hook, to fake skin contact, a bpm of 0, an implausible bpm or no data on demand. `DebugOverrideSettings` holds what the buttons set, so it carries across switches. |
-| Debug controls | none in release | `DebugOverrideCubit` and `DebugOverrideButtons`, shown by long-pressing the title; the first button switches between demo data and real data. `DemoBadge`, passed to the screen as its `debugBadge`, shows "Demo" in the app bar. `kReleaseMode` leaves them, and demo data, out of release builds, and the pre-merge checks look for them in the binaries. |
+| Debug controls | none in release | `DebugOverrideCubit` and `DebugOverrideButtons`, shown by long-pressing the title; the first button switches between demo data and real data, and the last fakes a full disk through `DebugDiskSpaceStore`, which wraps the `ReadingStore` above the real one, so no real readings are deleted to make room. `DemoBadge`, passed to the screen as its `debugBadge`, shows "Demo" in the app bar. `kReleaseMode` leaves them, and demo data, out of release builds, and the pre-merge checks look for them in the binaries. |
 | Demo label on the watch | none in release | `PigeonDemoWatch` (`lib/data/watch/debug/`) sends the `HeartRateSource` over its own Pigeon API, `DemoWatchApi`, which only Swift builds with the `DEMO_DATA` condition (Debug and Profile) compile. The phone adds it to each message as a `source` key, and the watch shows a "Demo" tag. Release builds have neither the API nor the key. |
 | Demo marks | none in release | `DebugDemoMarker`, which marks what's stored while demo data is on, in the `demo_readings` and `demo_connection_events` tables. It creates them itself, with the first demo row, so release databases never have them. |
 | `StrapScanner` | `BleStrapScanner` | Tests: `StubStrapScanner`. |

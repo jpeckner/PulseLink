@@ -30,7 +30,7 @@ and reopening it.
 - [ ] **Launch:** the app opens on real data: "No strap connected", with a
   **Find strap** button.
 - [ ] **Demo data:** long-press the title, then tap **Data: Real strap**,
-  the first of three buttons. The screen shows a "Demo" badge, a moving bpm,
+  the first of four buttons. The screen shows a "Demo" badge, a moving bpm,
   the update time, and an 80% battery in the app bar, and the button reads
   **Data: Demo**. Tap it again: back to "No strap connected".
 
@@ -88,6 +88,11 @@ and reopening it.
 - [ ] **On a real strap:** while connected, long-press the title and step
   through **Override: …**. Each condition shows its warning, and **None**
   shows the strap's own reading again.
+- [ ] **Disk space override:** tap **Disk space override: None** to make it
+  **Full**. A banner says phone storage is full, with the time readings
+  stopped being saved, while the heart rate keeps updating below it.
+  **Dismiss** hides it. Tap the button back to **None**, then **Retry now**
+  if the banner is showing: within 5 seconds the banner goes.
 
 ## Milestone 4: Real BLE on Android
 

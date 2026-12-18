@@ -316,6 +316,42 @@ abstract class AppLocalizations {
   /// **'Open Settings'**
   String get openSettings;
 
+  /// Banner at the top of the live screen when heart-rate readings can't be saved because the phone has no space left. The heart rate still shows below it; the readings wait in memory until they can be saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone storage is full, so readings since {time} aren\'t saved yet. Free up space; PulseLink keeps trying.'**
+  String storageFullBanner(DateTime time);
+
+  /// Banner at the top of the live screen when heart-rate readings can't be saved for a reason other than full storage. The heart rate still shows below it; the readings wait in memory until they can be saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings since {time} can\'t be saved right now. PulseLink keeps trying.'**
+  String storageFailedBanner(DateTime time);
+
+  /// Second line of the storage banner, when the readings waiting to be saved are close to the most PulseLink keeps in memory (about 4 hours).
+  ///
+  /// In en, this message translates to:
+  /// **'If this goes on, the earliest unsaved readings will soon be lost.'**
+  String get unsavedLimitNear;
+
+  /// Second line of the storage banner, once PulseLink has had to drop the oldest readings waiting to be saved, to keep memory in bounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Some of the earliest unsaved readings couldn\'t be kept.'**
+  String get unsavedLimitReached;
+
+  /// Storage banner button that tries saving the waiting readings again now.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry now'**
+  String get retryNowButton;
+
+  /// Storage banner button that hides the banner. It comes back if the problem gets worse or goes on.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get dismissButton;
+
   /// Button that retries connecting after a problem.
   ///
   /// In en, this message translates to:

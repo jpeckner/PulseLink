@@ -14,6 +14,16 @@ Every branch that changes what the app's user sees adds a line under
 
 ## [Unreleased]
 
+### Added
+
+- **A warning when readings can't be saved.** Your heart rate keeps
+  showing if your phone runs out of space, or saving fails for another
+  reason, and PulseLink keeps the readings until it can save them, trying
+  again on its own. A banner says so, with Retry now; if you dismiss it, it
+  comes back if things get worse or an hour later. PulseLink keeps up to
+  about 4 hours of readings waiting, and says if it had to let the earliest
+  go.
+
 ### Security
 
 - **Readings are encrypted on your phone,** with a key that never leaves

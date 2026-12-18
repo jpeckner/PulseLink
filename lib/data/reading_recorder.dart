@@ -14,6 +14,19 @@ import 'package:pulselink/domain/stored_reading.dart';
 
 part 'reading_recorder.freezed.dart';
 
+/// How close what's waiting to be stored is to [ReadingRecorder]'s limit.
+enum UnsavedLimit {
+  /// Well under it.
+  farOff,
+
+  /// Seven eighths of the way there, about half an hour from it at one
+  /// reading a second: soon the oldest will be dropped.
+  near,
+
+  /// At it: the oldest are being dropped, to keep memory in bounds.
+  reached,
+}
+
 /// Whether [ReadingRecorder] is keeping up with what arrives.
 @freezed
 sealed class ReadingSaveStatus with _$ReadingSaveStatus {
@@ -22,15 +35,16 @@ sealed class ReadingSaveStatus with _$ReadingSaveStatus {
 
   /// Storing failed, for the reason in [problem], so what arrived since
   /// [since], by the clock, is kept in memory until it can be stored. It's
-  /// lost if the app stops first. [droppedSome] is true once the oldest had
-  /// to be dropped to keep memory in bounds.
+  /// lost if the app stops first. [limit] says how close that is to the
+  /// most it keeps; once it's reached, the oldest are dropped, so some
+  /// since [since] are gone.
   ///
   /// [since] stays the same until storing works again, so it doesn't change
   /// with each reading.
   const factory behind({
     required ReadingStorageProblem problem,
     required DateTime since,
-    required bool droppedSome,
+    required UnsavedLimit limit,
   }) = ReadingSaveStatusBehind;
 }
 
@@ -86,6 +100,10 @@ class ReadingRecorder {
 
   /// How many of [_unsaved] the save running now is storing.
   int _inFlight = 0;
+
+  /// Whether any were dropped since something was last stored, even while
+  /// a save that then failed was running.
+  bool _droppedSinceStored = false;
 
   /// The save running now, if one is: the only one, since [_requestSave]
   /// starts one only when there's none.
@@ -177,45 +195,44 @@ class ReadingRecorder {
       return;
     }
     _unsaved.add((write: write, arrivedAt: clock.now()));
-    if (_unsaved.length > maxUnsaved) {
-      _dropOldest();
+    // Only while storing fails, since otherwise the queue stays short. Never
+    // one being stored now.
+    final dropping = _unsaved.length > maxUnsaved;
+    if (dropping) {
+      _unsaved.removeAt(_inFlight);
+      _droppedSinceStored = true;
     }
     switch (_status) {
       case ReadingSaveStatusSaving():
         _requestSave();
-      case ReadingSaveStatusBehind():
+      case final ReadingSaveStatusBehind behind:
         // Waits for the next try, so a failing store isn't tried once a
         // second.
-        break;
+        _setStatus(
+          behind.copyWith(limit: _limitFor(behind.limit, dropping: dropping)),
+        );
     }
   }
 
-  /// Drops the oldest write that isn't being stored now. Only happens while
-  /// storing fails, since otherwise the queue stays short.
-  void _dropOldest() {
-    _unsaved.removeAt(_inFlight);
-    switch (_status) {
-      case ReadingSaveStatusBehind(
-        droppedSome: false,
-        :final problem,
-        :final since,
-      ):
-        _tracker.logInfo(
-          'Readings: dropping the oldest unsaved, over $maxUnsaved waiting',
-          name: 'readings',
-        );
-        _setStatus(
-          ReadingSaveStatus.behind(
-            problem: problem,
-            since: since,
-            droppedSome: true,
-          ),
-        );
-      case ReadingSaveStatusBehind(droppedSome: true) ||
-          ReadingSaveStatusSaving():
-        // Already said, or can't happen: a queue this long means storing
-        // failed.
-        break;
+  /// How close what's waiting is to [maxUnsaved], given it was [before]
+  /// and whether the oldest is [dropping] now. Once reached, it stays
+  /// reached until storing works again, since what was dropped is gone.
+  /// Notes when dropping starts.
+  UnsavedLimit _limitFor(UnsavedLimit before, {required bool dropping}) {
+    switch (before) {
+      case UnsavedLimit.reached:
+        return UnsavedLimit.reached;
+      case UnsavedLimit.farOff || UnsavedLimit.near:
+        if (dropping) {
+          _tracker.logInfo(
+            'Readings: dropping the oldest unsaved, over $maxUnsaved waiting',
+            name: 'readings',
+          );
+          return UnsavedLimit.reached;
+        }
+        return _unsaved.length >= maxUnsaved * 7 ~/ 8
+            ? UnsavedLimit.near
+            : UnsavedLimit.farOff;
     }
   }
 
@@ -267,6 +284,7 @@ class ReadingRecorder {
             // ever dropped.
             _unsaved.removeRange(0, _inFlight);
             _retryGap = null;
+            _droppedSinceStored = false;
             _setStatus(const ReadingSaveStatus.saving());
           case ReadingStoreResult.storageFull:
             _fellBehind(ReadingStorageProblem.full, oldestArrived);
@@ -292,7 +310,7 @@ class ReadingRecorder {
       ReadingSaveStatusSaving() => ReadingSaveStatus.behind(
         problem: problem,
         since: oldestArrived,
-        droppedSome: false,
+        limit: _limitFor(UnsavedLimit.farOff, dropping: _droppedSinceStored),
       ),
       // Already behind: only the reason can change.
       final ReadingSaveStatusBehind behind => behind.copyWith(problem: problem),
