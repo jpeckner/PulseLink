@@ -40,16 +40,7 @@ class ReadingRecorder {
       _isReceiving = true;
       _addEvent(ConnectionEventKind.receiving);
     }
-    // Not awaited: samples keep arriving while it's stored, and the store
-    // keeps them in order. Expected failures come back as results, which
-    // are noted here and reach the app through the store. A store only
-    // throws on a bug; that's left uncaught for the zone's error handler to
-    // report. Future.sync makes a store that throws before returning a
-    // future fail the same way.
-    unawaited(
-      Future.sync(() => _store.addReading(StoredReading(sample: sample)))
-          .then(_note),
-    );
+    _addToQueue(() => _store.addReading(StoredReading(sample: sample)));
   }
 
   /// Stores that samples stopped arriving, for the reason in [kind]
@@ -63,12 +54,19 @@ class ReadingRecorder {
 
   void _addEvent(ConnectionEventKind kind) {
     final event = ConnectionEvent(occurredAt: clock.now(), kind: kind);
-    // Not awaited: nothing shows connection events yet, so nothing waits
-    // for them. Expected failures come back as results, which are noted. A
-    // store only throws on a bug; that's left uncaught for the zone's error
-    // handler to report. Future.sync makes a store that throws before
-    // returning a future fail the same way.
-    unawaited(Future.sync(() => _store.addConnectionEvent(event)).then(_note));
+    _addToQueue(() => _store.addConnectionEvent(event));
+  }
+
+  /// Starts [write], and notes its result once it's done.
+  ///
+  /// Not awaited: samples keep arriving while one is stored, and the store
+  /// keeps writes in the order they're started. Expected failures come back
+  /// as results, which are noted here and reach the app through the store.
+  /// A store only throws on a bug; that's left uncaught for the zone's
+  /// error handler to report. Future.sync makes a store that throws before
+  /// returning a future fail the same way.
+  void _addToQueue(Future<ReadingStoreResult> Function() write) {
+    unawaited(Future.sync(write).then(_note));
   }
 
   void _note(ReadingStoreResult result) {

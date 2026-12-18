@@ -41,7 +41,8 @@ flowchart TB
   end
 
   subgraph DATA["Data · lib/data, behind interfaces"]
-    switchable["SwitchableStrapDataSource<br/>StrapDataSource: owns the current source,<br/>none at launch · stores every sample<br/>through ReadingRecorder"]
+    switchable["SwitchableStrapDataSource<br/>StrapDataSource: owns the current source,<br/>none at launch · hands every sample<br/>to ReadingRecorder"]
+    recorder["ReadingRecorder<br/>stores each sample, and when<br/>samples start, are lost or stop"]
     ble["BleStrapDataSource<br/>StrapDataSource: a real strap<br/>HeartRateMeasurementParser reads 0x2A37"]
     scanner["BleStrapScanner<br/>StrapScanner"]
     settings["PlatformAppSettings<br/>AppSettings"]
@@ -80,7 +81,8 @@ flowchart TB
   sync --> bridge
   retention -- "follows saves, deletes" --> store
   store -- "database key" --> secrets
-  switchable -- "stores each sample" --> store
+  switchable -- "each sample, start and stop" --> recorder
+  recorder -- "stores" --> store
   switchable -- "current source" --> ble
   ble --> bleApi
   scanner --> bleApi
