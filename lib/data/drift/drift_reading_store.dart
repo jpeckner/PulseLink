@@ -57,8 +57,10 @@ class DriftReadingStore implements ReadingStore {
   /// null before the first reading is stored.
   Future<ReadingStoreResult>? _reservingSpace;
 
-  /// Whether to delete the oldest readings if the next one doesn't fit:
-  /// not after doing so, until a reading is stored again.
+  /// Whether the next reading that doesn't fit may delete the oldest
+  /// readings to make room. Making room sets it to false, and storing a
+  /// reading sets it back to true, so a run of failures deletes only one
+  /// batch.
   bool _canMakeRoom = true;
 
   /// How the last call failed, already reported, or null if it didn't.
