@@ -6,7 +6,8 @@ faked in tests: `StrapDataSource` (BLE or fake), `StrapScanner` (BLE),
 reading, in SQLite through drift), and `WatchBridge` (WatchConnectivity via
 platform channels).
 `ReadingRetention` deletes readings once they're 30 days old, as new ones are
-stored.
+stored. `SecretStore` (the Keychain or Android Keystore) holds keys and other
+secrets; `secret_store/` has its implementation.
 `TrackerService` is where errors are reported from, and normal events
 noted, for now through `dart:developer`; a crash reporting service would
 plug in there.

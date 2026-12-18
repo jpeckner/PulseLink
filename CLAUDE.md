@@ -275,6 +275,9 @@ skill (`.claude/skills/error-handling-review/`) and resolve its findings.
 
 Heart-rate readings are health data.
 
+- Keys and other secrets go only in `SecretStore` (the Keychain or Android
+  Keystore): never in a file, the database, a log or the repository. A type
+  that holds one prints it as `redacted`.
 - SQL is constant text, with values in bound variables. The
   `avoid_sql_string_building` lint (`tool/pulselink_lints`) enforces this, in
   tests too. Where a value truly can't be bound, such as a pragma, check it
