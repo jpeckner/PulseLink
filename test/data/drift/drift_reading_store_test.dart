@@ -309,6 +309,22 @@ void main() {
       );
     });
 
+    test('deletes only one batch for readings that still do not fit, until '
+        'one is stored', () async {
+      for (var seconds = 0; seconds < 120; seconds++) {
+        await addReading(_measured(seconds));
+      }
+      final before = (await allReadings()).length;
+
+      expect(await store.addReading(tooBig), ReadingStoreResult.storageFull);
+      expect(await store.addReading(tooBig), ReadingStoreResult.storageFull);
+      expect(await allReadings(), hasLength(before - 50));
+
+      await addReading(_measured(120));
+      expect(await store.addReading(tooBig), ReadingStoreResult.storageFull);
+      expect(await allReadings(), hasLength(before + 1 - 100));
+    });
+
     test('says the store failed when deleting to make room fails, and '
         'reports it', () async {
       final failing = PulseLinkDatabase(
@@ -577,6 +593,113 @@ void main() {
     );
   });
 
+  group('the journal space reserved for deleting on a full disk', () {
+    late File file;
+    late File journal;
+
+    setUp(() async {
+      final directory = await Directory.systemTemp.createTemp('pulselink');
+      addTearDown(() => directory.delete(recursive: true));
+      file = File('${directory.path}/test.sqlite');
+      journal = File('${file.path}-journal');
+    });
+
+    PulseLinkDatabase open() {
+      final opened = PulseLinkDatabase(NativeDatabase(file));
+      addTearDown(opened.close);
+      return opened;
+    }
+
+    test('is there from the first reading, and is enough to delete an hour '
+        'of readings at 240 bpm', () async {
+      final onDisk = open();
+      final onDiskStore = DriftReadingStore(database: onDisk, tracker: tracker);
+      expect(
+        await onDiskStore.addReading(_measured(0)),
+        ReadingStoreResult.done,
+      );
+      final reserved = journal.lengthSync();
+      expect(reserved, greaterThanOrEqualTo(1024 * 1024));
+
+      // Stored one at a time, as the app does, so that only the delete could
+      // need more of the journal.
+      const rr = Duration(milliseconds: 250);
+      for (var seconds = 1; seconds <= 4000; seconds++) {
+        expect(
+          await onDiskStore.addReading(
+            _measured(seconds, rrIntervals: [rr, rr, rr, rr]),
+          ),
+          ReadingStoreResult.done,
+        );
+      }
+      // The batch the store deletes by default.
+      expect(
+        await onDiskStore.deleteBefore(_at(3600)),
+        ReadingStoreResult.done,
+      );
+
+      expect(await onDisk.select(onDisk.readings).get(), hasLength(401));
+      expect(journal.lengthSync(), reserved);
+    });
+
+    test(
+      'is still there after the app is reopened, with every reading',
+      () async {
+        final first = open();
+        final firstStore = DriftReadingStore(database: first, tracker: tracker);
+        expect(
+          await firstStore.addReading(_measured(0)),
+          ReadingStoreResult.done,
+        );
+        final reserved = journal.lengthSync();
+        await first.close();
+
+        final second = open();
+        final secondStore = DriftReadingStore(
+          database: second,
+          tracker: tracker,
+        );
+        expect(
+          await secondStore.addReading(_measured(1)),
+          ReadingStoreResult.done,
+        );
+
+        expect(await second.select(second.readings).get(), hasLength(2));
+        expect(journal.lengthSync(), reserved);
+      },
+    );
+
+    for (final (description, errorCode, infos, errors) in [
+      ('a full disk, which is noted', 28, 1, 0),
+      ('any other failure, which is reported', 13, 0, 1),
+    ]) {
+      test('failing with $description, still leaves the reading '
+          'stored', () async {
+        final onDisk = _UnreservableDatabase(
+          NativeDatabase(file),
+          FileSystemException('write failed', '', OSError('', errorCode)),
+        );
+        addTearDown(onDisk.close);
+        final onDiskStore = DriftReadingStore(
+          database: onDisk,
+          tracker: tracker,
+        );
+
+        expect(
+          await onDiskStore.addReading(_measured(0)),
+          ReadingStoreResult.done,
+        );
+        expect(
+          await onDiskStore.addReading(_measured(1)),
+          ReadingStoreResult.done,
+        );
+
+        expect(tracker.infos, hasLength(infos));
+        expect(tracker.errors, hasLength(errors));
+      });
+    }
+  });
+
   test('keeps the journal file between transactions, so a full disk need not '
       'create it', () async {
     final directory = await Directory.systemTemp.createTemp('pulselink');
@@ -646,6 +769,16 @@ void main() {
       });
     }
   });
+}
+
+/// Can't reserve journal space.
+class _UnreservableDatabase extends PulseLinkDatabase {
+  new(super.e, this.error);
+
+  final Exception error;
+
+  @override
+  Future<void> reserveJournalSpace() => Future.error(error);
 }
 
 /// Rolls back, then fails, as SQLite does when it has already ended the

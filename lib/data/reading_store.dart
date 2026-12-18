@@ -14,8 +14,8 @@ enum ReadingStoreResult {
 
   /// The device has no room left, so nothing was changed. An expected
   /// failure, which the user can fix by freeing space. When adding a
-  /// reading, the store has already deleted every older reading it could to
-  /// make room.
+  /// reading, the store has already tried to make room, by deleting some of
+  /// the oldest ones.
   storageFull,
 
   /// Nothing was changed, for a reason that shouldn't happen, such as the
@@ -51,8 +51,9 @@ sealed class ReadingStoreQuery<T> with _$ReadingStoreQuery<T> {
 /// typed results; none of its methods throws for them.
 abstract interface class ReadingStore {
   /// Stores [reading], with its RR intervals. If the device is out of
-  /// storage, first deletes the oldest readings, a batch at a time, until
-  /// [reading] fits or none are left.
+  /// storage, first deletes a batch of the oldest readings to make room. If
+  /// [reading] still doesn't fit, it deletes no more until one is stored, so
+  /// a full device can't cost the whole history.
   Future<ReadingStoreResult> addReading(StoredReading reading);
 
   /// The reading stored most recently since this was called, now and after

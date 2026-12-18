@@ -167,6 +167,7 @@ Every reading is stored, not only those in a session, so nothing a strap sends i
 - **Writing:** each reading is written as it arrives, so a crash loses at most the one in flight. Writing runs beside the live screen, never in its way: a failed write is reported through `TrackerService`, and the screen says recording has stopped, but the live bpm carries on.
 - **Gaps:** a stretch of more than 10 seconds with no reading (the stale threshold) is a gap. Charts break the line there and the stats leave it out, so a gap never looks like readings.
 - **Retention:** readings older than 30 days are deleted at launch, then at the first reading stored a day or more after the last deletion, unless a session covers them (from `feat/Milestone9_Sessions` on). Stored readings drive it rather than a timer: the store only grows as they're stored. It's in the data layer, following the store's own results, not what the app shows. A session keeps its readings until the session is deleted.
+- **Full disk:** when a reading doesn't fit, the store deletes the oldest hour of readings and tries again. Deleting needs journal space too, so 1 MB of it is set aside once the first reading is stored. It deletes one batch at most until a reading is stored again, so a full phone can't cost the whole history. If there's still no room, the store says storage is full.
 - **Demo data:** demo readings are stored too, marked as demo, so history can be tried without a strap; the history tags them as the live screen does. Release builds never produce any, and each build has its own bundle ID, so its own database.
 - **Privacy:** readings stay on the device and are never sent anywhere. iOS's default file protection keeps the database encrypted until the phone is first unlocked.
 - **Errors:** the data layer returns typed results (`ReadingStoreResult` and the like), as for Bluetooth. Untrusted input applies here too: a row read back that doesn't make a valid domain value (such as a bpm outside 1 to 250) is skipped and reported, never shown.
@@ -184,7 +185,8 @@ Feature branches, in order, each merged into `epic/Milestone9_SessionsAndHistory
 8. `feat/Milestone9_Sessions`: starting and stopping a session, the recording indicator, and keeping the screen on.
 9. `feat/Milestone9_History`: the history list, and session detail with its chart and stats.
 10. `feat/Milestone9_WatchControls`: the watch's start and stop buttons, a new message `kind` answered by the phone, and the watch start/stop diagram in `docs/architecture.md`.
-11. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
+11. `feat/Milestone9_StorageWarning` (nice-to-have): a dismissible banner that doesn't block the app, warning when the phone is out of space or nearly so, before readings stop being stored. Nearly full needs the free space, from a platform call (iOS's `volumeAvailableCapacityForImportantUsage`, Android's `StatFs`); out of space is the store's `storageFull`.
+12. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
 
 Navigation plan (Milestone 9):
 

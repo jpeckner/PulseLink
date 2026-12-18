@@ -75,7 +75,7 @@ class ReadingRetention {
         }
       case ReadingStoreResult.storageFull || ReadingStoreResult.failed:
         // Nothing was stored, so the store didn't grow. A full store has
-        // already deleted its oldest readings to make room.
+        // already tried to make room itself.
         break;
     }
   }
