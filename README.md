@@ -300,6 +300,10 @@ first; copy or rename the IPA before building the other.
 | Profile | `ios/ExportOptions-Profile.plist` | PulseLink - Profile | PulseLink Watch App - Profile |
 | Release | `ios/ExportOptions-Release.plist` | PulseLink | PulseLink Watch App |
 
+The Apple Developer account needs an App ID and a distribution profile for
+each app; [docs/apple-developer-setup.md](docs/apple-developer-setup.md)
+lists them, generated from the project.
+
 Before building, this Mac needs:
 
 - the "iPhone Distribution: Justin Peckner (ER3Y6PM2YR)" certificate, with

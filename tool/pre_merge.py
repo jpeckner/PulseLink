@@ -9,7 +9,8 @@ The `pre-merge-checks` skill (`.claude/skills/pre-merge-checks/`) runs this.
 It syncs the branch with its base, commits regenerated code and formatting,
 runs every CI check, builds the release apps and checks them, runs the
 Swift tests, checks the diff against the project's rules and the branch's
-commits, and keeps every check's result in a state file. What needs
+commits, keeps docs/apple-developer-setup.md in step with the Xcode
+project, and keeps every check's result in a state file. What needs
 judgment is a `review` row for Claude, or a `fail` with what to do; Claude
 settles it, reruns what it touched with `--only`, and records reviews with
 `resolve`. It never pushes, and merges only with `merge --confirmed`.
@@ -74,6 +75,7 @@ ROWS = [
     ("sync", "sync"),
     ("generated code", "generated"),
     ("orphaned generated files", "generated"),
+    ("Apple Developer setup", "generated"),
     ("unused code", "unused"),
     ("dependencies", "unused"),
     ("CocoaPods", "cocoapods"),
@@ -313,6 +315,42 @@ def discard(paths: list[str]) -> None:
 
 
 def phase_generated(state: State) -> None:
+    generated_code(state)
+    apple_developer_setup(state)
+
+
+def apple_developer_setup(state: State) -> None:
+    """Regenerates the Apple Developer checklist from the Xcode project and
+    export options, and commits it if it changed: an App ID, capability or
+    profile the account needs is otherwise found only when signing fails."""
+    path = "docs/apple-developer-setup.md"
+    if not Path("tool/apple_developer_setup.py").exists():
+        state.set("Apple Developer setup", "skipped", "no tool/apple_developer_setup.py on this branch")
+        return
+    code, output = run(state, "apple-developer-setup", ["python3", "tool/apple_developer_setup.py"])
+    problems = [line for line in output.splitlines() if line.startswith(("problem:", "error:"))]
+    changed = path in release.changed_paths()
+    if changed and state.no_commits:
+        discard([path])
+        state.set("Apple Developer setup", "fail", f"{path} is out of date (not committed: --no-commits)",
+                  problems)
+        return
+    if changed:
+        commit_fix(state, "docs", "Apple IDs",
+                   [f"Regenerate {path} from the Xcode project and export options."], [path])
+    if code != 0:
+        state.set("Apple Developer setup", "fail",
+                  "the project needs a fix before the checklist is right: "
+                  "see tool/apple_developer_setup.py's problems", problems or tail(output))
+    elif changed:
+        state.set("Apple Developer setup", "fixed",
+                  f"committed the updated {path}: tell the user what to change in the account",
+                  git("show", "--stat", "--format=", "HEAD").splitlines())
+    else:
+        state.set("Apple Developer setup", "pass", "up to date")
+
+
+def generated_code(state: State) -> None:
     code, output = run(state, "regenerate", ["tool/regenerate.sh"])
     if code != 0:
         state.set("generated code", "stop", "tool/regenerate.sh failed", tail(output))

@@ -143,6 +143,13 @@ Run the checks against the code that will actually be merged.
 - Find **orphaned generated files** whose source was deleted or renamed
   (most generators don't remove their old output) and delete them, since
   nothing can use them.
+- Regenerate the **Apple Developer checklist**, the App IDs, capabilities
+  and provisioning profiles the developer account needs, from the Xcode
+  project's bundle IDs and entitlements and the export options, and commit
+  it if it changed. Nothing in the build checks the account, so the report
+  tells the user what to change there. An entitlement the tool doesn't know,
+  or an app the export options don't sign, fails the check rather than
+  leaving the checklist wrong.
 
 ## 4. Unused code and dependencies
 
