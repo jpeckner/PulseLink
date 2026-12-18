@@ -139,12 +139,19 @@ void main() {
       expect(find.text('Override: None'), findsOneWidget);
     });
 
-    testWidgets('the disk space button cycles none and full', (tester) async {
+    testWidgets('the disk space button cycles none, close to full and full', (
+      tester,
+    ) async {
       cubit.toggleVisibility();
       await pumpButtons(tester);
       expect(find.text('Disk space override: None'), findsOneWidget);
 
       await tester.tap(find.text('Disk space override: None'));
+      await tester.pump();
+      expect(find.text('Disk space override: Close to full'), findsOneWidget);
+      expect(settings.diskSpace, DiskSpaceOverride.closeToFull);
+
+      await tester.tap(find.text('Disk space override: Close to full'));
       await tester.pump();
       expect(find.text('Disk space override: Full'), findsOneWidget);
       expect(settings.diskSpace, DiskSpaceOverride.full);
@@ -184,7 +191,7 @@ void main() {
         await tester.tap(find.textContaining('Skin-contact detection:'));
         await tester.pump();
       }
-      for (var i = 0; i < 2; i++) {
+      for (var i = 0; i < 3; i++) {
         await tester.tap(find.textContaining('Disk space override:'));
         await tester.pump();
         expect(tester.takeException(), isNull);

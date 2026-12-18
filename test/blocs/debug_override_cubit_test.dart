@@ -177,19 +177,39 @@ void main() {
 
     group('disk space', () {
       blocTest<DebugOverrideCubit, DebugOverrideState>(
-        'cycles none and full, and the store fakes it',
+        'cycles none, close to full and full, and the store fakes it',
         build: build,
         act: (cubit) => cubit
           ..toggleVisibility()
+          ..cycleDiskSpace()
           ..cycleDiskSpace(),
         skip: 1,
         expect: () => [
+          DebugOverrideState.shown(
+            _detecting(DetectingStrapCondition.normal),
+            diskSpace: DiskSpaceOverride.closeToFull,
+          ),
           DebugOverrideState.shown(
             _detecting(DetectingStrapCondition.normal),
             diskSpace: DiskSpaceOverride.full,
           ),
         ],
         verify: (_) => expect(settings.diskSpace, DiskSpaceOverride.full),
+      );
+
+      blocTest<DebugOverrideCubit, DebugOverrideState>(
+        'goes from full back to none',
+        build: build,
+        act: (cubit) => cubit
+          ..toggleVisibility()
+          ..cycleDiskSpace()
+          ..cycleDiskSpace()
+          ..cycleDiskSpace(),
+        skip: 3,
+        expect: () => [
+          DebugOverrideState.shown(_detecting(DetectingStrapCondition.normal)),
+        ],
+        verify: (_) => expect(settings.diskSpace, DiskSpaceOverride.none),
       );
 
       blocTest<DebugOverrideCubit, DebugOverrideState>(
@@ -204,7 +224,7 @@ void main() {
         expect: () => [
           DebugOverrideState.shown(
             _nonDetecting(NonDetectingStrapCondition.stale),
-            diskSpace: DiskSpaceOverride.full,
+            diskSpace: DiskSpaceOverride.closeToFull,
           ),
         ],
       );

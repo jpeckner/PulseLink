@@ -10,6 +10,7 @@ import 'package:pulselink/app/composition.dart';
 import 'package:pulselink/blocs/debug/demo_selection.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
+import 'package:pulselink/data/debug/debug_device_storage.dart';
 import 'package:pulselink/data/debug/debug_disk_space_store.dart';
 import 'package:pulselink/data/debug/fake_strap_data_source.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
@@ -57,8 +58,20 @@ Widget debugApp(
   deleteOldReadings(store, platform.tracker);
   final recorder = savingRecorder(store, platform.tracker);
   final source = recordingSource(recorder, wrap: overrides.wrap);
-  final storageWarning = startedStorageWarning(recorder);
+  // The override fakes the free space too, for the nearly full warning.
+  final freeSpace = watchedFreeSpace(
+    DebugDeviceStorage(
+      platform.deviceStorage,
+      diskSpace: () => overrides.diskSpace,
+    ),
+    store,
+  );
+  final storageWarning = startedStorageWarning(recorder, freeSpace);
   final overrideCubit = DebugOverrideCubit(settings: overrides);
+  // Checks the free space as soon as what's faked changes, rather than at
+  // the next periodic check. Never cancelled: like the cubit, it lives as
+  // long as the app, and it never carries errors.
+  overrideCubit.stream.listen((_) => freeSpace.check());
   // Before starting the source; see releaseApp.
   final batteryCubit = StrapBatteryCubit(source: source);
   final cubit = startedCubit(source);

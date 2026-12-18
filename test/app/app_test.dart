@@ -20,14 +20,17 @@ import '../helpers/beats_per_minute.dart';
 import '../helpers/english.dart';
 import '../helpers/recording_reading_store.dart';
 import '../helpers/stub_app_settings.dart';
+import '../helpers/stub_device_storage.dart';
 import '../helpers/stub_heart_rate_source.dart';
 import '../helpers/stub_strap_data_source.dart';
 import '../helpers/stub_strap_scanner.dart';
 
 /// A storage banner with nothing to say: nothing is stored, so nothing
 /// fails.
-StorageWarningCubit _noWarnings() =>
-    StorageWarningCubit(recorder: recorderFor(RecordingReadingStore()));
+StorageWarningCubit _noWarnings() => StorageWarningCubit(
+  recorder: recorderFor(RecordingReadingStore()),
+  lowStorage: roomyMonitor(),
+);
 
 void main() {
   group('PulseLinkApp', () {

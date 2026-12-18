@@ -53,6 +53,14 @@ void main() {
       expect(inner.readings, [_reading()]);
     });
 
+    test('passes writes through while faking close to full, which still '
+        'has room', () async {
+      diskSpace = DiskSpaceOverride.closeToFull;
+
+      expect(await store.addReading(_reading()), ReadingStoreResult.done);
+      expect(inner.readings, [_reading()]);
+    });
+
     test('passes reads and deletes through, even while faking a full '
         'disk', () async {
       diskSpace = DiskSpaceOverride.full;

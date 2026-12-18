@@ -29,14 +29,14 @@ flowchart TB
     live["LiveHeartRateScreen<br/>No strap connected · Find strap<br/>bpm readout · Updated or stale<br/>skin-contact chip · battery"]
     problem["ProblemView<br/>why there's no heart rate,<br/>Try again · Open Settings"]
     disclaimer["DisclaimerBanner<br/>not a medical device"]
-    storageBanner["StorageWarningBanner<br/>above the heart rate: readings not saved,<br/>Retry now · Dismiss"]
+    storageBanner["StorageWarningBanner<br/>above the heart rate: readings not saved,<br/>Retry now · Dismiss; or nearly full, Dismiss"]
     picker["StrapPickerScreen<br/>owns a StrapPickerCubit"]
   end
 
   subgraph STATE["State · lib/blocs"]
     lhr["LiveHeartRateCubit<br/>noStrap · waiting · reading with isStale · connectionFailed<br/>stale 10 s after the sample's timestamp"]
     battery["StrapBatteryCubit<br/>BatteryLevel or unknown"]
-    storageWarning["StorageWarningCubit<br/>none · notSaving with reason, since and limit<br/>dismissed until worse, back, or an hour on"]
+    storageWarning["StorageWarningCubit<br/>none · nearlyFull · notSaving with reason, since and limit<br/>dismissed until worse, back, or an hour on"]
     pickerCubit["StrapPickerCubit<br/>scanning with straps found · failed"]
     selection["StrapSelection<br/>switches to the picked strap,<br/>restarts the live cubit"]
     sync["WatchSync<br/>iOS only · not a Cubit<br/>sends each change to the watch"]
@@ -52,11 +52,13 @@ flowchart TB
     store["DriftReadingStore<br/>ReadingStore: SQLite through drift,<br/>on a background isolate,<br/>encrypted (EncryptedDatabase)"]
     secrets["PlatformSecretStore<br/>SecretStore: Keychain or Keystore,<br/>holds the database key"]
     retention["ReadingRetention<br/>deletes readings after 30 days,<br/>as new ones are stored"]
+    lowStorage["LowStorageMonitor<br/>nearly full under 500 MB free,<br/>until over 750 MB, through<br/>PlatformDeviceStorage (DeviceStorage)"]
   end
 
   subgraph CHANNELS["Platform channels · Pigeon contracts in pigeons/"]
     bleApi["ble_api<br/>streams: scanForHeartRateStraps, strapEvents<br/>calls: connect, disconnect"]
     settingsApi["app_settings_api<br/>openAppSettings"]
+    storageApi["device_storage_api<br/>availableBytes"]
     watchApi["watch_api · no Android side<br/>sendLiveSnapshot, updateApplicationContext"]
   end
 
@@ -71,6 +73,9 @@ flowchart TB
   live --> storageBanner
   storageBanner -- "reads state" --> storageWarning
   storageWarning -- "follows its ReadingRecorder" --> switchable
+  storageWarning -- "follows" --> lowStorage
+  lowStorage -- "follows saves" --> store
+  lowStorage --> storageApi
   live -- "Find strap" --> picker
   live -- "reads state" --> lhr
   live -- "reads state" --> battery
@@ -95,6 +100,7 @@ flowchart TB
   bridge --> watchApi
   bleApi --> native
   settingsApi --> native
+  storageApi --> native
   watchApi --> native
 
   fake["FakeStrapDataSource<br/>debug and profile builds: demo data,<br/>from the override's data toggle"]:::swap
@@ -117,18 +123,20 @@ flowchart TB
 | Widgets | `LiveHeartRateScreen` | Shows the cubits' state. Holds no logic beyond choosing what to draw. |
 | Widgets | `StrapPickerScreen` | Lists straps while scanning. Its `BlocProvider` creates the picker cubit and closes it with the screen. |
 | State | `LiveHeartRateCubit` | Turns the source's samples, failures and connection drops into screen state. A timer marks a reading stale 10 seconds after its timestamp. |
-| State | `StorageWarningCubit` | What the storage banner says, from `ReadingRecorder`'s status: readings not being saved (storage full, or another failure), and whether the earliest will soon be, or are being, lost. Dismissing hides the warning showing now; it comes back when it gets worse, clears and returns, or an hour later if it goes on. Retry now asks the recorder to save. `StorageWarningBanner`, a `MaterialBanner` above the heart rate, shows it. |
+| State | `StorageWarningCubit` | What the storage banner says, from `ReadingRecorder`'s status and `LowStorageMonitor`: readings not being saved (storage full, or another failure), and whether the earliest will soon be, or are being, lost; or, while they're saved, that the phone is nearly full. Dismissing hides the warning showing now; it comes back when it gets worse, clears and returns, or an hour later if it goes on. Retry now asks the recorder to save. `StorageWarningBanner`, a `MaterialBanner` above the heart rate, shows it. |
 | State | `StrapBatteryCubit` | The strap's battery level, kept apart so a battery update doesn't redraw the readout. |
 | State | `StrapSelection` | Switches the switchable source to the picked strap, then restarts the live cubit. Release builds only; debug and profile builds use `DemoSelection` (`lib/blocs/debug/`), which also switches to demo data and back to no strap, and holds the `HeartRateSource` that labels demo data. |
 | State | `WatchSync` | Sends a snapshot of the live state to the watch at start and on each change (section 3). |
 | Data | `SwitchableStrapDataSource` | Owns whichever `StrapDataSource` is current, so the cubits never change source themselves. Starts with none, reporting no strap until one is picked. Where readings enter the store: hands every sample from the current source to `ReadingRecorder`, and records when samples are lost, stop or switch. In debug and profile builds it wraps each source in the debug override first, so what that fakes is stored and shown like real data. |
 | Data | `ReadingRecorder` | Stores each sample, and when readings start, are lost or stop, without holding up the screen, which shows samples as they arrive. What can't be stored waits in memory, in order (at most 4 hours' worth), and is stored a batch at a time: one save at a time, tried again 5 seconds after a failure, doubling to once a minute, and as the app leaves or comes back to the foreground, never within 5 seconds of a failure. `statuses` says whether it's keeping up. Never says where a sample came from: in debug and profile builds, the store's `DebugDemoMarker` notes demo data as each sample arrives, through `ReadingStore.pendingReading`. |
+| Data | `LowStorageMonitor` | Whether the phone is nearly full: under 500 MB free, and not again until over 750 MB, so the warning doesn't flicker. Checks at launch, as the app returns to the foreground, as soon as a save finds storage full, and otherwise at most every 15 minutes as readings are saved, following `ReadingStore.addResults`, with no timer. One check at a time. |
+| Data | `PlatformDeviceStorage` | The free space through `device_storage_api`: iOS's `volumeAvailableCapacityForImportantUsage`, which counts space the system would clear for the app, and Android's `StatFs`. A channel failure is reported and comes back as no answer, which leaves the last one standing. |
 | Data | `ReadingRetention` | Deletes readings older than 30 days at launch, then at the first reading stored at least a day after the last deletion, following `ReadingStore.addResults`. |
 | Data | `BleStrapDataSource` | The strap through `ble_api`. Parses raw Heart Rate Measurement bytes in exactly one place. Expected failures come back as typed results, never exceptions. |
 | Data | `PigeonWatchBridge` | The watch through `watch_api`. Turns platform errors into a `WatchDeliveryResult`. |
 | Data | `DriftReadingStore` | Every reading and connection event in SQLite, through drift (`lib/data/drift/`). Turns what the database throws into a `ReadingStoreResult`, with storage full as its own case. On a full disk it deletes one batch of the oldest readings to make room, in journal space `PulseLinkDatabase.reserveJournalSpace` set aside while there was some. Stores a batch of pending readings and events in one transaction, reports each save's result on `addResults`, and leaves out, and reports, any stored row that isn't a valid reading. Rows don't say where they came from: debug and profile builds mark demo data in tables of its own through `DebugDemoMarker`, the debug-only `RowMarker` `debugApp` passes; `releaseApp` passes none. Its database is an `EncryptedDatabase`, which `DatabaseKeys` unlocks with a key from `SecretStore` (docs/security.md). |
 | Data | `PlatformSecretStore` | The database key, in the iOS Keychain (after first unlock, this device only) or encrypted under an Android Keystore key, through `flutter_secure_storage`. Platform errors come back as typed results. |
-| Data | `TrackerService` | Where errors are reported from: fatal from `UncaughtErrorReporter`, non-fatal from `AppBlocObserver`, from the platform-channel failures `BleStrapDataSource`, `PlatformAppSettings` and `PigeonWatchBridge` catch, and from database failures `DriftReadingStore` catches. Logs through `dart:developer` for now; a crash reporting service, and Milestone 7's in-app debug log, would plug in there. Expected failures and normal events, such as a malformed packet, aren't errors: they're noted through its `logInfo()`, by `AppBlocObserver`, `BleStrapDataSource`, `WatchSync`, `ReadingRecorder` and `ReadingRetention`. |
+| Data | `TrackerService` | Where errors are reported from: fatal from `UncaughtErrorReporter`, non-fatal from `AppBlocObserver`, from the platform-channel failures `BleStrapDataSource`, `PlatformAppSettings`, `PlatformDeviceStorage` and `PigeonWatchBridge` catch, and from database failures `DriftReadingStore` catches. Logs through `dart:developer` for now; a crash reporting service, and Milestone 7's in-app debug log, would plug in there. Expected failures and normal events, such as a malformed packet, aren't errors: they're noted through its `logInfo()`, by `AppBlocObserver`, `BleStrapDataSource`, `WatchSync`, `ReadingRecorder` and `ReadingRetention`. |
 
 ### Swap points
 
@@ -136,11 +144,12 @@ flowchart TB
 | --- | --- | --- |
 | `StrapDataSource` (current source) | none at launch, then `BleStrapDataSource` | `FakeStrapDataSource`, demo data in debug and profile builds only (`lib/data/debug/`). Tests: `StubStrapDataSource`, `FailingStrapDataSource`. |
 | `StrapDataSource` (what the cubits see) | `SwitchableStrapDataSource` | In debug and profile builds, `DebugOverrideStrapDataSource` wraps each source it switches to, through its `wrap` hook, to fake skin contact, a bpm of 0, an implausible bpm or no data on demand. `DebugOverrideSettings` holds what the buttons set, so it carries across switches. |
-| Debug controls | none in release | `DebugOverrideCubit` and `DebugOverrideButtons`, shown by long-pressing the title; the first button switches between demo data and real data, and the last fakes a full disk through `DebugDiskSpaceStore`, which wraps the `ReadingStore` above the real one, so no real readings are deleted to make room. `DemoBadge`, passed to the screen as its `debugBadge`, shows "Demo" in the app bar. `kReleaseMode` leaves them, and demo data, out of release builds, and the pre-merge checks look for them in the binaries. |
+| Debug controls | none in release | `DebugOverrideCubit` and `DebugOverrideButtons`, shown by long-pressing the title; the first button switches between demo data and real data, and the last fakes a nearly full disk through `DebugDeviceStorage` (100 MB free), or a full one through `DebugDiskSpaceStore`, which wraps the `ReadingStore` above the real one, so no real readings are deleted to make room. `DemoBadge`, passed to the screen as its `debugBadge`, shows "Demo" in the app bar. `kReleaseMode` leaves them, and demo data, out of release builds, and the pre-merge checks look for them in the binaries. |
 | Demo label on the watch | none in release | `PigeonDemoWatch` (`lib/data/watch/debug/`) sends the `HeartRateSource` over its own Pigeon API, `DemoWatchApi`, which only Swift builds with the `DEMO_DATA` condition (Debug and Profile) compile. The phone adds it to each message as a `source` key, and the watch shows a "Demo" tag. Release builds have neither the API nor the key. |
 | Demo marks | none in release | `DebugDemoMarker`, which marks what's stored while demo data is on, in the `demo_readings` and `demo_connection_events` tables. It creates them itself, with the first demo row, so release databases never have them. |
 | `StrapScanner` | `BleStrapScanner` | Tests: `StubStrapScanner`. |
 | `AppSettings` | `PlatformAppSettings` | Tests: `StubAppSettings`. |
+| `DeviceStorage` | `PlatformDeviceStorage` | `DebugDeviceStorage` in debug and profile builds, for the Disk space override. Tests: `StubDeviceStorage`, which answers a chosen free space and can hold or fail its answer. |
 | `SecretStore` | `PlatformSecretStore` | Tests: `FakeSecretStore`, which can be unreadable or fail writes. |
 | `WatchBridge` | `PigeonWatchBridge` | Tests: `FakeWatchBridge`, which records snapshots and can fail before or after returning a future. |
 | `ReadingStore` | `DriftReadingStore` on an encrypted file in the app's Application Support folder | Tests: `DriftReadingStore` on an in-memory database, and `RecordingReadingStore`, which records each change and answers with a chosen result. |
@@ -169,7 +178,7 @@ failures go back to Dart as typed results instead.
 
 ```mermaid
 flowchart LR
-  channels["Pigeon channels<br/>ble_api · app_settings_api · watch_api"]
+  channels["Pigeon channels<br/>ble_api · app_settings_api ·<br/>device_storage_api · watch_api"]
 
   subgraph IOS["iOS · ios/Runner (Swift)"]
     appDelegate["AppDelegate<br/>registers every handler"]
@@ -178,6 +187,7 @@ flowchart LR
     iLink["BleStrapLink"]
     conn["StrapConnection · @BleActor<br/>one CBPeripheral at a time<br/>ConnectAction, 10 s connect timeout"]
     iSettings["AppSettingsOpener"]
+    iSpace["FreeSpaceReader<br/>volumeAvailableCapacityForImportantUsage"]
     watchLink["WatchLink<br/>Pigeon snapshot to HeartRateSnapshot"]
     pws["PhoneWatchSession · @MainActor<br/>WCSession delegate, keeps the latest snapshot"]
   end
@@ -190,6 +200,7 @@ flowchart LR
     leConn["LeConnection<br/>BluetoothGatt, ConnectAction,<br/>ConnectionChange"]
     gattQueue["GattQueue<br/>one GATT operation at a time"]
     aSettings["AppSettingsOpener"]
+    aSpace["FreeSpaceReader<br/>StatFs"]
   end
 
   strap(("Heart-rate strap<br/>service 0x180D<br/>battery 0x180F"))
@@ -198,6 +209,7 @@ flowchart LR
   channels --> iScanner
   channels --> iLink
   channels --> iSettings
+  channels --> iSpace
   channels --> watchLink
   appDelegate -. "registers" .-> iScanner
   iScanner --> central
@@ -207,6 +219,7 @@ flowchart LR
   channels --> aScanner
   channels --> aLink
   channels --> aSettings
+  channels --> aSpace
   mainAct -. "registers" .-> aScanner
   aScanner --> leScan
   aLink --> leConn

@@ -10,9 +10,18 @@ enum DiskSpaceOverride {
   /// The real disk.
   none,
 
+  /// Nearly out of space: [closeToFullBytes] free, though readings still
+  /// save.
+  closeToFull,
+
   /// Out of space: nothing can be stored.
   full,
 }
+
+/// Debug and profile builds only. The free space faked for
+/// [DiskSpaceOverride.closeToFull]: under the 500 MB at which the phone is
+/// nearly full.
+const int closeToFullBytes = 100 * 1000 * 1000;
 
 /// Debug and profile builds only. Wraps the [ReadingStore], and, while
 /// `diskSpace` says the disk is full, answers every write as `storageFull`
@@ -45,7 +54,8 @@ class DebugDiskSpaceStore implements ReadingStore {
   @override
   Future<ReadingStoreResult> addAll(List<PendingWrite> writes) async =>
       switch (_diskSpace()) {
-        DiskSpaceOverride.none => await _inner.addAll(writes),
+        DiskSpaceOverride.none ||
+        DiskSpaceOverride.closeToFull => await _inner.addAll(writes),
         DiskSpaceOverride.full => ReadingStoreResult.storageFull,
       };
 

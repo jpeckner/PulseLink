@@ -198,6 +198,10 @@
       "time": {"type": "DateTime", "format": "jm", "example": "9:41 AM"}
     }
   },
+  "storageNearlyFullBanner": "Your phone is nearly out of storage. Free up space so PulseLink can keep saving readings.",
+  "@storageNearlyFullBanner": {
+    "description": "Banner at the top of the live screen when the phone has under 500 MB free. Readings are still being saved; this warns before they can't be."
+  },
   "unsavedLimitNear": "If this goes on, the earliest unsaved readings will soon be lost.",
   "@unsavedLimitNear": {
     "description": "Second line of the storage banner, when the readings waiting to be saved are close to the most PulseLink keeps in memory (about 4 hours)."

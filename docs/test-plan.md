@@ -89,10 +89,12 @@ and reopening it.
   through **Override: …**. Each condition shows its warning, and **None**
   shows the strap's own reading again.
 - [ ] **Disk space override:** tap **Disk space override: None** to make it
-  **Full**. A banner says phone storage is full, with the time readings
-  stopped being saved, while the heart rate keeps updating below it.
-  **Dismiss** hides it. Tap the button back to **None**, then **Retry now**
-  if the banner is showing: within 5 seconds the banner goes.
+  **Close to full**. A banner says the phone is nearly out of storage,
+  with only **Dismiss**; readings still save. Tap again for **Full**. The
+  banner now says phone storage is full, with the time readings stopped
+  being saved, while the heart rate keeps updating below it. **Dismiss**
+  hides it. Tap the button back to **None**, then **Retry now** if the
+  banner is showing: within 5 seconds the banner goes.
 
 ## Milestone 4: Real BLE on Android
 

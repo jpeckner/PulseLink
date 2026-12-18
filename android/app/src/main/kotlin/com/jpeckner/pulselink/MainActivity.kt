@@ -8,9 +8,11 @@ import com.jpeckner.pulselink.ble.BleStrapLink
 import com.jpeckner.pulselink.ble.BleStrapScanner
 import com.jpeckner.pulselink.components.AppSettingsOpener
 import com.jpeckner.pulselink.components.ErrorTracker
+import com.jpeckner.pulselink.components.FreeSpaceReader
 import com.jpeckner.pulselink.components.LogcatTracker
 import com.jpeckner.pulselink.pigeon.AppSettingsApi
 import com.jpeckner.pulselink.pigeon.BleConnectionApi
+import com.jpeckner.pulselink.pigeon.DeviceStorageApi
 import com.jpeckner.pulselink.pigeon.ScanForHeartRateStrapsStreamHandler
 import com.jpeckner.pulselink.pigeon.StrapEventsStreamHandler
 import io.flutter.embedding.android.FlutterActivity
@@ -38,6 +40,7 @@ class MainActivity : FlutterActivity() {
         StrapEventsStreamHandler.register(messenger, link)
         BleConnectionApi.setUp(messenger, link)
         AppSettingsApi.setUp(messenger, AppSettingsOpener(this, tracker))
+        DeviceStorageApi.setUp(messenger, FreeSpaceReader(filesDir, tracker))
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {

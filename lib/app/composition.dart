@@ -12,7 +12,9 @@ import 'package:pulselink/blocs/storage_warning/storage_warning_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/blocs/watch_sync/watch_sync.dart';
 import 'package:pulselink/data/app_settings.dart';
+import 'package:pulselink/data/device_storage.dart';
 import 'package:pulselink/data/drift/row_marker.dart';
+import 'package:pulselink/data/low_storage_monitor.dart';
 import 'package:pulselink/data/reading_recorder.dart';
 import 'package:pulselink/data/reading_retention.dart';
 import 'package:pulselink/data/reading_store.dart';
@@ -34,6 +36,7 @@ class AppPlatform {
     required this.createStrapSource,
     required this.appVersion,
     required this.openReadingStore,
+    required this.deviceStorage,
     required this.tracker,
   });
 
@@ -59,6 +62,10 @@ class AppPlatform {
   /// marks demo data, so only debug code ever writes demo marks.
   final ReadingStore Function({RowMarker? marker}) openReadingStore;
 
+  /// The phone's free space, for warning before it's too full to save
+  /// readings.
+  final DeviceStorage deviceStorage;
+
   /// The app's one tracker, which main() creates, for what the app itself
   /// creates and that reports to it, such as `WatchSync`.
   final TrackerService tracker;
@@ -76,7 +83,10 @@ Widget releaseApp(AppPlatform platform) {
   deleteOldReadings(store, platform.tracker);
   final recorder = savingRecorder(store, platform.tracker);
   final source = recordingSource(recorder);
-  final storageWarning = startedStorageWarning(recorder);
+  final storageWarning = startedStorageWarning(
+    recorder,
+    watchedFreeSpace(platform.deviceStorage, store),
+  );
   // Created before starting the source, which reports its battery level as
   // it starts; a broadcast stream doesn't replay it to later listeners.
   final batteryCubit = StrapBatteryCubit(source: source);
@@ -123,10 +133,22 @@ SwitchableStrapDataSource recordingSource(
   StrapDataSource Function(StrapDataSource source)? wrap,
 }) => SwitchableStrapDataSource.empty(recorder: recorder, wrap: wrap);
 
-/// What the storage banner says, following [recorder]. Never closed: like
-/// the recorder, it lives as long as the app.
-StorageWarningCubit startedStorageWarning(ReadingRecorder recorder) =>
-    StorageWarningCubit(recorder: recorder)..start();
+/// Checks the free space now, as [store]'s saves call for, and as the app
+/// comes back to the foreground. Never closed: it lives as long as the app.
+LowStorageMonitor watchedFreeSpace(DeviceStorage storage, ReadingStore store) {
+  final monitor = LowStorageMonitor(storage: storage, saves: store.addResults)
+    ..start();
+  // Never disposed: like the monitor, it lives as long as the app.
+  AppLifecycleListener(onResume: monitor.check);
+  return monitor;
+}
+
+/// What the storage banner says, following [recorder] and [lowStorage].
+/// Never closed: like the recorder, it lives as long as the app.
+StorageWarningCubit startedStorageWarning(
+  ReadingRecorder recorder,
+  LowStorageMonitor lowStorage,
+) => StorageWarningCubit(recorder: recorder, lowStorage: lowStorage)..start();
 
 /// A cubit for [source], started. These live as long as the app.
 LiveHeartRateCubit startedCubit(StrapDataSource source) {

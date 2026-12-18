@@ -13,6 +13,7 @@ import 'package:pulselink/data/app_settings/platform_app_settings.dart';
 import 'package:pulselink/data/app_version/platform_app_version_source.dart';
 import 'package:pulselink/data/ble/ble_strap_data_source.dart';
 import 'package:pulselink/data/ble/ble_strap_scanner.dart';
+import 'package:pulselink/data/device_storage/platform_device_storage.dart';
 import 'package:pulselink/data/drift/database_key.dart';
 import 'package:pulselink/data/drift/drift_reading_store.dart';
 import 'package:pulselink/data/drift/encrypted_database.dart';
@@ -80,6 +81,7 @@ void _startApp(TrackerService tracker, AppVersion? appVersion) {
       tracker: tracker,
       marker: marker,
     ),
+    deviceStorage: PlatformDeviceStorage(tracker: tracker),
     tracker: tracker,
   );
   if (kReleaseMode) {
