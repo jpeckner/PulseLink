@@ -14,7 +14,8 @@ private func snapshot(
     HeartRateSnapshot(
         sentAt: Date(timeIntervalSince1970: seconds),
         status: status,
-        latestReading: nil
+        latestReading: nil,
+        isSaving: true
     )
 }
 

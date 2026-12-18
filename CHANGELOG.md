@@ -23,6 +23,8 @@ Every branch that changes what the app's user sees adds a line under
   comes back if things get worse or an hour later. PulseLink keeps up to
   about 4 hours of readings waiting, and says if it had to let the earliest
   go.
+- **"Not saving on iPhone" on the watch.** While the phone can't save
+  readings, the watch says so under the heart rate, which keeps showing.
 - **A warning when your phone is nearly full.** Under 500 MB free, a
   banner suggests freeing space before readings stop being saved.
 

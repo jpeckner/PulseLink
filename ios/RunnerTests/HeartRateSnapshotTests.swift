@@ -53,7 +53,8 @@ struct HeartRateSnapshotEncodingTests {
                 == HeartRateSnapshot(
                     sentAt: sentAt,
                     status: .receiving,
-                    latestReading: .measured(try bpm(value: 72), measuredAt: measuredAt)
+                    latestReading: .measured(try bpm(value: 72), measuredAt: measuredAt),
+                    isSaving: true
                 )
         )
     }
@@ -63,7 +64,8 @@ struct HeartRateSnapshotEncodingTests {
         let snapshot = HeartRateSnapshot(
             sentAt: sentAt,
             status: .failed(.connectionLost),
-            latestReading: .unavailable(.noSkinContact, measuredAt: measuredAt)
+            latestReading: .unavailable(.noSkinContact, measuredAt: measuredAt),
+            isSaving: true
         )
 
         let dictionary = snapshot.dictionary
@@ -86,7 +88,8 @@ struct HeartRateSnapshotEncodingTests {
         let snapshot = HeartRateSnapshot(
             sentAt: sentAt,
             status: .waiting,
-            latestReading: nil
+            latestReading: nil,
+            isSaving: true
         )
 
         let dictionary = snapshot.dictionary
@@ -111,10 +114,30 @@ struct HeartRateSnapshotEncodingTests {
         let snapshot = HeartRateSnapshot(
             sentAt: sentAt,
             status: status,
-            latestReading: nil
+            latestReading: nil,
+            isSaving: true
         )
 
         #expect(HeartRateSnapshot(dictionary: snapshot.dictionary) == snapshot)
+    }
+
+    @Test(arguments: [true, false])
+    func roundTripsWhetherThePhoneIsSaving(isSaving: Bool) {
+        let snapshot = HeartRateSnapshot(
+            sentAt: sentAt,
+            status: .receiving,
+            latestReading: nil,
+            isSaving: isSaving
+        )
+
+        #expect(snapshot.dictionary["isSaving"] as? Bool == isSaving)
+        #expect(HeartRateSnapshot(dictionary: snapshot.dictionary) == snapshot)
+    }
+
+    @Test
+    func readsAMissingIsSavingAsSaving() {
+        // A phone from before isSaving was added leaves it out.
+        #expect(HeartRateSnapshot(dictionary: validDictionary())?.isSaving == true)
     }
 
     @Test(arguments: [
@@ -126,7 +149,8 @@ struct HeartRateSnapshotEncodingTests {
         let snapshot = HeartRateSnapshot(
             sentAt: sentAt,
             status: .receiving,
-            latestReading: .unavailable(reason, measuredAt: measuredAt)
+            latestReading: .unavailable(reason, measuredAt: measuredAt),
+            isSaving: true
         )
 
         #expect(HeartRateSnapshot(dictionary: snapshot.dictionary) == snapshot)
@@ -137,7 +161,8 @@ struct HeartRateSnapshotEncodingTests {
         let snapshot = HeartRateSnapshot(
             sentAt: sentAt,
             status: .failed(.strapUnreachable),
-            latestReading: .measured(try bpm(value: value), measuredAt: measuredAt)
+            latestReading: .measured(try bpm(value: value), measuredAt: measuredAt),
+            isSaving: true
         )
 
         #expect(HeartRateSnapshot(dictionary: snapshot.dictionary) == snapshot)
@@ -288,6 +313,14 @@ struct HeartRateSnapshotDecodingTests {
         var dictionary = validDictionary()
         dictionary["status"] = "failed"
         dictionary["failure"] = "strapOnFire"
+
+        #expect(HeartRateSnapshot(dictionary: dictionary) == nil)
+    }
+
+    @Test
+    func rejectsAnIsSavingThatIsNotABool() {
+        var dictionary = validDictionary()
+        dictionary["isSaving"] = "no"
 
         #expect(HeartRateSnapshot(dictionary: dictionary) == nil)
     }

@@ -422,6 +422,7 @@ class WatchHeartRateSnapshot {
     required this.sentAtMillis,
     required this.status,
     this.latestReading,
+    required this.isSaving,
   });
 
   /// When the phone sent it, in milliseconds since 1970 (UTC).
@@ -432,8 +433,12 @@ class WatchHeartRateSnapshot {
   /// The latest reading, or null before the first one.
   WatchHeartRateReading? latestReading;
 
+  /// Whether the phone is saving readings; false while it can't, though
+  /// the heart rate still shows.
+  bool isSaving;
+
   List<Object?> _toList() {
-    return <Object?>[sentAtMillis, status, latestReading];
+    return <Object?>[sentAtMillis, status, latestReading, isSaving];
   }
 
   Object encode() {
@@ -446,6 +451,7 @@ class WatchHeartRateSnapshot {
       sentAtMillis: result[0]! as int,
       status: result[1]! as WatchHeartRateStatus,
       latestReading: result[2] as WatchHeartRateReading?,
+      isSaving: result[3]! as bool,
     );
   }
 
@@ -460,7 +466,8 @@ class WatchHeartRateSnapshot {
     }
     return _deepEquals(sentAtMillis, other.sentAtMillis) &&
         _deepEquals(status, other.status) &&
-        _deepEquals(latestReading, other.latestReading);
+        _deepEquals(latestReading, other.latestReading) &&
+        _deepEquals(isSaving, other.isSaving);
   }
 
   @override
@@ -469,7 +476,7 @@ class WatchHeartRateSnapshot {
 
   @override
   String toString() {
-    return 'WatchHeartRateSnapshot(sentAtMillis: $sentAtMillis, status: $status, latestReading: $latestReading)';
+    return 'WatchHeartRateSnapshot(sentAtMillis: $sentAtMillis, status: $status, latestReading: $latestReading, isSaving: $isSaving)';
   }
 }
 

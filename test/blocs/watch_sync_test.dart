@@ -9,12 +9,15 @@ import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_state.dart';
 import 'package:pulselink/blocs/watch_sync/watch_sync.dart';
+import 'package:pulselink/data/reading_recorder.dart';
+import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/data/watch_bridge.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/watch_heart_rate_snapshot.dart';
 
 import '../helpers/beats_per_minute.dart';
 import '../helpers/fake_watch_bridge.dart';
+import '../helpers/recording_reading_store.dart';
 import '../helpers/recording_tracker_service.dart';
 import '../helpers/strap_connection_failures.dart';
 
@@ -73,24 +76,44 @@ Future<void> _settle() => Future<void>.delayed(Duration.zero);
 WatchHeartRateSnapshot _snapshot({
   required WatchHeartRateStatus status,
   required HeartRateSample? latestReading,
+  bool isSaving = true,
 }) => WatchHeartRateSnapshot(
   sentAt: _now,
   status: status,
   latestReading: latestReading,
+  isSaving: isSaving,
 );
 
 void main() {
   group('WatchSync', () {
     late FakeWatchBridge bridge;
     late RecordingTrackerService tracker;
+    late RecordingReadingStore store;
+    late ReadingRecorder recorder;
 
     setUp(() {
       bridge = FakeWatchBridge();
       tracker = RecordingTrackerService();
+      store = RecordingReadingStore();
+      // Tries again a millisecond after a failure, so a test needn't wait.
+      recorder = ReadingRecorder(
+        store: store,
+        tracker: RecordingTrackerService(),
+        params: const ReadingRecorderParams(
+          minRetryGap: Duration(milliseconds: 1),
+          maxRetryGap: Duration(milliseconds: 1),
+        ),
+      );
     });
 
-    WatchSync syncOf(_FakeHeartRate heartRate) =>
-        WatchSync(heartRate: heartRate, bridge: bridge, tracker: tracker);
+    tearDown(() => recorder.close());
+
+    WatchSync syncOf(_FakeHeartRate heartRate) => WatchSync(
+      heartRate: heartRate,
+      recorder: recorder,
+      bridge: bridge,
+      tracker: tracker,
+    );
 
     /// The info messages noted so far, oldest first.
     List<String> logs() => [for (final info in tracker.infos) info.message];
@@ -322,6 +345,30 @@ void main() {
       });
     }
 
+    test("tells the watch while readings aren't saved, then that they are "
+        'again', () {
+      return _atNow(() async {
+        final heartRate = _FakeHeartRate(const LiveHeartRateState.waiting());
+        final sync = syncOf(heartRate)..start();
+        store.result = ReadingStoreResult.storageFull;
+
+        recorder.record(_measured);
+        await _settle();
+        expect(bridge.liveSnapshots.last.isSaving, isFalse);
+        expect(bridge.contexts.last.isSaving, isFalse);
+
+        store.result = ReadingStoreResult.done;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        expect(store.readings, hasLength(1));
+        expect(
+          [for (final snapshot in bridge.liveSnapshots) snapshot.isSaving],
+          [true, false, true],
+        );
+        await sync.close();
+      });
+    });
+
     test('close stops sending', () {
       return _atNow(() async {
         final heartRate = _FakeHeartRate(const LiveHeartRateState.waiting());
@@ -332,6 +379,8 @@ void main() {
 
         sync.start();
         expect(heartRate.hasListener, isFalse);
+        store.result = ReadingStoreResult.storageFull;
+        recorder.record(_measured);
         await _settle();
         expect(bridge.liveSnapshots, hasLength(1));
       });

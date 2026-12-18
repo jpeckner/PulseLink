@@ -43,5 +43,10 @@ abstract class WatchHeartRateSnapshot with _$WatchHeartRateSnapshot {
     /// measured. Whether it's stale is for the watch to work out from its
     /// timestamp.
     required HeartRateSample? latestReading,
+
+    /// Whether the phone is saving readings. False while it can't, such as
+    /// when its storage is full: it keeps them in memory and the heart rate
+    /// still shows, but the watch says they aren't saved.
+    required bool isSaving,
   }) = _WatchHeartRateSnapshot;
 }
