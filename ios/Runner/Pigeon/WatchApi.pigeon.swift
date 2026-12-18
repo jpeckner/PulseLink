@@ -460,6 +460,9 @@ struct WatchHeartRateSnapshot: Hashable, CustomStringConvertible {
   var status: WatchHeartRateStatus
   /// The latest reading, or null before the first one.
   var latestReading: WatchHeartRateReading? = nil
+  /// Whether the phone is saving readings; false while it can't, though
+  /// the heart rate still shows.
+  var isSaving: Bool
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -467,11 +470,13 @@ struct WatchHeartRateSnapshot: Hashable, CustomStringConvertible {
     let sentAtMillis = pigeonVar_list[0] as! Int64
     let status = pigeonVar_list[1] as! WatchHeartRateStatus
     let latestReading: WatchHeartRateReading? = nilOrValue(pigeonVar_list[2])
+    let isSaving = pigeonVar_list[3] as! Bool
 
     return WatchHeartRateSnapshot(
       sentAtMillis: sentAtMillis,
       status: status,
-      latestReading: latestReading
+      latestReading: latestReading,
+      isSaving: isSaving
     )
   }
   func toList() -> [Any?] {
@@ -479,13 +484,14 @@ struct WatchHeartRateSnapshot: Hashable, CustomStringConvertible {
       sentAtMillis,
       status,
       latestReading,
+      isSaving,
     ]
   }
   static func == (lhs: WatchHeartRateSnapshot, rhs: WatchHeartRateSnapshot) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return WatchPigeonInternal.deepEquals(lhs.sentAtMillis, rhs.sentAtMillis) && WatchPigeonInternal.deepEquals(lhs.status, rhs.status) && WatchPigeonInternal.deepEquals(lhs.latestReading, rhs.latestReading)
+    return WatchPigeonInternal.deepEquals(lhs.sentAtMillis, rhs.sentAtMillis) && WatchPigeonInternal.deepEquals(lhs.status, rhs.status) && WatchPigeonInternal.deepEquals(lhs.latestReading, rhs.latestReading) && WatchPigeonInternal.deepEquals(lhs.isSaving, rhs.isSaving)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -493,10 +499,11 @@ struct WatchHeartRateSnapshot: Hashable, CustomStringConvertible {
     WatchPigeonInternal.deepHash(value: sentAtMillis, hasher: &hasher)
     WatchPigeonInternal.deepHash(value: status, hasher: &hasher)
     WatchPigeonInternal.deepHash(value: latestReading, hasher: &hasher)
+    WatchPigeonInternal.deepHash(value: isSaving, hasher: &hasher)
   }
 
   public var description: String {
-    return "WatchHeartRateSnapshot(sentAtMillis: \(String(describing: sentAtMillis)), status: \(String(describing: status)), latestReading: \(String(describing: latestReading)))"
+    return "WatchHeartRateSnapshot(sentAtMillis: \(String(describing: sentAtMillis)), status: \(String(describing: status)), latestReading: \(String(describing: latestReading)), isSaving: \(String(describing: isSaving)))"
   }
 }
 

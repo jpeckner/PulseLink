@@ -46,7 +46,8 @@ extension HeartRateSnapshot {
         self.init(
             sentAt: Date(millisecondsSince1970: pigeon.sentAtMillis),
             status: status,
-            latestReading: latestReading
+            latestReading: latestReading,
+            isSaving: pigeon.isSaving
         )
     }
 }

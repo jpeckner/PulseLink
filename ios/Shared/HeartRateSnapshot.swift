@@ -26,6 +26,11 @@ struct HeartRateSnapshot: Equatable, Sendable {
     /// measured. It never says whether it's stale: the watch works that out
     /// from its timestamp.
     let latestReading: HeartRateReading?
+
+    /// Whether the phone is saving readings. False while it can't, such as
+    /// when its storage is full: it keeps them in memory, and the heart rate
+    /// still shows, but the watch says they aren't saved.
+    let isSaving: Bool
 }
 
 /// How getting heart-rate data is going on the phone. Mirrors the Dart
@@ -115,6 +120,7 @@ enum HeartRateUnavailableReason: String, Sendable {
 ///       "sentAt": 1_794_000_000.0,            // seconds since 1970
 ///       "status": "failed",                    // or "waiting", "receiving"
 ///       "failure": "connectionLost",           // only when "failed"
+///       "isSaving": true,                      // false while not saving
 ///       "latestReading": [                     // absent before the first
 ///         "kind": "measured",                  // or "unavailable"
 ///         "bpm": 72,                           // only when "measured"
@@ -125,7 +131,9 @@ enum HeartRateUnavailableReason: String, Sendable {
 ///
 /// Decoding returns nil for anything malformed: a missing key, a value of
 /// the wrong type, an unknown version, kind or code, a bpm out of range, or
-/// a time that isn't a finite number. Keys it doesn't know are ignored,
+/// a time that isn't a finite number. A missing `isSaving` reads as true,
+/// as a phone from before it was added sends: saving, with nothing to warn
+/// about. Keys it doesn't know are ignored,
 /// such as the `source` that debug and profile builds add (see
 /// `HeartRateSource`).
 extension HeartRateSnapshot {
@@ -143,6 +151,7 @@ extension HeartRateSnapshot {
             Field.version: Self.version,
             Field.kind: Self.kind,
             Field.sentAt: sentAt.timeIntervalSince1970,
+            Field.isSaving: isSaving,
         ]
         switch status {
         case .noStrap:
@@ -199,6 +208,18 @@ extension HeartRateSnapshot {
             status = .failed(failure.failure)
         }
 
+        let isSaving: Bool
+        if let savingValue = dictionary[Field.isSaving] {
+            // Present but not a Bool is malformed, as for any other field.
+            guard let saving = savingValue as? Bool else {
+                return nil
+            }
+
+            isSaving = saving
+        } else {
+            isSaving = true
+        }
+
         let latestReading: HeartRateReading?
         if let readingValue = dictionary[Field.latestReading] {
             // Present but malformed fails the whole snapshot, rather than
@@ -217,7 +238,8 @@ extension HeartRateSnapshot {
         self.init(
             sentAt: sentAt,
             status: status,
-            latestReading: latestReading
+            latestReading: latestReading,
+            isSaving: isSaving
         )
     }
 }
@@ -282,6 +304,7 @@ private enum Field {
     static let status = "status"
     static let failure = "failure"
     static let latestReading = "latestReading"
+    static let isSaving = "isSaving"
     static let bpm = "bpm"
     static let reason = "reason"
     static let measuredAt = "measuredAt"

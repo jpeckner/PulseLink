@@ -75,7 +75,7 @@ Widget debugApp(
   // Before starting the source; see releaseApp.
   final batteryCubit = StrapBatteryCubit(source: source);
   final cubit = startedCubit(source);
-  syncWatch(cubit, platform.watchBridge, platform.tracker);
+  syncWatch(cubit, recorder, platform.watchBridge, platform.tracker);
   // Never closed: like the cubits, it lives as long as the app.
   final selection = DemoSelection(
     source: source,

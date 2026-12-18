@@ -274,7 +274,8 @@ extension PhoneWatchSession {
         let relabelled = HeartRateSnapshot(
             sentAt: Date(),
             status: latestSnapshot.status,
-            latestReading: latestSnapshot.latestReading
+            latestReading: latestSnapshot.latestReading,
+            isSaving: latestSnapshot.isSaving
         )
         // Nobody is waiting for these outcomes; a failure is reported.
         _ = updateApplicationContext(snapshot: relabelled)
@@ -311,7 +312,12 @@ struct DemoMessageLabel {
         if let reading = snapshot.latestReading,
             reading == readingFromOtherSource
         {
-            shown = HeartRateSnapshot(sentAt: snapshot.sentAt, status: snapshot.status, latestReading: nil)
+            shown = HeartRateSnapshot(
+                sentAt: snapshot.sentAt,
+                status: snapshot.status,
+                latestReading: nil,
+                isSaving: snapshot.isSaving
+            )
         }
 
         var message = shown.dictionary

@@ -109,7 +109,7 @@ class WatchUnavailableReading extends WatchHeartRateReading {
 /// What the phone tells the watch: the Pigeon form of the shared
 /// HeartRateSnapshot (ios/Shared/HeartRateSnapshot.swift).
 class WatchHeartRateSnapshot {
-  new(this.sentAtMillis, this.status, this.latestReading);
+  new(this.sentAtMillis, this.status, this.latestReading, this.isSaving);
 
   /// When the phone sent it, in milliseconds since 1970 (UTC).
   final int sentAtMillis;
@@ -118,6 +118,10 @@ class WatchHeartRateSnapshot {
 
   /// The latest reading, or null before the first one.
   final WatchHeartRateReading? latestReading;
+
+  /// Whether the phone is saving readings; false while it can't, though
+  /// the heart rate still shows.
+  final bool isSaving;
 }
 
 /// What became of a snapshot handed to WatchConnectivity.
