@@ -13,9 +13,9 @@ import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/data/debug/fake_strap_data_source.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
 import 'package:pulselink/data/drift/debug/debug_demo_marker.dart';
-import 'package:pulselink/data/switchable_strap_data_source.dart';
 import 'package:pulselink/data/tracker_service.dart';
 import 'package:pulselink/data/watch/debug/demo_watch.dart';
+import 'package:pulselink/domain/debug/heart_rate_source.dart';
 import 'package:pulselink/ui/debug/debug_override_buttons.dart';
 import 'package:pulselink/ui/debug/demo_badge.dart';
 
@@ -34,16 +34,30 @@ Widget debugApp(
   AppPlatform platform, {
   DemoWatch Function(TrackerService tracker) createDemoWatch = _pigeonDemoWatch,
 }) {
-  final source = SwitchableStrapDataSource.empty();
-  // The override wraps the switchable source, so it works on a strap too.
-  final overrideSource = DebugOverrideStrapDataSource(source);
-  final overrideCubit = DebugOverrideCubit(source: overrideSource);
+  // Set below, once the source it switches exists. Nothing is stored before
+  // then: the source starts with none, and only `demo` switches it.
+  DemoSelection? demo;
+  // Demo readings are stored too, so history can be tried without a strap,
+  // and marked as demo, in tables of their own, so they're never mistaken
+  // for a strap's.
+  final store = platform.openReadingStore(
+    marker: DebugDemoMarker(
+      heartRateSource: () => demo?.state ?? HeartRateSource.strap,
+    ),
+  );
+  deleteOldReadings(store, platform.tracker);
+  // The override wraps each source as it's switched to, a strap too, before
+  // its samples are stored, so what it fakes is stored and shown like real
+  // data.
+  final overrides = DebugOverrideSettings();
+  final source = recordingSource(store, platform.tracker, wrap: overrides.wrap);
+  final overrideCubit = DebugOverrideCubit(settings: overrides);
   // Before starting the source; see releaseApp.
-  final batteryCubit = StrapBatteryCubit(source: overrideSource);
-  final cubit = startedCubit(overrideSource);
+  final batteryCubit = StrapBatteryCubit(source: source);
+  final cubit = startedCubit(source);
   syncWatch(cubit, platform.watchBridge, platform.tracker);
   // Never closed: like the cubits, it lives as long as the app.
-  final demo = DemoSelection(
+  final selection = DemoSelection(
     source: source,
     cubit: cubit,
     createStrapSource: platform.createStrapSource,
@@ -53,28 +67,23 @@ Widget debugApp(
         ? null
         : createDemoWatch(platform.tracker),
   );
-  // Marks what's stored while demo data is on, in tables of its own, so
-  // demo data is never mistaken for a strap's.
-  final store = platform.openReadingStore(
-    marker: DebugDemoMarker(heartRateSource: () => demo.state),
-  );
-  deleteOldReadings(store, platform.tracker);
+  demo = selection;
   return PulseLinkApp(
     liveHeartRateCubit: cubit,
     strapBatteryCubit: batteryCubit,
     strapScanner: platform.strapScanner,
     appSettings: platform.appSettings,
     // Not awaited; see releaseApp.
-    onStrapSelected: (strap) => unawaited(demo.select(strap)),
+    onStrapSelected: (strap) => unawaited(selection.select(strap)),
     appVersion: platform.appVersion,
     debugControls: DebugOverrideButtons(
       cubit: overrideCubit,
-      heartRateSource: demo,
+      heartRateSource: selection,
       // Not awaited, as for picking a strap. Real data means no strap until
       // one is picked, as at launch.
-      onToggleDemoData: () => unawaited(demo.toggle()),
+      onToggleDemoData: () => unawaited(selection.toggle()),
     ),
-    debugBadge: DemoBadge(heartRateSource: demo),
+    debugBadge: DemoBadge(heartRateSource: selection),
     onTitleLongPress: overrideCubit.toggleVisibility,
   );
 }

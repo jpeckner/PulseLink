@@ -4,8 +4,11 @@
 
 import 'dart:async';
 
+import 'package:pulselink/data/reading_recorder.dart';
 import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/domain/stored_reading.dart';
+
+import 'recording_tracker_service.dart';
 
 /// A [ReadingStore] that records each change instead of storing it, and
 /// answers each with [result]. Readings added while [result] is `done`
@@ -153,3 +156,8 @@ class RecordingReadingStore implements ReadingStore {
         event,
   ]);
 }
+
+/// A recorder that stores in [store], noting how it goes to a
+/// [RecordingTrackerService], for a SwitchableStrapDataSource under test.
+ReadingRecorder recorderFor(RecordingReadingStore store) =>
+    ReadingRecorder(store: store, tracker: RecordingTrackerService());

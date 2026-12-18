@@ -41,7 +41,8 @@ flowchart TB
   end
 
   subgraph DATA["Data · lib/data, behind interfaces"]
-    switchable["SwitchableStrapDataSource<br/>StrapDataSource: owns the current source,<br/>none at launch"]
+    switchable["SwitchableStrapDataSource<br/>StrapDataSource: owns the current source,<br/>none at launch · hands every sample<br/>to ReadingRecorder"]
+    recorder["ReadingRecorder<br/>stores each sample, and when<br/>samples start, are lost or stop"]
     ble["BleStrapDataSource<br/>StrapDataSource: a real strap<br/>HeartRateMeasurementParser reads 0x2A37"]
     scanner["BleStrapScanner<br/>StrapScanner"]
     settings["PlatformAppSettings<br/>AppSettings"]
@@ -80,6 +81,8 @@ flowchart TB
   sync --> bridge
   retention -- "follows saves, deletes" --> store
   store -- "database key" --> secrets
+  switchable -- "each sample, start and stop" --> recorder
+  recorder -- "stores" --> store
   switchable -- "current source" --> ble
   ble --> bleApi
   scanner --> bleApi
@@ -90,11 +93,11 @@ flowchart TB
   watchApi --> native
 
   fake["FakeStrapDataSource<br/>debug and profile builds: demo data,<br/>from the override's data toggle"]:::swap
-  override["DebugOverrideStrapDataSource<br/>debug and profile builds: wraps the<br/>switchable source to fake readings"]:::swap
+  override["DebugOverrideStrapDataSource<br/>debug and profile builds: wraps each<br/>source switched to, before storing, to fake readings"]:::swap
   overrideUi["DebugOverrideCubit + DebugOverrideButtons<br/>debug and profile builds: long-press the title<br/>data toggle · skin contact · condition"]:::swap
   demoSelection["DemoSelection + DemoBadge + DemoWatch<br/>debug and profile builds: where the heart rate<br/>comes from (HeartRateSource), in place of<br/>StrapSelection; labels the phone and the watch"]:::swap
   fake -. "swap-in" .-> switchable
-  override -. "wraps" .-> switchable
+  override -. "wraps each source in" .-> switchable
   overrideUi -. "drives" .-> override
   overrideUi -. "data toggle: demo data or no strap" .-> demoSelection
   demoSelection -. "replaces" .-> selection
@@ -112,20 +115,21 @@ flowchart TB
 | State | `StrapBatteryCubit` | The strap's battery level, kept apart so a battery update doesn't redraw the readout. |
 | State | `StrapSelection` | Switches the switchable source to the picked strap, then restarts the live cubit. Release builds only; debug and profile builds use `DemoSelection` (`lib/blocs/debug/`), which also switches to demo data and back to no strap, and holds the `HeartRateSource` that labels demo data. |
 | State | `WatchSync` | Sends a snapshot of the live state to the watch at start and on each change (section 3). |
-| Data | `SwitchableStrapDataSource` | Owns whichever `StrapDataSource` is current, so the cubits never change source themselves. Starts with none, reporting no strap until one is picked. |
+| Data | `SwitchableStrapDataSource` | Owns whichever `StrapDataSource` is current, so the cubits never change source themselves. Starts with none, reporting no strap until one is picked. Where readings enter the store: hands every sample from the current source to `ReadingRecorder`, and records when samples are lost, stop or switch. In debug and profile builds it wraps each source in the debug override first, so what that fakes is stored and shown like real data. |
+| Data | `ReadingRecorder` | Stores each sample, and when readings start, are lost or stop, without waiting, never saying where a sample came from (in debug and profile builds, the store's `DebugDemoMarker` marks demo data as each sample is handed over): what's stored, and when storing fails, reach the app through `ReadingStore`. |
 | Data | `ReadingRetention` | Deletes readings older than 30 days at launch, then at the first reading stored at least a day after the last deletion, following `ReadingStore.addReadingResults`. |
 | Data | `BleStrapDataSource` | The strap through `ble_api`. Parses raw Heart Rate Measurement bytes in exactly one place. Expected failures come back as typed results, never exceptions. |
 | Data | `PigeonWatchBridge` | The watch through `watch_api`. Turns platform errors into a `WatchDeliveryResult`. |
 | Data | `DriftReadingStore` | Every reading and connection event in SQLite, through drift (`lib/data/drift/`). Turns what the database throws into a `ReadingStoreResult`, with storage full as its own case. On a full disk it deletes one batch of the oldest readings to make room, in journal space `PulseLinkDatabase.reserveJournalSpace` set aside while there was some. Watches the newest stored reading, reports each save's result on `addReadingResults`, and leaves out, and reports, any stored row that isn't a valid reading. Rows don't say where they came from: debug and profile builds mark demo data in tables of its own through `DebugDemoMarker`, the debug-only `RowMarker` `debugApp` passes; `releaseApp` passes none. Its database is an `EncryptedDatabase`, which `DatabaseKeys` unlocks with a key from `SecretStore` (docs/security.md). |
 | Data | `PlatformSecretStore` | The database key, in the iOS Keychain (after first unlock, this device only) or encrypted under an Android Keystore key, through `flutter_secure_storage`. Platform errors come back as typed results. |
-| Data | `TrackerService` | Where errors are reported from: fatal from `UncaughtErrorReporter`, non-fatal from `AppBlocObserver`, from the platform-channel failures `BleStrapDataSource`, `PlatformAppSettings` and `PigeonWatchBridge` catch, and from database failures `DriftReadingStore` catches. Logs through `dart:developer` for now; a crash reporting service, and Milestone 7's in-app debug log, would plug in there. Expected failures and normal events, such as a malformed packet, aren't errors: they're noted through its `logInfo()`, by `AppBlocObserver`, `BleStrapDataSource`, `WatchSync` and `ReadingRetention`. |
+| Data | `TrackerService` | Where errors are reported from: fatal from `UncaughtErrorReporter`, non-fatal from `AppBlocObserver`, from the platform-channel failures `BleStrapDataSource`, `PlatformAppSettings` and `PigeonWatchBridge` catch, and from database failures `DriftReadingStore` catches. Logs through `dart:developer` for now; a crash reporting service, and Milestone 7's in-app debug log, would plug in there. Expected failures and normal events, such as a malformed packet, aren't errors: they're noted through its `logInfo()`, by `AppBlocObserver`, `BleStrapDataSource`, `WatchSync`, `ReadingRecorder` and `ReadingRetention`. |
 
 ### Swap points
 
 | Interface or slot | Live | Swap-ins |
 | --- | --- | --- |
 | `StrapDataSource` (current source) | none at launch, then `BleStrapDataSource` | `FakeStrapDataSource`, demo data in debug and profile builds only (`lib/data/debug/`). Tests: `StubStrapDataSource`, `FailingStrapDataSource`. |
-| `StrapDataSource` (what the cubits see) | `SwitchableStrapDataSource` | `DebugOverrideStrapDataSource` wraps it in debug and profile builds, to fake skin contact, a bpm of 0, an implausible bpm or no data on demand. |
+| `StrapDataSource` (what the cubits see) | `SwitchableStrapDataSource` | In debug and profile builds, `DebugOverrideStrapDataSource` wraps each source it switches to, through its `wrap` hook, to fake skin contact, a bpm of 0, an implausible bpm or no data on demand. `DebugOverrideSettings` holds what the buttons set, so it carries across switches. |
 | Debug controls | none in release | `DebugOverrideCubit` and `DebugOverrideButtons`, shown by long-pressing the title; the first button switches between demo data and real data. `DemoBadge`, passed to the screen as its `debugBadge`, shows "Demo" in the app bar. `kReleaseMode` leaves them, and demo data, out of release builds, and the pre-merge checks look for them in the binaries. |
 | Demo label on the watch | none in release | `PigeonDemoWatch` (`lib/data/watch/debug/`) sends the `HeartRateSource` over its own Pigeon API, `DemoWatchApi`, which only Swift builds with the `DEMO_DATA` condition (Debug and Profile) compile. The phone adds it to each message as a `source` key, and the watch shows a "Demo" tag. Release builds have neither the API nor the key. |
 | Demo marks | none in release | `DebugDemoMarker`, which marks what's stored while demo data is on, in the `demo_readings` and `demo_connection_events` tables. It creates them itself, with the first demo row, so release databases never have them. |
@@ -485,6 +489,8 @@ sequenceDiagram
     participant Sel as StrapSelection
     participant Cubit as LiveHeartRateCubit
     participant Src as BleStrapDataSource
+    participant Switch as SwitchableStrapDataSource
+    participant Store as DriftReadingStore
   end
   box iPhone app, native (Swift)
     participant Conn as StrapConnection (BleActor)
@@ -525,7 +531,9 @@ sequenceDiagram
     Conn->>Events: send BleHeartRateMeasurement(bytes)
     Events-->>Src: strapEvents, on the main thread, in order
     Note over Src: stamp with the arrival time, parse once:<br/>a malformed packet is dropped and noted,<br/>never turned into a number
-    Src-->>Cubit: HeartRateSample
+    Src-->>Switch: HeartRateSample
+    Switch->>Store: addReading, through ReadingRecorder
+    Switch-->>Cubit: HeartRateSample
     Cubit->>Live: reading, fresh: restart the 10 s stale timer
     Note over Cubit: WatchSync sends each change on (section 4)
   end

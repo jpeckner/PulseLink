@@ -11,11 +11,13 @@ import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
+import 'package:pulselink/data/switchable_strap_data_source.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/ui/debug/debug_override_buttons.dart';
 
 import '../helpers/beats_per_minute.dart';
 import '../helpers/english.dart';
+import '../helpers/recording_reading_store.dart';
 import '../helpers/stub_app_settings.dart';
 import '../helpers/stub_heart_rate_source.dart';
 import '../helpers/stub_strap_data_source.dart';
@@ -27,8 +29,13 @@ void main() {
       tester,
     ) async {
       final source = StubStrapDataSource();
-      final cubit = LiveHeartRateCubit(source: source);
-      final batteryCubit = StrapBatteryCubit(source: source);
+      final store = RecordingReadingStore();
+      final recording = SwitchableStrapDataSource(
+        source,
+        recorder: recorderFor(store),
+      );
+      final cubit = LiveHeartRateCubit(source: recording);
+      final batteryCubit = StrapBatteryCubit(source: recording);
       unawaited(cubit.start());
       await tester.pumpWidget(
         PulseLinkApp(
@@ -94,10 +101,16 @@ void main() {
         'which rewrite samples, and hiding them restores them', (tester) async {
       // Wired the way main() does in debug and profile builds.
       final source = StubStrapDataSource();
-      final overrideSource = DebugOverrideStrapDataSource(source);
-      final overrideCubit = DebugOverrideCubit(source: overrideSource);
-      final cubit = LiveHeartRateCubit(source: overrideSource);
-      final batteryCubit = StrapBatteryCubit(source: overrideSource);
+      final overrides = DebugOverrideSettings();
+      final store = RecordingReadingStore();
+      final recording = SwitchableStrapDataSource(
+        source,
+        recorder: recorderFor(store),
+        wrap: overrides.wrap,
+      );
+      final overrideCubit = DebugOverrideCubit(settings: overrides);
+      final cubit = LiveHeartRateCubit(source: recording);
+      final batteryCubit = StrapBatteryCubit(source: recording);
       unawaited(cubit.start());
       await tester.pumpWidget(
         PulseLinkApp(

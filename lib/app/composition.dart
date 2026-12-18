@@ -12,6 +12,7 @@ import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/blocs/watch_sync/watch_sync.dart';
 import 'package:pulselink/data/app_settings.dart';
 import 'package:pulselink/data/drift/row_marker.dart';
+import 'package:pulselink/data/reading_recorder.dart';
 import 'package:pulselink/data/reading_retention.dart';
 import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/data/strap_data_source.dart';
@@ -68,16 +69,16 @@ class AppPlatform {
 /// Debug and profile builds use `debugApp` (lib/app/debug/debug_app.dart)
 /// instead, which adds demo data and the debug override.
 Widget releaseApp(AppPlatform platform) {
-  final source = SwitchableStrapDataSource.empty();
+  // No marker: release builds store only a strap's readings, and have no
+  // way to mark any as demo data.
+  final store = platform.openReadingStore();
+  deleteOldReadings(store, platform.tracker);
+  final source = recordingSource(store, platform.tracker);
   // Created before starting the source, which reports its battery level as
   // it starts; a broadcast stream doesn't replay it to later listeners.
   final batteryCubit = StrapBatteryCubit(source: source);
   final cubit = startedCubit(source);
   syncWatch(cubit, platform.watchBridge, platform.tracker);
-  // No marker: release builds store only a strap's readings, and have no
-  // way to mark any as demo data.
-  final store = platform.openReadingStore();
-  deleteOldReadings(store, platform.tracker);
   final selection = StrapSelection(
     source: source,
     cubit: cubit,
@@ -96,6 +97,18 @@ Widget releaseApp(AppPlatform platform) {
     appVersion: platform.appVersion,
   );
 }
+
+/// No source yet, storing every sample from the sources it switches to in
+/// [store], and noting how storing goes to [tracker]. [wrap], if given,
+/// wraps each of those sources first. It lives as long as the app.
+SwitchableStrapDataSource recordingSource(
+  ReadingStore store,
+  TrackerService tracker, {
+  StrapDataSource Function(StrapDataSource source)? wrap,
+}) => SwitchableStrapDataSource.empty(
+  recorder: ReadingRecorder(store: store, tracker: tracker),
+  wrap: wrap,
+);
 
 /// A cubit for [source], started. These live as long as the app.
 LiveHeartRateCubit startedCubit(StrapDataSource source) {

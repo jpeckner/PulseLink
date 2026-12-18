@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/composition.dart';
 import 'package:pulselink/data/drift/row_marker.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/stored_reading.dart';
 import 'package:pulselink/domain/strap_ble_identifier.dart';
 import 'package:pulselink/domain/watch_heart_rate_snapshot.dart';
 
@@ -133,6 +134,9 @@ void main() {
         watch.contexts.last.status,
         const WatchHeartRateStatus.receiving(),
       );
+      await tester.pump();
+      expect(store.readings, hasLength(1));
+      expect(store.events.single.kind, ConnectionEventKind.receiving);
       // Old readings are deleted at launch.
       expect(store.deletedBefore, hasLength(1));
 
