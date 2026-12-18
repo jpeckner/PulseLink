@@ -24,6 +24,7 @@ dependencies:
   # translations of its widgets' text.
   flutter_localizations:
     sdk: flutter
+  flutter_secure_storage: ^11.2.0
   freezed_annotation: ^3.1.0
   intl: ^0.20.3
   material_ui: ^1.11.0
