@@ -271,6 +271,19 @@ Before committing changes to `lib/` that add async calls, cleanup code, catch
 blocks or data-layer implementations, run the `error-handling-review` project
 skill (`.claude/skills/error-handling-review/`) and resolve its findings.
 
+## Security
+
+Heart-rate readings are health data.
+
+- SQL is constant text, with values in bound variables. The
+  `avoid_sql_string_building` lint (`tool/pulselink_lints`) enforces this, in
+  tests too. Where a value truly can't be bound, such as a pragma, check it
+  can't change the statement and ignore the lint with a comment saying why.
+- No health data (a heart rate, RR intervals, skin contact) in a log
+  message or an error passed to a tracker: whatever reaches one could
+  reach a crash reporting service. No lint can tell what a value means, so
+  reviews check this.
+
 ## Release builds show real data only
 
 Release builds never show simulated or debug data: heart rate comes only from

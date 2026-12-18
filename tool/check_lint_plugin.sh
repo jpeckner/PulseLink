@@ -52,6 +52,13 @@ void noIgnoredResults() => _probeResult();
 void noDynamic(List<dynamic> values) {}
 
 const noHardcodedUiStrings = Text('Hello');
+
+class _Db {
+  void execute(String sql) {}
+}
+
+void avoidSqlStringBuilding(_Db db, int id) =>
+    db.execute('DELETE FROM t WHERE id = $id');
 EOF
 
 # The rules enabled under `plugins: pulselink_lints: diagnostics:`.
