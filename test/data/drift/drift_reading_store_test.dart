@@ -165,6 +165,9 @@ void main() {
     test("can't be stored measured and unavailable at once, or neither", () {
       Future<void> insert(String columns, List<Object> values) =>
           database.customStatement(
+            // The test's own column names and placeholders, no outside
+            // values: those are bound.
+            // ignore: pulselink_lints/no_sql_string_building
             'INSERT INTO readings (measured_at, $columns) '
             'VALUES (0, ${List.filled(values.length, '?').join(', ')})',
             values,
@@ -250,6 +253,9 @@ void main() {
           .customSelect('PRAGMA page_count')
           .getSingle();
       await database.customStatement(
+        // A pragma takes no bound variables; the value is an int SQLite
+        // returned.
+        // ignore: pulselink_lints/no_sql_string_building
         'PRAGMA max_page_count = ${pages.read<int>('page_count')}',
       );
     });
@@ -570,6 +576,9 @@ void main() {
         .customSelect('PRAGMA page_count')
         .getSingle();
     await background.customStatement(
+      // A pragma takes no bound variables; the value is an int SQLite
+      // returned.
+      // ignore: pulselink_lints/no_sql_string_building
       'PRAGMA max_page_count = ${pages.read<int>('page_count')}',
     );
     final backgroundStore = DriftReadingStore(

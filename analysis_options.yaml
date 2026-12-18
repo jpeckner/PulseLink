@@ -68,4 +68,7 @@ plugins:
       # typed AppLocalizations (context.l10n).
       no_hardcoded_ui_strings: true
       no_ignored_results: true
+      # SQL is constant text, with values in bound variables, so no value
+      # can change a statement.
+      no_sql_string_building: true
       use_switch_on_closed_types: true
