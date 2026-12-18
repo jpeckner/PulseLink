@@ -301,7 +301,10 @@ class ReadingRecorder {
     _cooldown = Timer(minRetryGap, _onCooldownEnd);
     final gap = _retryGap ?? minRetryGap;
     _retry = Timer(gap, _requestSave);
-    _retryGap = gap * 2 > maxRetryGap ? maxRetryGap : gap * 2;
+    // dart:math's min takes numbers, not Durations.
+    _retryGap = Duration(
+      microseconds: min(maxRetryGap.inMicroseconds, gap.inMicroseconds * 2),
+    );
   }
 
   void _onCooldownEnd() {
