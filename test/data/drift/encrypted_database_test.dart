@@ -13,6 +13,7 @@ import 'package:pulselink/data/drift/drift_reading_store.dart';
 import 'package:pulselink/data/drift/encrypted_database.dart';
 import 'package:pulselink/data/drift/pulselink_database.dart';
 import 'package:pulselink/data/reading_store.dart';
+import 'package:pulselink/data/secret_store.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/stored_reading.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -44,8 +45,8 @@ void main() {
 
   tearDown(() => folder.deleteSync(recursive: true));
 
-  QueryExecutor connect(DatabaseKey key) =>
-      NativeDatabase(File(path), setup: (db) => unlockDatabase(db, key));
+  QueryExecutor connect(DatabaseUnlock unlock) =>
+      NativeDatabase(File(path), setup: unlock);
 
   EncryptedDatabase encrypted() => EncryptedDatabase(
     keys: DatabaseKeys(
@@ -93,9 +94,11 @@ void main() {
     expect(await storeOne(database), ReadingStoreResult.done);
     await database.close();
 
-    final wrong = PulseLinkDatabase(
-      connect(DatabaseKey.generate(Random.secure())),
-    );
+    // Another key in the store, as if it had been replaced.
+    secrets.secrets[SecretName.databaseKey] = DatabaseKey.generate(
+      Random.secure(),
+    ).hex;
+    final wrong = PulseLinkDatabase(encrypted());
     addTearDown(wrong.close);
     expect(await storeOne(wrong), ReadingStoreResult.failed);
   });

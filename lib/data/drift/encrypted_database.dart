@@ -23,24 +23,9 @@ Future<String> pulseLinkDatabasePath() async {
   return '${folder.path}/pulselink.sqlite';
 }
 
-/// Applies [key] to a database just opened, before anything reads it, and
-/// checks it took. Runs on drift's background isolate.
-///
-/// Throws a SqliteException, which the reading store turns into a failed
-/// result, if the encrypting SQLite3MultipleCiphers isn't the SQLite loaded
-/// (so nothing is ever written unencrypted), or if the key doesn't fit the
-/// file.
-void unlockDatabase(CommonDatabase database, DatabaseKey key) {
-  // A pragma takes no bound variables. The key is 64 hex digits, which
-  // DatabaseKey checks, so it can't change the statement.
-  // ignore: pulselink_lints/avoid_sql_string_building
-  database.execute("PRAGMA hexkey = '${key.hex}'");
-  // Plain SQLite has no such function.
-  final _ = database.select('SELECT sqlite3mc_version()');
-  // Reads the file, so a wrong key fails here, as "file is not a
-  // database", rather than in the middle of a query.
-  final _ = database.select('SELECT count(*) FROM sqlite_schema');
-}
+/// Applies the key to a database just opened, and checks it took: what
+/// [EncryptedDatabase] runs first on every connection.
+typedef DatabaseUnlock = void Function(CommonDatabase database);
 
 /// PulseLink's database, encrypted with the key [DatabaseKeys] finds or
 /// makes, at [pulseLinkDatabasePath], on drift's background isolate.
@@ -51,29 +36,51 @@ void unlockDatabase(CommonDatabase database, DatabaseKey key) {
 /// since it started can't read the key, and once it's unlocked the app
 /// should carry on.
 class EncryptedDatabase extends QueryExecutor {
-  /// [connect] opens the database with a key; tests pass one that opens a
-  /// file of their own.
-  new({required this._keys, QueryExecutor Function(DatabaseKey key)? connect})
-    : _connect = connect ?? _driftDatabase;
+  /// [connect] opens the database, running `unlock` first on every
+  /// connection; tests pass one that opens a file of their own. It gets the
+  /// unlock step rather than the key, so the key never leaves this class.
+  new({
+    required this._keys,
+    QueryExecutor Function(DatabaseUnlock unlock)? connect,
+  }) : _connect = connect ?? _driftDatabase;
 
   final DatabaseKeys _keys;
-  final QueryExecutor Function(DatabaseKey key) _connect;
+  final QueryExecutor Function(DatabaseUnlock unlock) _connect;
 
   QueryExecutor? _opened;
   Future<QueryExecutor>? _opening;
 
-  static QueryExecutor _driftDatabase(DatabaseKey key) => driftDatabase(
+  static QueryExecutor _driftDatabase(DatabaseUnlock unlock) => driftDatabase(
     name: 'pulselink',
     native: DriftNativeOptions(
       databasePath: pulseLinkDatabasePath,
-      setup: _unlockWith(key),
+      setup: unlock,
     ),
   );
 
   // A function of its own, so the closure sent to drift's isolate holds
   // only the key.
-  static void Function(CommonDatabase database) _unlockWith(DatabaseKey key) =>
-      (database) => unlockDatabase(database, key);
+  static DatabaseUnlock _unlockWith(DatabaseKey key) =>
+      (database) => _unlock(database, key);
+
+  /// Applies [key] to a database just opened, before anything reads it, and
+  /// checks it took. Runs on drift's background isolate.
+  ///
+  /// Throws a SqliteException, which the reading store turns into a failed
+  /// result, if the encrypting SQLite3MultipleCiphers isn't the SQLite
+  /// loaded (so nothing is ever written unencrypted), or if the key doesn't
+  /// fit the file.
+  static void _unlock(CommonDatabase database, DatabaseKey key) {
+    // A pragma takes no bound variables. The key is 64 hex digits, which
+    // DatabaseKey checks, so it can't change the statement.
+    // ignore: pulselink_lints/avoid_sql_string_building
+    database.execute("PRAGMA hexkey = '${key.hex}'");
+    // Plain SQLite has no such function.
+    final _ = database.select('SELECT sqlite3mc_version()');
+    // Reads the file, so a wrong key fails here, as "file is not a
+    // database", rather than in the middle of a query.
+    final _ = database.select('SELECT count(*) FROM sqlite_schema');
+  }
 
   @override
   SqlDialect get dialect => SqlDialect.sqlite;
@@ -86,7 +93,7 @@ class EncryptedDatabase extends QueryExecutor {
 
   Future<QueryExecutor> _open() async {
     try {
-      return _opened = _connect(await _keys.obtain());
+      return _opened = _connect(_unlockWith(await _keys.obtain()));
     } finally {
       // Cleared either way: once opened, _opened is used; after a failure,
       // the next query tries again.

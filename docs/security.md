@@ -30,7 +30,7 @@ encrypted, along with SQLite's journal files beside it.
 - **No plaintext temporary files.** `package:sqlite3`'s builds keep
   temporary tables and indexes in memory (`SQLITE_TEMP_STORE=2`), so sorting
   a large query never writes readings to a temporary file unencrypted.
-- **Checked every time it opens.** `unlockDatabase`
+- **Checked every time it opens.** `EncryptedDatabase`'s unlock step
   (`lib/data/drift/encrypted_database.dart`) runs first on every connection,
   on drift's background isolate. It sets the key with `PRAGMA hexkey`, then
   calls `sqlite3mc_version()`, which plain SQLite doesn't have. Dart can
@@ -148,11 +148,11 @@ without the value.
   `const`. It runs on tests too. `tool/check_lint_plugin.sh` proves it
   reports.
 - **The one exception is the key.** A pragma takes no bound variables, so
-  `unlockDatabase` puts the key into `PRAGMA hexkey = '...'`. It's always
-  exactly 64 lowercase hex digits, which `DatabaseKey.tryParse` checks
-  before a stored key is used, so it can't contain a quote or anything else
-  that would change the statement. The line ignores the lint with a comment
-  saying so.
+  `EncryptedDatabase`'s unlock step puts the key into
+  `PRAGMA hexkey = '...'`. It's always exactly 64 lowercase hex digits,
+  which `DatabaseKey.tryParse` checks before a stored key is used, so it
+  can't contain a quote or anything else that would change the statement.
+  The line ignores the lint with a comment saying so.
 - **Rows read back are untrusted input.** `DriftReadingStore` checks each
   stored row like a packet from a strap: one that isn't a valid reading is
   left out and reported, never shown.
@@ -232,7 +232,7 @@ so nothing that reaches a tracker may be health data.
 | Practice | Checked by |
 | --- | --- |
 | The database file is encrypted, and plain SQLite can't read it | `test/data/drift/encrypted_database_test.dart` |
-| The encrypting SQLite is the one loaded | `unlockDatabase`, at every open |
+| The encrypting SQLite is the one loaded | `EncryptedDatabase`'s unlock step, at every open |
 | The key's lifecycle, including never deleting on an unreadable store | `test/data/drift/database_key_test.dart` |
 | Keychain and Keystore options | `test/data/secret_store/platform_secret_store_test.dart` |
 | iOS backup exclusion | `ios/RunnerTests/DatabaseFolderTests.swift` |
