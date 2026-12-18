@@ -39,9 +39,11 @@ encrypted, along with SQLite's journal files beside it.
   written unencrypted. It then reads the schema, so a wrong key fails at
   once, as "file is not a database", rather than halfway through a query.
 - **A failure to open is a typed result.** `DriftReadingStore` turns it
-  into `ReadingStoreResult.failed`, reported through `TrackerService`. From
-  `feat/Milestone9_ShowStored` on, the app shows "Can't save readings" for
-  it rather than a heart rate it isn't keeping.
+  into `ReadingStoreResult.failed`, reported through `TrackerService`.
+  `ReadingRecorder` keeps the readings in memory meanwhile, and tries
+  again; from `feat/Milestone9_SaveWarning` on, a banner says they aren't
+  being saved. The queue is never written to a file: that would put
+  readings outside the encrypted database.
 - **On top of the platform's own encryption.** iOS Data Protection encrypts
   app files with a key tied to the passcode, using the default class,
   `NSFileProtectionCompleteUntilFirstUserAuthentication`, which keeps files

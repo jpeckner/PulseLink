@@ -15,6 +15,7 @@ import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/stored_reading.dart';
 
 import '../../helpers/beats_per_minute.dart';
+import '../../helpers/recording_reading_store.dart';
 import '../../helpers/recording_tracker_service.dart';
 
 final _start = DateTime.utc(2026, 12, 16, 9);
@@ -78,6 +79,52 @@ void main() {
   Future<List<ConnectionEvent>> allEvents() async => _loaded(
     await store.connectionEventsBetween(from: _at(-3600), to: _at(3600)),
   );
+
+  group('addAll', () {
+    test('stores readings and events in one go, in order, and reports one '
+        'result', () async {
+      final results = <ReadingStoreResult>[];
+      final subscription = store.addResults.listen(results.add);
+      addTearDown(subscription.cancel);
+      const rr = [Duration(milliseconds: 810)];
+
+      expect(
+        await store.addAll([
+          store.pendingConnectionEvent(
+            _event(0, ConnectionEventKind.receiving),
+          ),
+          store.pendingReading(_measured(0, rrIntervals: rr)),
+          store.pendingReading(_unavailable(1)),
+          store.pendingConnectionEvent(_event(2, ConnectionEventKind.lost)),
+        ]),
+        ReadingStoreResult.done,
+      );
+      await pumpEventQueue();
+
+      expect(await allReadings(), [
+        _measured(0, rrIntervals: rr),
+        _unavailable(1),
+      ]);
+      expect(await allEvents(), [
+        _event(0, ConnectionEventKind.receiving),
+        _event(2, ConnectionEventKind.lost),
+      ]);
+      expect(results, [ReadingStoreResult.done]);
+    });
+
+    test('stores all or none', () async {
+      await database.customStatement('DROP TABLE connection_events');
+
+      expect(
+        await store.addAll([
+          store.pendingReading(_measured(0)),
+          store.pendingConnectionEvent(_event(0, ConnectionEventKind.lost)),
+        ]),
+        ReadingStoreResult.failed,
+      );
+      expect(await allReadings(), isEmpty);
+    });
+  });
 
   group('readings', () {
     test(
@@ -282,16 +329,16 @@ void main() {
       expect(
         tracker.infos.map((info) => info.message),
         containsAll([
-          "Couldn't store a reading: storage is full",
+          "Couldn't store readings: storage is full",
           'Deleted the oldest 50 readings to make room',
         ]),
       );
     });
 
-    test('reports each result on addReadingResults, once making room is '
+    test('reports each result on addResults, once making room is '
         'done', () async {
       final results = <ReadingStoreResult>[];
-      final subscription = store.addReadingResults.listen(results.add);
+      final subscription = store.addResults.listen(results.add);
       addTearDown(subscription.cancel);
 
       await addReading(_measured(0));
@@ -311,7 +358,7 @@ void main() {
       expect(tracker.errors, isEmpty);
       expect(
         tracker.infos.single.message,
-        "Couldn't store a reading: storage is full",
+        "Couldn't store readings: storage is full",
       );
     });
 
@@ -370,122 +417,6 @@ void main() {
     });
   });
 
-  group('watchNewestReading', () {
-    late List<ReadingStoreQuery<StoredReading>> results;
-
-    /// Re-runs drift's watched queries after a change it wasn't told about,
-    /// such as one made with customStatement.
-    void notifyReadingsChanged() => database.notifyUpdates({
-      const TableUpdate('readings', kind: UpdateKind.insert),
-    });
-
-    Future<void> watch(ReadingStore store) async {
-      results = [];
-      final subscription = store.watchNewestReading().listen(results.add);
-      addTearDown(subscription.cancel);
-      await pumpEventQueue();
-    }
-
-    test('has none before a reading is stored, then each one stored, with '
-        'its RR intervals, by the order stored rather than the time', () async {
-      await addReading(_measured(5));
-      await watch(store);
-      expect(results, [const ReadingStoreQuery<StoredReading>.loaded([])]);
-
-      const rr = [Duration(milliseconds: 790)];
-      await addReading(_measured(1, rrIntervals: rr));
-      await pumpEventQueue();
-      expect(_loaded(results.last), [_measured(1, rrIntervals: rr)]);
-
-      // Stamped earlier, as after the clock was set back, but stored later.
-      await addReading(_unavailable(0));
-      await pumpEventQueue();
-      expect(_loaded(results.last), [_unavailable(0)]);
-      expect(
-        results.map(_loaded).expand((items) => items),
-        isNot(contains(_measured(5))),
-      );
-    });
-
-    test(
-      "leaves out, and reports, a newest reading that isn't valid",
-      () async {
-        await watch(store);
-        await database.customStatement(
-          'INSERT INTO readings (measured_at, beats_per_minute, '
-          "skin_contact) VALUES (?, 300, 'detected')",
-          [_at(1).microsecondsSinceEpoch],
-        );
-        notifyReadingsChanged();
-        await pumpEventQueue();
-
-        expect(results, hasLength(2));
-        expect(_loaded(results.last), isEmpty);
-        expect(tracker.errors.single.message, contains('not valid'));
-      },
-    );
-
-    test('a database that fails at once gives a failed result', () async {
-      final unopenable = PulseLinkDatabase(
-        LazyDatabase(
-          () => Future.error(const FileSystemException('no access')),
-        ),
-      );
-      final failing = DriftReadingStore(database: unopenable, tracker: tracker);
-
-      await watch(failing);
-      expect(results, [const ReadingStoreQuery<StoredReading>.failed()]);
-      expect(tracker.errors.single.message, "Couldn't read the newest reading");
-    });
-
-    test('a database that fails later gives a failed result', () async {
-      await watch(store);
-      await database.customStatement('DROP TABLE rr_intervals');
-      await database.customStatement('DROP TABLE readings');
-      notifyReadingsChanged();
-      await pumpEventQueue();
-
-      expect(results.last, const ReadingStoreQuery<StoredReading>.failed());
-      expect(tracker.errors.single.message, "Couldn't read the newest reading");
-    });
-
-    test("passes on an error in the watched query that isn't the "
-        "database's", () async {
-      final failing = PulseLinkDatabase(
-        NativeDatabase.memory().interceptWith(
-          _FailingStatements(
-            failing: 'ORDER BY "id" DESC',
-            error: StateError('a bug'),
-          ),
-        ),
-      );
-      addTearDown(failing.close);
-      final failingStore = DriftReadingStore(
-        database: failing,
-        tracker: tracker,
-      );
-
-      await expectLater(
-        failingStore.watchNewestReading().first,
-        throwsStateError,
-      );
-      expect(tracker.errors, isEmpty);
-    });
-
-    test("passes on an error that isn't the database's", () async {
-      final broken = PulseLinkDatabase(
-        LazyDatabase(() => Future.error(StateError('a bug'))),
-      );
-      final brokenStore = DriftReadingStore(database: broken, tracker: tracker);
-
-      await expectLater(
-        brokenStore.watchNewestReading().first,
-        throwsStateError,
-      );
-      expect(tracker.errors, isEmpty);
-    });
-  });
-
   group('when the database fails', () {
     setUp(() async {
       await allReadings();
@@ -505,7 +436,7 @@ void main() {
         expect(await store.deleteBefore(_at(0)), ReadingStoreResult.failed);
 
         final error = tracker.errors.single;
-        expect(error.message, "Couldn't store a reading");
+        expect(error.message, "Couldn't store readings");
         expect(error.name, 'readings');
         expect(error.error, isA<SqliteException>());
         expect(error.fatal, isFalse);
@@ -560,7 +491,7 @@ void main() {
       await backgroundStore.addReading(_measured(1)),
       ReadingStoreResult.failed,
     );
-    expect(tracker.errors.single.message, "Couldn't store a reading");
+    expect(tracker.errors.single.message, "Couldn't store readings");
   });
 
   test('a full disk on a background isolate is recognized when rolling back '
@@ -598,7 +529,7 @@ void main() {
     expect(tracker.errors, isEmpty);
     expect(
       tracker.infos.single.message,
-      "Couldn't store a reading: storage is full",
+      "Couldn't store readings: storage is full",
     );
   });
 

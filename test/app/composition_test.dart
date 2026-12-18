@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/composition.dart';
 import 'package:pulselink/data/drift/row_marker.dart';
+import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/stored_reading.dart';
 import 'package:pulselink/domain/strap_ble_identifier.dart';
@@ -142,6 +143,76 @@ void main() {
 
       // Lets the reading go stale, so no timer outlives the test.
       await tester.pump(const Duration(seconds: 11));
+    });
+  });
+
+  group('recordingSource', () {
+    late RecordingReadingStore store;
+    late StubStrapDataSource strap;
+
+    /// A source storing in [store], which fails at 0 and 5 seconds, so
+    /// its own next try is at 15 seconds, and a sample from a strap.
+    Future<void> failTwice(WidgetTester tester) async {
+      store = RecordingReadingStore()
+        ..nextResults.addAll([
+          ReadingStoreResult.failed,
+          ReadingStoreResult.failed,
+        ]);
+      strap = StubStrapDataSource();
+      final source = recordingSource(store, RecordingTrackerService());
+      addTearDown(source.dispose);
+      await source.switchTo(strap);
+      strap.emit(
+        HeartRateSample.measured(
+          beatsPerMinute: beatsPerMinuteOf(72),
+          timestamp: clock.now(),
+          skinContact: SkinContact.detected,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 11));
+      expect(store.batches, hasLength(2));
+      expect(store.readings, isEmpty);
+    }
+
+    void changeLifecycle(WidgetTester tester, List<AppLifecycleState> states) =>
+        states.forEach(tester.binding.handleAppLifecycleStateChanged);
+
+    testWidgets('tries storing again as the app leaves the foreground', (
+      tester,
+    ) async {
+      addTearDown(
+        () => changeLifecycle(tester, [
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]),
+      );
+      await failTwice(tester);
+
+      changeLifecycle(tester, [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+      ]);
+      await tester.pump();
+
+      expect(store.readings, hasLength(1));
+    });
+
+    testWidgets('tries storing again as the app comes back to the '
+        'foreground', (tester) async {
+      // Leaves first, with nothing waiting.
+      changeLifecycle(tester, [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+      ]);
+      await failTwice(tester);
+
+      changeLifecycle(tester, [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]);
+      await tester.pump();
+
+      expect(store.readings, hasLength(1));
     });
   });
 }

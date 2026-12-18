@@ -20,6 +20,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../../helpers/beats_per_minute.dart';
 import '../../helpers/fake_secret_store.dart';
+import '../../helpers/recording_reading_store.dart';
 import '../../helpers/recording_tracker_service.dart';
 
 final _reading = StoredReading(

@@ -45,35 +45,53 @@ sealed class ReadingStoreQuery<T> with _$ReadingStoreQuery<T> {
   const factory failed() = ReadingStoreQueryFailed<T>;
 }
 
+/// A reading or connection event waiting to be stored, made by
+/// [ReadingStore.pendingReading] or [ReadingStore.pendingConnectionEvent]
+/// as it arrives, then stored with [ReadingStore.addAll], perhaps much later.
+sealed class PendingWrite;
+
+/// A reading waiting to be stored.
+final class PendingReading extends PendingWrite {
+  /// Use [ReadingStore.pendingReading], which notes what the store needs to
+  /// know about the moment it arrived.
+  new(this.reading);
+
+  final StoredReading reading;
+}
+
+/// A connection event waiting to be stored.
+final class PendingConnectionEvent extends PendingWrite {
+  /// Use [ReadingStore.pendingConnectionEvent], as for a reading.
+  new(this.event);
+
+  final ConnectionEvent event;
+}
+
 /// Every heart-rate reading and connection event, kept on the device.
 ///
 /// Expected failures, such as the device being out of storage, come back as
 /// typed results; none of its methods throws for them.
 abstract interface class ReadingStore {
-  /// Stores [reading], with its RR intervals. If the device is out of
-  /// storage, first deletes a batch of the oldest readings to make room. If
-  /// [reading] still doesn't fit, it deletes no more until one is stored, so
-  /// a full device can't cost the whole history.
-  Future<ReadingStoreResult> addReading(StoredReading reading);
+  /// [reading], ready to store with [addAll]. Called as it arrives: the
+  /// store notes then anything it needs to know about that moment, such as
+  /// whether it's demo data in a debug build, since storing can wait until
+  /// long after.
+  PendingWrite pendingReading(StoredReading reading);
 
-  /// The reading stored most recently since this was called, now and after
-  /// every change: loaded with that one reading, loaded with none before
-  /// one is stored, or failed. This is what the app shows: a reading
-  /// appears only once it's stored. Never carries errors.
-  ///
-  /// It goes by the order readings were stored, not their timestamps, so a
-  /// clock set back can't hide new ones.
-  Stream<ReadingStoreQuery<StoredReading>> watchNewestReading();
+  /// As [pendingReading], for a connection event.
+  PendingWrite pendingConnectionEvent(ConnectionEvent event);
 
-  /// The result of each [addReading], as it finishes, whoever called it.
-  /// [watchNewestReading] shows what was stored; this shows when storing
-  /// fails, so the app can say so rather than show a reading that isn't
-  /// kept. A broadcast stream, open as long as the store; never carries
-  /// errors.
-  Stream<ReadingStoreResult> get addReadingResults;
+  /// Stores [writes], readings with their RR intervals, in order, all or
+  /// none. If the device is out of storage, first deletes a batch of the
+  /// oldest readings to make room. If they still don't fit, it deletes no
+  /// more until something is stored, so a full device can't cost the whole
+  /// history.
+  Future<ReadingStoreResult> addAll(List<PendingWrite> writes);
 
-  /// Stores [event].
-  Future<ReadingStoreResult> addConnectionEvent(ConnectionEvent event);
+  /// The result of each [addAll], as it finishes, whoever called it, such as
+  /// for deleting old readings as new ones are stored. A broadcast stream,
+  /// open as long as the store; never carries errors.
+  Stream<ReadingStoreResult> get addResults;
 
   /// The readings measured from [from] up to but not including [to], oldest
   /// first.

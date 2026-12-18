@@ -14,6 +14,7 @@ import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/stored_reading.dart';
 
 import '../../../helpers/beats_per_minute.dart';
+import '../../../helpers/recording_reading_store.dart';
 import '../../../helpers/recording_tracker_service.dart';
 
 final _start = DateTime.utc(2026, 12, 16, 9);
@@ -100,18 +101,34 @@ void main() {
     expect(await markedEvents(), [(await eventIds()).last]);
   });
 
-  test('decides when the reading is handed over, not when it is '
-      'written', () async {
+  test('decides when the reading arrives, not when it is written, which '
+      'can be after a switch to a strap', () async {
     final store = demoStore();
     heartRateSource = HeartRateSource.demo;
-    final adding = store.addReading(_reading(0));
-    final addingEvent = store.addConnectionEvent(_event(0));
+    final demoReading = store.pendingReading(_reading(0));
+    final demoEvent = store.pendingConnectionEvent(_event(0));
     heartRateSource = HeartRateSource.strap;
+    final strapReading = store.pendingReading(_reading(1));
 
-    expect(await adding, ReadingStoreResult.done);
-    expect(await addingEvent, ReadingStoreResult.done);
-    expect(await markedReadings(), hasLength(1));
+    expect(
+      await store.addAll([demoReading, demoEvent, strapReading]),
+      ReadingStoreResult.done,
+    );
+    expect(await markedReadings(), [(await readingIds()).first]);
     expect(await markedEvents(), hasLength(1));
+  });
+
+  test('keeps the mark of a write that failed, for the next try', () async {
+    final store = demoStore();
+    heartRateSource = HeartRateSource.demo;
+    final pending = store.pendingReading(_reading(0));
+    heartRateSource = HeartRateSource.strap;
+    await database.customStatement('ALTER TABLE readings RENAME TO gone');
+    expect(await store.addAll([pending]), ReadingStoreResult.failed);
+    await database.customStatement('ALTER TABLE gone RENAME TO readings');
+
+    expect(await store.addAll([pending]), ReadingStoreResult.done);
+    expect(await markedReadings(), hasLength(1));
   });
 
   test('without a marker, as in release builds, the database has no demo '

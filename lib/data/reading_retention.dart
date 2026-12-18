@@ -42,7 +42,7 @@ class ReadingRetention {
     }
     _deleteOld();
     // No onError: the store's results never carry errors.
-    _subscription = _store.addReadingResults.listen(_onStored);
+    _subscription = _store.addResults.listen(_onStored);
   }
 
   /// Stops deleting. A deletion already sent still finishes.
