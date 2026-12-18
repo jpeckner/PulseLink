@@ -162,7 +162,10 @@ has its own ID, name and icon background:
 - **Android:** `applicationIdSuffix`, and `appName` and `appIcon` manifest
   placeholders, per build type in `android/app/build.gradle.kts`. Debug and
   Profile use an adaptive icon, `ic_launcher_build`, whose background colour
-  is in `android/app/src/debug/res` and `android/app/src/profile/res`.
+  is in `android/app/src/debug/res` and `android/app/src/profile/res`. The
+  app isn't on Google Play yet;
+  [docs/google-play-setup.md](docs/google-play-setup.md) lists what Play
+  Console will need, generated from the project.
 
 The icon is a red heart with a white ECG trace. Release has more than one
 version of it:
@@ -299,6 +302,10 @@ first; copy or rename the IPA before building the other.
 | --- | --- | --- | --- |
 | Profile | `ios/ExportOptions-Profile.plist` | PulseLink - Profile | PulseLink Watch App - Profile |
 | Release | `ios/ExportOptions-Release.plist` | PulseLink | PulseLink Watch App |
+
+The Apple Developer account needs an App ID and a distribution profile for
+each app; [docs/apple-developer-setup.md](docs/apple-developer-setup.md)
+lists them, generated from the project.
 
 Before building, this Mac needs:
 

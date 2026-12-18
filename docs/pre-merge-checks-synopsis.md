@@ -143,6 +143,20 @@ Run the checks against the code that will actually be merged.
 - Find **orphaned generated files** whose source was deleted or renamed
   (most generators don't remove their old output) and delete them, since
   nothing can use them.
+- Regenerate the **store account checklists** and commit any that
+  changed:
+  - **Apple Developer:** the App IDs, capabilities and provisioning
+    profiles, from the Xcode project's bundle IDs and entitlements and the
+    export options.
+  - **Google Play Console:** the package names, how release is signed, the
+    declaration each permission needs, and whether the release build can
+    reach the network, which decides the Data safety answers, from
+    `build.gradle.kts` and the manifests.
+
+  Nothing in the build checks either account, so the report tells the user
+  what to change there. An entitlement or permission a tool doesn't know,
+  or an app with no profile or a shared ID, fails the check rather than
+  leaving a checklist wrong.
 
 ## 4. Unused code and dependencies
 

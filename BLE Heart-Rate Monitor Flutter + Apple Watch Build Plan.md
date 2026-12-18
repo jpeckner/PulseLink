@@ -223,6 +223,8 @@ Docs to commit:
 - `docs/hazards.md`: a lightweight hazard table (hazard, cause, mitigation, remaining risk), such as stale bpm shown as current, or a session lost on crash. It mirrors how regulated teams think without claiming compliance. Added in Milestone 8, with each mitigation pointing to its code and test; sessions add their rows in Milestone 9.
 - `docs/learning-log.md`: what I learned per milestone, with Flutter-vs-native notes. Useful interview material.
 - `docs/swift-vs-dart-safety.md`: where Swift's compiler is safer than Dart's, and how PulseLink makes up for each. Added in Milestone 6.
+- `docs/apple-developer-setup.md`: the App IDs, capabilities and provisioning profiles the Apple Developer account needs, generated from the Xcode project by `tool/apple_developer_setup.py`, which the pre-merge checks rerun.
+- `docs/google-play-setup.md`: what Google Play Console needs before the Android app can be published (package name, signing, permission declarations, Data safety), generated from the Android project by `tool/google_play_setup.py`, which the pre-merge checks rerun.
 
 ## Setup checklist and open questions
 

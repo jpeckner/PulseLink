@@ -9,7 +9,8 @@ The `pre-merge-checks` skill (`.claude/skills/pre-merge-checks/`) runs this.
 It syncs the branch with its base, commits regenerated code and formatting,
 runs every CI check, builds the release apps and checks them, runs the
 Swift tests, checks the diff against the project's rules and the branch's
-commits, and keeps every check's result in a state file. What needs
+commits, keeps docs/apple-developer-setup.md and docs/google-play-setup.md
+in step with the Xcode and Android projects, and keeps every check's result in a state file. What needs
 judgment is a `review` row for Claude, or a `fail` with what to do; Claude
 settles it, reruns what it touched with `--only`, and records reviews with
 `resolve`. It never pushes, and merges only with `merge --confirmed`.
@@ -74,6 +75,8 @@ ROWS = [
     ("sync", "sync"),
     ("generated code", "generated"),
     ("orphaned generated files", "generated"),
+    ("Apple Developer setup", "generated"),
+    ("Google Play setup", "generated"),
     ("unused code", "unused"),
     ("dependencies", "unused"),
     ("CocoaPods", "cocoapods"),
@@ -313,6 +316,51 @@ def discard(paths: list[str]) -> None:
 
 
 def phase_generated(state: State) -> None:
+    generated_code(state)
+    apple_developer_setup(state)
+    google_play_setup(state)
+
+
+def apple_developer_setup(state: State) -> None:
+    """The Apple Developer account's App IDs, capabilities and profiles."""
+    store_checklist(state, "Apple Developer setup", "tool/apple_developer_setup.py",
+                    "docs/apple-developer-setup.md", "Apple IDs")
+
+
+def google_play_setup(state: State) -> None:
+    """Play Console's package names, signing, permission declarations and
+    Data safety basis."""
+    store_checklist(state, "Google Play setup", "tool/google_play_setup.py", "docs/google-play-setup.md",
+                    "Play docs")
+
+
+def store_checklist(state: State, row: str, tool: str, path: str, topic: str) -> None:
+    """Regenerates a store account checklist from the project and commits it
+    if it changed: what the account needs is otherwise found only when
+    signing or an upload fails."""
+    if not Path(tool).exists():
+        state.set(row, "skipped", f"no {tool} on this branch")
+        return
+    code, output = run(state, Path(tool).stem, ["python3", tool])
+    problems = [line for line in output.splitlines() if line.startswith(("problem:", "error:"))]
+    changed = path in release.changed_paths()
+    if changed and state.no_commits:
+        discard([path])
+        state.set(row, "fail", f"{path} is out of date (not committed: --no-commits)", problems)
+        return
+    if changed:
+        commit_fix(state, "docs", topic, [f"Regenerate {path} from the project."], [path])
+    if code != 0:
+        state.set(row, "fail", f"the project needs a fix before the checklist is right: see {tool}'s problems",
+                  problems or tail(output))
+    elif changed:
+        state.set(row, "fixed", f"committed the updated {path}: tell the user what to change in the account",
+                  git("show", "--stat", "--format=", "HEAD").splitlines())
+    else:
+        state.set(row, "pass", "up to date")
+
+
+def generated_code(state: State) -> None:
     code, output = run(state, "regenerate", ["tool/regenerate.sh"])
     if code != 0:
         state.set("generated code", "stop", "tool/regenerate.sh failed", tail(output))
