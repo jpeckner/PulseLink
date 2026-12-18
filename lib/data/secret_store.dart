@@ -4,7 +4,7 @@
 
 /// Where the app keeps secrets, such as the database key: the iOS Keychain
 /// or, on Android, storage encrypted with a key in the Android Keystore.
-/// Never in a file or the database.
+/// Never in a file or the database. See docs/security.md.
 abstract interface class SecretStore {
   /// The secret called [name], if there is one.
   Future<SecretRead> read(SecretName name);

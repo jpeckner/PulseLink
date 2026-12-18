@@ -28,11 +28,15 @@ extension AppDelegate: FlutterImplicitEngineDelegate {
     nonisolated func didInitializeImplicitFlutterEngine(
         _ engineBridge: FlutterImplicitEngineBridge
     ) {
-        GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-        let messenger = engineBridge.applicationRegistrar.messenger()
         // The app's only error tracker: everything that reports errors gets
         // this one.
         let tracker = OSLogTracker()
+        // Before registering any plugin, so the folder is out of backups
+        // before the Dart side can ask path_provider where the database
+        // goes.
+        DatabaseFolder.prepare(tracker: tracker)
+        GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+        let messenger = engineBridge.applicationRegistrar.messenger()
         // The channels keep these for as long as the engine runs.
         ScanForHeartRateStrapsStreamHandler.register(
             with: messenger,

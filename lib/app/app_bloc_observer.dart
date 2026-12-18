@@ -14,6 +14,7 @@ class AppBlocObserver extends BlocObserver {
   /// non-fatal. A change is noted by its states' types only, never their
   /// values: a state can hold a heart rate, which is health data, and
   /// whatever the tracker gets could reach a crash reporting service.
+  /// See docs/security.md.
   const new({required this._tracker});
 
   final TrackerService _tracker;

@@ -298,6 +298,33 @@ Android phone, with a debug build.
   built, shows under the disclaimer on the phone's live screen. The watch
   app has no version label.
 
+## Milestone 9: Database security
+
+What [docs/security.md](security.md) promises that only a device shows:
+the real file encrypted, and kept out of backups. Use a debug build, so the
+app's container can be read. The app opens the database at launch, to
+delete old readings, so launching it is enough to create the file.
+
+- [ ] **iOS file encrypted:** launch the app, then download the app's container (Xcode > Window > Devices and
+  Simulators > the app > Download Container). In
+  `AppData/Library/Application Support/database/`, `pulselink.sqlite` exists
+  and doesn't open in `sqlite3` ("file is not a database"), and its first
+  bytes aren't "SQLite format 3".
+- [ ] **iOS out of backups:** in the downloaded container, the `database`
+  folder is excluded from backup:
+  `xattr -l` on it lists `com.apple.metadata:com_apple_backup_excludeItem`.
+- [ ] **Android file encrypted:** launch the app, then `adb exec-out run-as
+  com.jpeckner.pulselink.debug cat files/database/pulselink.sqlite >
+  pulselink.sqlite`, then `sqlite3 pulselink.sqlite .tables` fails with
+  "file is not a database".
+- [ ] **Android no backups:** `adb shell bmgr backupnow
+  com.jpeckner.pulselink.debug` reports the package isn't eligible for
+  backup.
+- [ ] **Reopens after a relaunch:** force-quit the app and open it again
+  with `flutter run` attached. DevTools' Logging view shows nothing under
+  `readings` starting "Couldn't", and no "Deleted a database with no key":
+  the key was found and fit the file.
+
 ## Run log
 
 | Date | Build (commit) | Phone and OS | Strap | Result |
