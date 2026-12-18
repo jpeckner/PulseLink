@@ -185,7 +185,8 @@ Feature branches, in order, each merged into `epic/Milestone9_SessionsAndHistory
 8. `feat/Milestone9_Sessions`: starting and stopping a session, the recording indicator, and keeping the screen on.
 9. `feat/Milestone9_History`: the history list, and session detail with its chart and stats.
 10. `feat/Milestone9_WatchControls`: the watch's start and stop buttons, a new message `kind` answered by the phone, and the watch start/stop diagram in `docs/architecture.md`.
-11. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
+11. `feat/Milestone9_StorageWarning` (nice-to-have): a dismissible banner that doesn't block the app, warning when the phone is out of space or nearly so, before readings stop being stored. Nearly full needs the free space, from a platform call (iOS's `volumeAvailableCapacityForImportantUsage`, Android's `StatFs`); out of space is the store's `storageFull`.
+12. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
 
 Navigation plan (Milestone 9):
 
