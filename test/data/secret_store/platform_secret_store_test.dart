@@ -19,6 +19,8 @@ void main() {
   late PlatformSecretStore store;
 
   final failure = PlatformException(code: 'locked');
+  const name = SecretName.databaseKey;
+  final key = name.storageKey;
 
   setUp(() {
     storage = _MockStorage();
@@ -36,27 +38,34 @@ void main() {
     expect(PlatformSecretStore.android.toMap()['resetOnError'], 'false');
   });
 
+  test('stores each secret under a fixed name of its own, so renaming '
+      "a case can't lose a stored secret", () {
+    expect(SecretName.databaseKey.storageKey, 'pulselink.database_key');
+    final keys = SecretName.values.map((name) => name.storageKey);
+    expect(keys.toSet(), hasLength(SecretName.values.length));
+  });
+
   group('read', () {
     test('finds a stored secret', () async {
-      when(() => storage.read(key: 'k')).thenAnswer((_) async => 'v');
+      when(() => storage.read(key: key)).thenAnswer((_) async => 'v');
 
-      final read = await store.read('k');
+      final read = await store.read(name);
 
       expect(read, isA<SecretFound>().having((f) => f.value, 'value', 'v'));
       expect(tracker.errors, isEmpty);
     });
 
     test('reports none as missing', () async {
-      when(() => storage.read(key: 'k')).thenAnswer((_) async => null);
+      when(() => storage.read(key: key)).thenAnswer((_) async => null);
 
-      expect(await store.read('k'), isA<SecretMissing>());
+      expect(await store.read(name), isA<SecretMissing>());
       expect(tracker.errors, isEmpty);
     });
 
     test('reports a platform failure as unreadable, and the error', () async {
-      when(() => storage.read(key: 'k')).thenThrow(failure);
+      when(() => storage.read(key: key)).thenThrow(failure);
 
-      expect(await store.read('k'), isA<SecretUnreadable>());
+      expect(await store.read(name), isA<SecretUnreadable>());
       expect(tracker.errors.single.error, failure);
       expect(tracker.errors.single.fatal, isFalse);
     });
@@ -71,16 +80,16 @@ void main() {
 
   group('write', () {
     test('stores the value', () async {
-      when(() => storage.write(key: 'k', value: 'v')).thenAnswer((_) async {});
+      when(() => storage.write(key: key, value: 'v')).thenAnswer((_) async {});
 
-      expect(await store.write('k', 'v'), SecretWrite.done);
-      verify(() => storage.write(key: 'k', value: 'v')).called(1);
+      expect(await store.write(name, 'v'), SecretWrite.done);
+      verify(() => storage.write(key: key, value: 'v')).called(1);
     });
 
     test('reports a platform failure as failed, without the value', () async {
-      when(() => storage.write(key: 'k', value: 'v')).thenThrow(failure);
+      when(() => storage.write(key: key, value: 'v')).thenThrow(failure);
 
-      expect(await store.write('k', 'v'), SecretWrite.failed);
+      expect(await store.write(name, 'v'), SecretWrite.failed);
       expect(tracker.errors.single.error, failure);
       expect(tracker.errors.single.message, isNot(contains('v')));
     });

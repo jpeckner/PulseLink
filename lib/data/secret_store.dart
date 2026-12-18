@@ -7,10 +7,22 @@
 /// Never in a file or the database.
 abstract interface class SecretStore {
   /// The secret called [name], if there is one.
-  Future<SecretRead> read(String name);
+  Future<SecretRead> read(SecretName name);
 
   /// Stores [value] as the secret called [name], replacing any before it.
-  Future<SecretWrite> write(String name, String value);
+  Future<SecretWrite> write(SecretName name, String value);
+}
+
+/// Every secret the app keeps, so a misspelled or stray name can't compile.
+enum SecretName {
+  /// The key that encrypts the readings database.
+  databaseKey('pulselink.database_key');
+
+  new(this.storageKey);
+
+  /// The name it's stored under. Fixed, rather than the case's name, so
+  /// renaming a case never loses a secret already stored.
+  final String storageKey;
 }
 
 /// What reading a secret found.

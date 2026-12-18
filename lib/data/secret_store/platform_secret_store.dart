@@ -35,9 +35,9 @@ class PlatformSecretStore implements SecretStore {
   final TrackerService _tracker;
 
   @override
-  Future<SecretRead> read(String name) async {
+  Future<SecretRead> read(SecretName name) async {
     try {
-      return switch (await _storage.read(key: name)) {
+      return switch (await _storage.read(key: name.storageKey)) {
         final value? => SecretFound(value),
         null => const SecretMissing(),
       };
@@ -48,9 +48,9 @@ class PlatformSecretStore implements SecretStore {
   }
 
   @override
-  Future<SecretWrite> write(String name, String value) async {
+  Future<SecretWrite> write(SecretName name, String value) async {
     try {
-      await _storage.write(key: name, value: value);
+      await _storage.write(key: name.storageKey, value: value);
       return SecretWrite.done;
     } on PlatformException catch (error, stackTrace) {
       _report('write', error, stackTrace);
