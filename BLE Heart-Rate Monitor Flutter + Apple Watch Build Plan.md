@@ -181,16 +181,17 @@ Feature branches, in order, each merged into `epic/Milestone9_SessionsAndHistory
 3. `feat/Milestone9_DriftReadingStore`: `ReadingStore`'s drift implementation, opened at launch, and demo marks in debug builds, in tables only they create.
 4. `feat/Milestone9_SecurityLints`: the `avoid_sql_string_building` lint, and bloc state changes logged by type only, so no heart rate reaches a tracker.
 5. `feat/Milestone9_SecretStore`: `SecretStore`, for keys and other secrets, in the Keychain or Android Keystore.
-6. `feat/Milestone9_EncryptedDatabase`: the database encrypted with SQLite3MultipleCiphers, under a key in `SecretStore`, kept out of backups, and `docs/security.md`.
-7. `feat/Milestone9_Recording`: storing every reading and connection event, from `SwitchableStrapDataSource`.
-8. `feat/Milestone9_ShowStored`: the phone shows only stored readings, and a problem screen when storing fails.
-9. `feat/Milestone9_WatchStorage`: the watch shows storage problems too.
-10. `feat/Milestone9_Navigation`: `go_router`, with Live and History tabs.
-11. `feat/Milestone9_Sessions`: starting and stopping a session, the recording indicator, and keeping the screen on.
-12. `feat/Milestone9_History`: the history list, and session detail with its chart and stats.
-13. `feat/Milestone9_WatchControls`: the watch's start and stop buttons, a new message `kind` answered by the phone, and the watch start/stop diagram in `docs/architecture.md`.
-14. `feat/Milestone9_StorageWarning` (nice-to-have): a dismissible banner that doesn't block the app, warning when the phone is out of space or nearly so, before readings stop being stored. Nearly full needs the free space, from a platform call (iOS's `volumeAvailableCapacityForImportantUsage`, Android's `StatFs`); out of space is the store's `storageFull`.
-15. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
+6. `feat/Milestone9_DatabaseKey`: `DatabaseKeys`, which finds or makes the database's random 256-bit key in `SecretStore`, starting fresh only when the key is truly gone.
+7. `feat/Milestone9_EncryptedDatabase`: the database encrypted with SQLite3MultipleCiphers under that key, kept out of backups, and `docs/security.md`.
+8. `feat/Milestone9_Recording`: storing every reading and connection event, from `SwitchableStrapDataSource`.
+9. `feat/Milestone9_ShowStored`: the phone shows only stored readings, and a problem screen when storing fails.
+10. `feat/Milestone9_WatchStorage`: the watch shows storage problems too.
+11. `feat/Milestone9_Navigation`: `go_router`, with Live and History tabs.
+12. `feat/Milestone9_Sessions`: starting and stopping a session, the recording indicator, and keeping the screen on.
+13. `feat/Milestone9_History`: the history list, and session detail with its chart and stats.
+14. `feat/Milestone9_WatchControls`: the watch's start and stop buttons, a new message `kind` answered by the phone, and the watch start/stop diagram in `docs/architecture.md`.
+15. `feat/Milestone9_StorageWarning` (nice-to-have): a dismissible banner that doesn't block the app, warning when the phone is out of space or nearly so, before readings stop being stored. Nearly full needs the free space, from a platform call (iOS's `volumeAvailableCapacityForImportantUsage`, Android's `StatFs`); out of space is the store's `storageFull`.
+16. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
 
 Navigation plan (Milestone 9):
 
