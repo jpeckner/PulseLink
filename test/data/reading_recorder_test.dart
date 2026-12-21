@@ -367,6 +367,28 @@ void main() {
     });
   });
 
+  test('says some were dropped while the save that failed was running', () {
+    inFakeTime((async) {
+      store
+        ..result = ReadingStoreResult.failed
+        ..gate = Completer<void>();
+      final recorder = recorderWith(maxUnsaved: 2)..record(_sample(70));
+      async.flushMicrotasks();
+      recorder.record(_sample(71));
+      store.gate?.complete();
+      async.flushMicrotasks();
+
+      expect(
+        recorder.status,
+        ReadingSaveStatus.behind(
+          problem: ReadingStorageProblem.failed,
+          since: _now,
+          droppedSome: true,
+        ),
+      );
+    });
+  });
+
   group('when the store throws, on a bug', () {
     /// Runs [body] in fake time, and returns what reached the zone's error
     /// handler.

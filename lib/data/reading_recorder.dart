@@ -9,6 +9,7 @@ import 'package:clock/clock.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/data/tracker_service.dart';
+import 'package:pulselink/data/unsaved_queue.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/stored_reading.dart';
 
@@ -58,7 +59,7 @@ class ReadingRecorder {
     this.maxUnsaved = 14400,
     this.minRetryGap = const Duration(seconds: 5),
     this.maxRetryGap = const Duration(minutes: 1),
-  });
+  }) : _unsaved = UnsavedQueue(batchSize: batchSize, maxUnsaved: maxUnsaved);
 
   /// The most stored at once.
   final int batchSize;
@@ -80,12 +81,8 @@ class ReadingRecorder {
   /// Whether samples are arriving now.
   bool _isReceiving = false;
 
-  /// What's waiting to be stored, oldest first. The first [_inFlight] are
-  /// being stored now.
-  final _unsaved = <_Unsaved>[];
-
-  /// How many of [_unsaved] the save running now is storing.
-  int _inFlight = 0;
+  /// What's waiting to be stored, or being stored now.
+  final UnsavedQueue _unsaved;
 
   /// The save running now, if one is: the only one, since [_requestSave]
   /// starts one only when there's none.
@@ -176,53 +173,28 @@ class ReadingRecorder {
     if (_isClosed) {
       return;
     }
-    _unsaved.add((write: write, arrivedAt: clock.now()));
-    if (_unsaved.length > maxUnsaved) {
-      _dropOldest();
+    final hadDropped = _unsaved.droppedSome;
+    _unsaved.add(write);
+    if (_unsaved.droppedSome && !hadDropped) {
+      _tracker.logInfo(
+        'Readings: dropping the oldest unsaved, over $maxUnsaved waiting',
+        name: 'readings',
+      );
     }
     switch (_status) {
       case ReadingSaveStatusSaving():
         _requestSave();
-      case ReadingSaveStatusBehind():
+      case final ReadingSaveStatusBehind behind:
         // Waits for the next try, so a failing store isn't tried once a
         // second.
-        break;
-    }
-  }
-
-  /// Drops the oldest write that isn't being stored now. Only happens while
-  /// storing fails, since otherwise the queue stays short.
-  void _dropOldest() {
-    _unsaved.removeAt(_inFlight);
-    switch (_status) {
-      case ReadingSaveStatusBehind(
-        droppedSome: false,
-        :final problem,
-        :final since,
-      ):
-        _tracker.logInfo(
-          'Readings: dropping the oldest unsaved, over $maxUnsaved waiting',
-          name: 'readings',
-        );
-        _setStatus(
-          ReadingSaveStatus.behind(
-            problem: problem,
-            since: since,
-            droppedSome: true,
-          ),
-        );
-      case ReadingSaveStatusBehind(droppedSome: true) ||
-          ReadingSaveStatusSaving():
-        // Already said, or can't happen: a queue this long means storing
-        // failed.
-        break;
+        _setStatus(behind.copyWith(droppedSome: _unsaved.droppedSome));
     }
   }
 
   /// Starts a save, unless one is running, nothing's waiting, or a failure
   /// was too recent. The one way a save starts, so two never overlap.
   void _requestSave() {
-    if (_isClosed || _saving != null || _unsaved.isEmpty) {
+    if (_isClosed || _saving != null) {
       // A running save stores what's arrived since, before it finishes.
       return;
     }
@@ -230,9 +202,13 @@ class ReadingRecorder {
       _saveAfterCooldown = true;
       return;
     }
+    final batch = _unsaved.startBatch();
+    if (batch == null) {
+      return;
+    }
     _retry?.cancel();
     _retry = null;
-    final saving = _saveAll();
+    final saving = _saveAll(batch);
     _saving = saving;
     // Not awaited: nothing waits for storing, and close() waits for this
     // one. _saveAll only throws on a bug in the store; that's left for the
@@ -241,18 +217,16 @@ class ReadingRecorder {
     unawaited(saving);
   }
 
-  /// Stores what's waiting, a batch at a time, until none is or storing
-  /// fails.
+  /// Stores [first], then what's waiting, a batch at a time, until none is
+  /// or storing fails.
   ///
-  /// [_requestSave] only calls it with something waiting, so it always
-  /// awaits before finishing, and its `finally` runs after [_saving] is set.
   /// It clears [_saving] in the same step as it last finds nothing
   /// waiting, so nothing added in between is left behind.
-  Future<void> _saveAll() async {
+  Future<void> _saveAll(UnsavedBatch first) async {
     try {
-      while (!_isClosed && _unsaved.isNotEmpty) {
-        _inFlight = min(batchSize, _unsaved.length);
-        final batch = _unsaved.take(_inFlight).toList();
+      UnsavedBatch? next = first;
+      while (next != null) {
+        final batch = next;
         // Failed unless the store says otherwise, so a store that throws,
         // which is a bug, is tried again like one that fails. The error
         // still reaches the caller.
@@ -260,42 +234,34 @@ class ReadingRecorder {
         try {
           // Future.sync makes a store that throws before returning a future
           // fail the same way.
-          result = await Future.sync(
-            () => _store.addAll([for (final unsaved in batch) unsaved.write]),
-          );
+          result = await Future.sync(() => _store.addAll(batch.writes));
         } finally {
           _batchFinished(result, batch);
         }
-        switch (result) {
-          case ReadingStoreResult.done:
-            break;
-          case ReadingStoreResult.storageFull || ReadingStoreResult.failed:
-            return;
-        }
+        next = switch (result) {
+          ReadingStoreResult.done => _isClosed ? null : _unsaved.startBatch(),
+          ReadingStoreResult.storageFull || ReadingStoreResult.failed => null,
+        };
       }
     } finally {
       _saving = null;
-      _inFlight = 0;
     }
   }
 
   /// Takes [batch] off the queue if it was stored, or falls behind.
-  void _batchFinished(ReadingStoreResult result, List<_Unsaved> batch) {
+  void _batchFinished(ReadingStoreResult result, UnsavedBatch batch) {
     _note(result);
-    // The batch is never empty, since something was waiting; the clock is
-    // only a fallback.
-    final oldestArrived = batch.firstOrNull?.arrivedAt ?? clock.now();
     switch (result) {
       case ReadingStoreResult.done:
-        // The batch is still at the front: only what's not in flight is
-        // ever dropped.
-        _unsaved.removeRange(0, _inFlight);
+        _unsaved.batchStored();
         _retryGap = null;
         _setStatus(const ReadingSaveStatus.saving());
       case ReadingStoreResult.storageFull:
-        _fellBehind(ReadingStorageProblem.full, oldestArrived);
+        _unsaved.batchFailed();
+        _fellBehind(ReadingStorageProblem.full, batch.oldestArrivedAt);
       case ReadingStoreResult.failed:
-        _fellBehind(ReadingStorageProblem.failed, oldestArrived);
+        _unsaved.batchFailed();
+        _fellBehind(ReadingStorageProblem.failed, batch.oldestArrivedAt);
     }
   }
 
@@ -309,10 +275,13 @@ class ReadingRecorder {
       ReadingSaveStatusSaving() => ReadingSaveStatus.behind(
         problem: problem,
         since: oldestArrived,
-        droppedSome: false,
+        droppedSome: _unsaved.droppedSome,
       ),
-      // Already behind: only the reason can change.
-      final ReadingSaveStatusBehind behind => behind.copyWith(problem: problem),
+      // Already behind: "since" stays the same.
+      final ReadingSaveStatusBehind behind => behind.copyWith(
+        problem: problem,
+        droppedSome: _unsaved.droppedSome,
+      ),
     });
     _saveAfterCooldown = false;
     _cooldown = Timer(minRetryGap, _onCooldownEnd);
@@ -354,6 +323,3 @@ class ReadingRecorder {
     _tracker.logInfo('Readings: $description', name: 'readings');
   }
 }
-
-/// A write waiting to be stored, and when it arrived, by the clock.
-typedef _Unsaved = ({PendingWrite write, DateTime arrivedAt});
