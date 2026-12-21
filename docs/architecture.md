@@ -477,7 +477,10 @@ second.
 From picking a strap to a bpm on screen, then what happens when readings
 stop or the strap drops. This is the iPhone's path; Android's differs only
 inside the native code, noted after the diagram. Every arrow between Dart
-and native code is a Pigeon message on `ble_api` (section 2).
+and native code is a Pigeon message on `ble_api` (section 2): Dart's calls
+and their replies go through `BleStrapLink`, and events, which only go from
+native code to Dart, through `DartEvents`. Both send to Dart on the main
+thread.
 
 ### One strap, end to end
 
@@ -495,6 +498,7 @@ sequenceDiagram
   end
   box iPhone app, native (Swift)
     participant Events as DartEvents (main thread)
+    participant Link as BleStrapLink
     participant Conn as StrapConnection (BleActor)
   end
   box The strap
@@ -513,7 +517,8 @@ sequenceDiagram
   Cubit->>Switch: start()
   Switch->>Src: start()
   Note over Src: listens to strapEvents first,<br/>so no early measurement is missed
-  Src->>Conn: connect(strapId)
+  Src->>Link: connect(strapId)
+  Link->>Conn: connect(strapId), moving to BleActor
   Note over Conn: drops any strap it had,<br/>starts the 10 s connect timeout
   Conn->>Strap: connect (retrievePeripherals, then connect)
   Strap-->>Conn: didConnect
@@ -523,12 +528,14 @@ sequenceDiagram
   Strap-->>Conn: notifications on
 
   alt connected
-    Conn-->>Src: BleConnected
+    Conn-->>Link: connected
+    Link-->>Src: BleConnected, replied on the main thread
     Src-->>Switch: started
     Switch-->>Cubit: started
     Conn->>Strap: read battery 0x2A19, and subscribe if it notifies
   else timed out, unreachable, not a heart-rate strap, Bluetooth off or not allowed
-    Conn-->>Src: BleConnectFailed(reason)
+    Conn-->>Link: failed(reason)
+    Link-->>Src: BleConnectFailed(reason), replied on the main thread
     Src-->>Switch: failed(StrapConnectionFailure)
     Switch-->>Cubit: failed(StrapConnectionFailure)
     Cubit->>Live: connectionFailed: ProblemView with advice and Try again
