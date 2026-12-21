@@ -46,6 +46,23 @@ class _BrokenStore extends RecordingReadingStore {
   }
 }
 
+/// A store whose [addAll] throws, on a bug, on the attempts in [throwsOn],
+/// counting from 1.
+class _BuggyStore extends _TimedStore {
+  new({required this.throwsOn});
+
+  final Set<int> throwsOn;
+
+  @override
+  Future<ReadingStoreResult> addAll(List<PendingWrite> writes) async {
+    final result = await super.addAll(writes);
+    if (throwsOn.contains(attempts.length)) {
+      throw StateError('a bug');
+    }
+    return result;
+  }
+}
+
 void main() {
   late _TimedStore store;
   late RecordingTrackerService tracker;
@@ -347,6 +364,67 @@ void main() {
           ),
         );
       });
+    });
+  });
+
+  group('when the store throws, on a bug', () {
+    /// Runs [body] in fake time, and returns what reached the zone's error
+    /// handler.
+    List<Object> errorsFrom(void Function(FakeAsync async) body) {
+      final errors = <Object>[];
+      inFakeTime(
+        (async) =>
+            runZonedGuarded(() => body(async), (error, _) => errors.add(error)),
+      );
+      return errors;
+    }
+
+    test('counts it as a failure, and tries again as for any other', () {
+      final errors = errorsFrom((async) {
+        store = _BuggyStore(throwsOn: {1})..result = ReadingStoreResult.failed;
+        final recorder = recorderWith()..record(_sample(70));
+        async.flushMicrotasks();
+
+        expect(
+          recorder.status,
+          ReadingSaveStatus.behind(
+            problem: ReadingStorageProblem.failed,
+            since: _now,
+            droppedSome: false,
+          ),
+        );
+        async.elapse(const Duration(seconds: 1));
+        recorder.record(_sample(71));
+        async.flushMicrotasks();
+        // Not once a sample.
+        expect(store.attempts, hasLength(1));
+
+        store.result = ReadingStoreResult.done;
+        async.elapse(const Duration(seconds: 4));
+        expect(store.readings, [_reading(70), _reading(71)]);
+        expect(recorder.status, const ReadingSaveStatus.saving());
+      });
+
+      expect(errors, [isA<StateError>()]);
+    });
+
+    test('while already behind, still tries again on its own', () {
+      final errors = errorsFrom((async) {
+        store = _BuggyStore(throwsOn: {2})..result = ReadingStoreResult.failed;
+        final recorder = recorderWith()..record(_sample(70));
+        async.elapse(const Duration(seconds: 5));
+        store.result = ReadingStoreResult.done;
+        async.elapse(const Duration(minutes: 1));
+
+        // 5 s: throws. 15 s: stored.
+        expect(attemptTimes(), [
+          for (final seconds in [0, 5, 15]) Duration(seconds: seconds),
+        ]);
+        expect(store.readings, [_reading(70)]);
+        expect(recorder.status, const ReadingSaveStatus.saving());
+      });
+
+      expect(errors, [isA<StateError>()]);
     });
   });
 

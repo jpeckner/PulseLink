@@ -236,7 +236,8 @@ class ReadingRecorder {
     _saving = saving;
     // Not awaited: nothing waits for storing, and close() waits for this
     // one. _saveAll only throws on a bug in the store; that's left for the
-    // zone's error handler to report, and the next request tries again.
+    // zone's error handler to report, and it's tried again as after any
+    // other failure.
     unawaited(saving);
   }
 
@@ -252,33 +253,49 @@ class ReadingRecorder {
       while (!_isClosed && _unsaved.isNotEmpty) {
         _inFlight = min(batchSize, _unsaved.length);
         final batch = _unsaved.take(_inFlight).toList();
-        // Future.sync makes a store that throws before returning a future
-        // fail the same way.
-        final result = await Future.sync(
-          () => _store.addAll([for (final unsaved in batch) unsaved.write]),
-        );
-        _note(result);
-        // The batch is never empty, since something was waiting; the
-        // clock is only a fallback.
-        final oldestArrived = batch.firstOrNull?.arrivedAt ?? clock.now();
+        // Failed unless the store says otherwise, so a store that throws,
+        // which is a bug, is tried again like one that fails. The error
+        // still reaches the caller.
+        var result = ReadingStoreResult.failed;
+        try {
+          // Future.sync makes a store that throws before returning a future
+          // fail the same way.
+          result = await Future.sync(
+            () => _store.addAll([for (final unsaved in batch) unsaved.write]),
+          );
+        } finally {
+          _batchFinished(result, batch);
+        }
         switch (result) {
           case ReadingStoreResult.done:
-            // The batch is still at the front: only what's not in flight is
-            // ever dropped.
-            _unsaved.removeRange(0, _inFlight);
-            _retryGap = null;
-            _setStatus(const ReadingSaveStatus.saving());
-          case ReadingStoreResult.storageFull:
-            _fellBehind(ReadingStorageProblem.full, oldestArrived);
-            return;
-          case ReadingStoreResult.failed:
-            _fellBehind(ReadingStorageProblem.failed, oldestArrived);
+            break;
+          case ReadingStoreResult.storageFull || ReadingStoreResult.failed:
             return;
         }
       }
     } finally {
       _saving = null;
       _inFlight = 0;
+    }
+  }
+
+  /// Takes [batch] off the queue if it was stored, or falls behind.
+  void _batchFinished(ReadingStoreResult result, List<_Unsaved> batch) {
+    _note(result);
+    // The batch is never empty, since something was waiting; the clock is
+    // only a fallback.
+    final oldestArrived = batch.firstOrNull?.arrivedAt ?? clock.now();
+    switch (result) {
+      case ReadingStoreResult.done:
+        // The batch is still at the front: only what's not in flight is
+        // ever dropped.
+        _unsaved.removeRange(0, _inFlight);
+        _retryGap = null;
+        _setStatus(const ReadingSaveStatus.saving());
+      case ReadingStoreResult.storageFull:
+        _fellBehind(ReadingStorageProblem.full, oldestArrived);
+      case ReadingStoreResult.failed:
+        _fellBehind(ReadingStorageProblem.failed, oldestArrived);
     }
   }
 
