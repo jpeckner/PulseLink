@@ -490,6 +490,7 @@ sequenceDiagram
     participant Cubit as LiveHeartRateCubit
     participant Src as BleStrapDataSource
     participant Switch as SwitchableStrapDataSource
+    participant Rec as ReadingRecorder
     participant Store as DriftReadingStore
   end
   box iPhone app, native (Swift)
@@ -503,6 +504,7 @@ sequenceDiagram
   User->>Live: picks a strap in StrapPickerScreen
   Live->>Sel: select(strap)
   Sel->>Sel: switchTo a new BleStrapDataSource,<br/>disposing the previous source
+  Note over Switch,Rec: a switch tells ReadingRecorder that<br/>samples stopped, if they were arriving
   Sel->>Cubit: restart()
   Cubit->>Live: waiting
   Cubit->>Src: listen to samples and connectionLost, then start()
@@ -532,7 +534,12 @@ sequenceDiagram
     Events-->>Src: strapEvents, on the main thread, in order
     Note over Src: stamp with the arrival time, parse once:<br/>a malformed packet is dropped and noted,<br/>never turned into a number
     Src-->>Switch: HeartRateSample
-    Switch->>Store: addAll, through ReadingRecorder's save queue
+    Switch->>Rec: record(sample)
+    Note over Rec: queues it in memory, after a<br/>"receiving" event if it's the first
+    Rec->>Store: addAll(queued writes), one save at a time
+    Note over Store: one transaction, encrypted,<br/>on drift's background isolate
+    Store-->>Rec: done, storageFull or failed
+    Note over Rec: on a failure, keeps the writes queued<br/>and retries, waiting longer each time
     Switch-->>Cubit: HeartRateSample
     Cubit->>Live: reading, fresh: restart the 10 s stale timer
     Note over Cubit: WatchSync sends each change on (section 4)
@@ -546,7 +553,10 @@ sequenceDiagram
     Strap-->>Conn: didDisconnect
     Conn->>Events: send BleStrapDisconnected
     Events-->>Src: strapEvents
-    Src-->>Cubit: connectionLost
+    Src-->>Switch: connectionLost
+    Switch->>Rec: stopReceiving(lost)
+    Rec->>Store: addAll, with a "lost" event
+    Switch-->>Cubit: connectionLost
     Cubit->>Live: connectionFailed: "Strap disconnected", Try again
   end
 ```
@@ -576,6 +586,8 @@ sequenceDiagram
 | What the bytes mean | `parseHeartRateMeasurement`, in Dart, once | One parser for both platforms, tested with fixtures; native code passes bytes through untouched |
 | Whether a bpm is plausible | `BeatsPerMinute.tryFrom`: 1 to 250 | A wrong number can't reach the screen or the watch |
 | Whether a reading is current | `LiveHeartRateCubit`: 10 s after its timestamp | Judged from when it was measured, not whether the strap still counts as connected |
+| What's stored, and when | `ReadingRecorder`, fed every sample by `SwitchableStrapDataSource` | Every sample from whichever source is current is stored, with when samples start, are lost or stop. Its in-memory queue keeps the live screen going while storing fails, and retries |
+| How it's stored | `DriftReadingStore`, behind `ReadingStore` | Each batch is one transaction in the encrypted database, on a background isolate. Failures come back as typed results the recorder handles |
 
 The risks these steps guard against are in the
 [hazard table](hazards.md).
