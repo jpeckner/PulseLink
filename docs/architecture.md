@@ -488,8 +488,8 @@ sequenceDiagram
     participant Live as LiveHeartRateScreen
     participant Sel as StrapSelection
     participant Cubit as LiveHeartRateCubit
-    participant Src as BleStrapDataSource
     participant Switch as SwitchableStrapDataSource
+    participant Src as BleStrapDataSource
     participant Rec as ReadingRecorder
     participant Store as DriftReadingStore
   end
@@ -503,11 +503,15 @@ sequenceDiagram
 
   User->>Live: picks a strap in StrapPickerScreen
   Live->>Sel: select(strap)
-  Sel->>Sel: switchTo a new BleStrapDataSource,<br/>disposing the previous source
-  Note over Switch,Rec: a switch tells ReadingRecorder that<br/>samples stopped, if they were arriving
+  Sel->>Switch: switchTo(a new BleStrapDataSource)
+  Switch->>Rec: stopReceiving(stopped), ignored<br/>if no samples were arriving
+  Switch->>Src: listen to samples, connectionLost and batteryLevel
+  Note over Switch: disposes the previous source
   Sel->>Cubit: restart()
   Cubit->>Live: waiting
-  Cubit->>Src: listen to samples and connectionLost, then start()
+  Note over Cubit,Switch: the cubit has listened to samples and<br/>connectionLost since the app launched
+  Cubit->>Switch: start()
+  Switch->>Src: start()
   Note over Src: listens to strapEvents first,<br/>so no early measurement is missed
   Src->>Conn: connect(strapId)
   Note over Conn: drops any strap it had,<br/>starts the 10 s connect timeout
@@ -520,11 +524,13 @@ sequenceDiagram
 
   alt connected
     Conn-->>Src: BleConnected
-    Src-->>Cubit: started
+    Src-->>Switch: started
+    Switch-->>Cubit: started
     Conn->>Strap: read battery 0x2A19, and subscribe if it notifies
   else timed out, unreachable, not a heart-rate strap, Bluetooth off or not allowed
     Conn-->>Src: BleConnectFailed(reason)
-    Src-->>Cubit: failed(StrapConnectionFailure)
+    Src-->>Switch: failed(StrapConnectionFailure)
+    Switch-->>Cubit: failed(StrapConnectionFailure)
     Cubit->>Live: connectionFailed: ProblemView with advice and Try again
   end
 
