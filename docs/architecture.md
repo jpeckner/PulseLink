@@ -494,8 +494,8 @@ sequenceDiagram
     participant Store as DriftReadingStore
   end
   box iPhone app, native (Swift)
-    participant Conn as StrapConnection (BleActor)
     participant Events as DartEvents (main thread)
+    participant Conn as StrapConnection (BleActor)
   end
   box The strap
     participant Strap as Heart-rate strap
