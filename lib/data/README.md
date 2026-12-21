@@ -7,7 +7,8 @@ reading, in SQLite through drift), and `WatchBridge` (WatchConnectivity via
 platform channels).
 `SwitchableStrapDataSource` owns the current source, and is where readings
 enter the store: it hands every sample to `ReadingRecorder`, which stores it,
-and when samples start, are lost or stop, through `ReadingStore`.
+and when samples start, are lost or stop, through `ReadingStore`. What can't
+be stored yet waits in the recorder's memory, and is tried again.
 `ReadingRetention` deletes readings once they're 30 days old, as new ones are
 stored. `SecretStore` (the Keychain or Android Keystore) holds the database's
 key; `secret_store/` has its implementation.

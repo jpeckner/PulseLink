@@ -22,6 +22,16 @@ abstract class StoredReading with _$StoredReading {
   }) = _StoredReading;
 }
 
+/// Why readings can't be stored. They're kept in memory until they can
+/// be.
+enum ReadingStorageProblem {
+  /// The phone has no room left, even after trying to make room.
+  full,
+
+  /// Something that shouldn't happen, such as the database not opening.
+  failed,
+}
+
 /// What happened to the stream of readings, so the history can say why
 /// readings stop or start.
 enum ConnectionEventKind {

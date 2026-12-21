@@ -42,7 +42,7 @@ flowchart TB
 
   subgraph DATA["Data · lib/data, behind interfaces"]
     switchable["SwitchableStrapDataSource<br/>StrapDataSource: owns the current source,<br/>none at launch · hands every sample<br/>to ReadingRecorder"]
-    recorder["ReadingRecorder<br/>stores each sample, and when<br/>samples start, are lost or stop"]
+    recorder["ReadingRecorder<br/>stores each sample, and when<br/>samples start, are lost or stop,<br/>queued in memory until it can be"]
     ble["BleStrapDataSource<br/>StrapDataSource: a real strap<br/>HeartRateMeasurementParser reads 0x2A37"]
     scanner["BleStrapScanner<br/>StrapScanner"]
     settings["PlatformAppSettings<br/>AppSettings"]
@@ -116,11 +116,11 @@ flowchart TB
 | State | `StrapSelection` | Switches the switchable source to the picked strap, then restarts the live cubit. Release builds only; debug and profile builds use `DemoSelection` (`lib/blocs/debug/`), which also switches to demo data and back to no strap, and holds the `HeartRateSource` that labels demo data. |
 | State | `WatchSync` | Sends a snapshot of the live state to the watch at start and on each change (section 3). |
 | Data | `SwitchableStrapDataSource` | Owns whichever `StrapDataSource` is current, so the cubits never change source themselves. Starts with none, reporting no strap until one is picked. Where readings enter the store: hands every sample from the current source to `ReadingRecorder`, and records when samples are lost, stop or switch. In debug and profile builds it wraps each source in the debug override first, so what that fakes is stored and shown like real data. |
-| Data | `ReadingRecorder` | Stores each sample, and when readings start, are lost or stop, without waiting, never saying where a sample came from (in debug and profile builds, the store's `DebugDemoMarker` marks demo data as each sample is handed over): what's stored, and when storing fails, reach the app through `ReadingStore`. |
-| Data | `ReadingRetention` | Deletes readings older than 30 days at launch, then at the first reading stored at least a day after the last deletion, following `ReadingStore.addReadingResults`. |
+| Data | `ReadingRecorder` | Stores each sample, and when readings start, are lost or stop, without holding up the screen, which shows samples as they arrive. What can't be stored waits in memory, in order (at most 4 hours' worth), and is stored a batch at a time: one save at a time, tried again 5 seconds after a failure, doubling to once a minute, and as the app leaves or comes back to the foreground, never within 5 seconds of a failure. `statuses` says whether it's keeping up. Never says where a sample came from: in debug and profile builds, the store's `DebugDemoMarker` notes demo data as each sample arrives, through `ReadingStore.pendingReading`. |
+| Data | `ReadingRetention` | Deletes readings older than 30 days at launch, then at the first reading stored at least a day after the last deletion, following `ReadingStore.addResults`. |
 | Data | `BleStrapDataSource` | The strap through `ble_api`. Parses raw Heart Rate Measurement bytes in exactly one place. Expected failures come back as typed results, never exceptions. |
 | Data | `PigeonWatchBridge` | The watch through `watch_api`. Turns platform errors into a `WatchDeliveryResult`. |
-| Data | `DriftReadingStore` | Every reading and connection event in SQLite, through drift (`lib/data/drift/`). Turns what the database throws into a `ReadingStoreResult`, with storage full as its own case. On a full disk it deletes one batch of the oldest readings to make room, in journal space `PulseLinkDatabase.reserveJournalSpace` set aside while there was some. Watches the newest stored reading, reports each save's result on `addReadingResults`, and leaves out, and reports, any stored row that isn't a valid reading. Rows don't say where they came from: debug and profile builds mark demo data in tables of its own through `DebugDemoMarker`, the debug-only `RowMarker` `debugApp` passes; `releaseApp` passes none. Its database is an `EncryptedDatabase`, which `DatabaseKeys` unlocks with a key from `SecretStore` (docs/security.md). |
+| Data | `DriftReadingStore` | Every reading and connection event in SQLite, through drift (`lib/data/drift/`). Turns what the database throws into a `ReadingStoreResult`, with storage full as its own case. On a full disk it deletes one batch of the oldest readings to make room, in journal space `PulseLinkDatabase.reserveJournalSpace` set aside while there was some. Stores a batch of pending readings and events in one transaction, reports each save's result on `addResults`, and leaves out, and reports, any stored row that isn't a valid reading. Rows don't say where they came from: debug and profile builds mark demo data in tables of its own through `DebugDemoMarker`, the debug-only `RowMarker` `debugApp` passes; `releaseApp` passes none. Its database is an `EncryptedDatabase`, which `DatabaseKeys` unlocks with a key from `SecretStore` (docs/security.md). |
 | Data | `PlatformSecretStore` | The database key, in the iOS Keychain (after first unlock, this device only) or encrypted under an Android Keystore key, through `flutter_secure_storage`. Platform errors come back as typed results. |
 | Data | `TrackerService` | Where errors are reported from: fatal from `UncaughtErrorReporter`, non-fatal from `AppBlocObserver`, from the platform-channel failures `BleStrapDataSource`, `PlatformAppSettings` and `PigeonWatchBridge` catch, and from database failures `DriftReadingStore` catches. Logs through `dart:developer` for now; a crash reporting service, and Milestone 7's in-app debug log, would plug in there. Expected failures and normal events, such as a malformed packet, aren't errors: they're noted through its `logInfo()`, by `AppBlocObserver`, `BleStrapDataSource`, `WatchSync`, `ReadingRecorder` and `ReadingRetention`. |
 
@@ -477,7 +477,10 @@ second.
 From picking a strap to a bpm on screen, then what happens when readings
 stop or the strap drops. This is the iPhone's path; Android's differs only
 inside the native code, noted after the diagram. Every arrow between Dart
-and native code is a Pigeon message on `ble_api` (section 2).
+and native code is a Pigeon message on `ble_api` (section 2): Dart's calls
+and their replies go through `BleStrapLink`, and events, which only go from
+native code to Dart, through `DartEvents`. Both send to Dart on the main
+thread.
 
 ### One strap, end to end
 
@@ -488,13 +491,15 @@ sequenceDiagram
     participant Live as LiveHeartRateScreen
     participant Sel as StrapSelection
     participant Cubit as LiveHeartRateCubit
-    participant Src as BleStrapDataSource
     participant Switch as SwitchableStrapDataSource
+    participant Src as BleStrapDataSource
+    participant Rec as ReadingRecorder
     participant Store as DriftReadingStore
   end
   box iPhone app, native (Swift)
-    participant Conn as StrapConnection (BleActor)
     participant Events as DartEvents (main thread)
+    participant Link as BleStrapLink
+    participant Conn as StrapConnection (BleActor)
   end
   box The strap
     participant Strap as Heart-rate strap
@@ -502,12 +507,18 @@ sequenceDiagram
 
   User->>Live: picks a strap in StrapPickerScreen
   Live->>Sel: select(strap)
-  Sel->>Sel: switchTo a new BleStrapDataSource,<br/>disposing the previous source
+  Sel->>Switch: switchTo(a new BleStrapDataSource)
+  Switch->>Rec: stopReceiving(stopped), ignored<br/>if no samples were arriving
+  Switch->>Src: listen to samples, connectionLost and batteryLevel
+  Note over Switch: disposes the previous source
   Sel->>Cubit: restart()
   Cubit->>Live: waiting
-  Cubit->>Src: listen to samples and connectionLost, then start()
+  Note over Cubit,Switch: the cubit has listened to samples and<br/>connectionLost since the app launched
+  Cubit->>Switch: start()
+  Switch->>Src: start()
   Note over Src: listens to strapEvents first,<br/>so no early measurement is missed
-  Src->>Conn: connect(strapId)
+  Src->>Link: connect(strapId)
+  Link->>Conn: connect(strapId), moving to BleActor
   Note over Conn: drops any strap it had,<br/>starts the 10 s connect timeout
   Conn->>Strap: connect (retrievePeripherals, then connect)
   Strap-->>Conn: didConnect
@@ -517,12 +528,16 @@ sequenceDiagram
   Strap-->>Conn: notifications on
 
   alt connected
-    Conn-->>Src: BleConnected
-    Src-->>Cubit: started
+    Conn-->>Link: connected
+    Link-->>Src: BleConnected, replied on the main thread
+    Src-->>Switch: started
+    Switch-->>Cubit: started
     Conn->>Strap: read battery 0x2A19, and subscribe if it notifies
   else timed out, unreachable, not a heart-rate strap, Bluetooth off or not allowed
-    Conn-->>Src: BleConnectFailed(reason)
-    Src-->>Cubit: failed(StrapConnectionFailure)
+    Conn-->>Link: failed(reason)
+    Link-->>Src: BleConnectFailed(reason), replied on the main thread
+    Src-->>Switch: failed(StrapConnectionFailure)
+    Switch-->>Cubit: failed(StrapConnectionFailure)
     Cubit->>Live: connectionFailed: ProblemView with advice and Try again
   end
 
@@ -532,7 +547,12 @@ sequenceDiagram
     Events-->>Src: strapEvents, on the main thread, in order
     Note over Src: stamp with the arrival time, parse once:<br/>a malformed packet is dropped and noted,<br/>never turned into a number
     Src-->>Switch: HeartRateSample
-    Switch->>Store: addReading, through ReadingRecorder
+    Switch->>Rec: record(sample)
+    Note over Rec: queues it in memory, after a<br/>"receiving" event if it's the first
+    Rec->>Store: addAll(queued writes), one save at a time
+    Note over Store: one transaction, encrypted,<br/>on drift's background isolate
+    Store-->>Rec: done, storageFull or failed
+    Note over Rec: on a failure, keeps the writes queued<br/>and retries, waiting longer each time
     Switch-->>Cubit: HeartRateSample
     Cubit->>Live: reading, fresh: restart the 10 s stale timer
     Note over Cubit: WatchSync sends each change on (section 4)
@@ -546,7 +566,10 @@ sequenceDiagram
     Strap-->>Conn: didDisconnect
     Conn->>Events: send BleStrapDisconnected
     Events-->>Src: strapEvents
-    Src-->>Cubit: connectionLost
+    Src-->>Switch: connectionLost
+    Switch->>Rec: stopReceiving(lost)
+    Rec->>Store: addAll, with a "lost" event
+    Switch-->>Cubit: connectionLost
     Cubit->>Live: connectionFailed: "Strap disconnected", Try again
   end
 ```
@@ -576,6 +599,8 @@ sequenceDiagram
 | What the bytes mean | `parseHeartRateMeasurement`, in Dart, once | One parser for both platforms, tested with fixtures; native code passes bytes through untouched |
 | Whether a bpm is plausible | `BeatsPerMinute.tryFrom`: 1 to 250 | A wrong number can't reach the screen or the watch |
 | Whether a reading is current | `LiveHeartRateCubit`: 10 s after its timestamp | Judged from when it was measured, not whether the strap still counts as connected |
+| What's stored, and when | `ReadingRecorder`, fed every sample by `SwitchableStrapDataSource` | Every sample from whichever source is current is stored, with when samples start, are lost or stop. Its in-memory queue keeps the live screen going while storing fails, and retries |
+| How it's stored | `DriftReadingStore`, behind `ReadingStore` | Each batch is one transaction in the encrypted database, on a background isolate. Failures come back as typed results the recorder handles |
 
 The risks these steps guard against are in the
 [hazard table](hazards.md).

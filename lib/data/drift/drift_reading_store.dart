@@ -51,71 +51,85 @@ class DriftReadingStore implements ReadingStore {
   final RowMarker? _marker;
 
   /// Never closed: the store, like its database, lives as long as the app.
-  final _addReadingResults = StreamController<ReadingStoreResult>.broadcast();
+  final _addResults = StreamController<ReadingStoreResult>.broadcast();
   final TrackerService _tracker;
+
+  /// The demo mark of each pending write that has one, noted as it arrived.
+  /// An Expando, so a write that's never stored, such as one dropped from a
+  /// full queue, takes its mark with it, and the writes the store hands out
+  /// don't need a field only debug builds use.
+  final _marks = Expando<RowWrite>('marks');
 
   /// Reserving space to delete readings in, once each time the app runs, or
   /// null before the first reading is stored.
   Future<ReadingStoreResult>? _reservingSpace;
 
-  /// Whether the next reading that doesn't fit may delete the oldest
-  /// readings to make room. Making room sets it to false, and storing a
-  /// reading sets it back to true, so a run of failures deletes only one
-  /// batch.
+  /// Whether the next writes that don't fit may delete the oldest readings
+  /// to make room. Making room sets it to false, and storing something sets
+  /// it back to true, so a run of failures deletes only one batch.
   bool _canMakeRoom = true;
 
   /// How the last call failed, already reported, or null if it didn't.
   _Failure? _lastFailure;
 
   @override
-  Stream<ReadingStoreResult> get addReadingResults => _addReadingResults.stream;
+  Stream<ReadingStoreResult> get addResults => _addResults.stream;
 
   @override
-  Future<ReadingStoreResult> addReading(StoredReading reading) async {
-    // Asked before anything is awaited, so it answers for the moment the
-    // reading arrived, not when it's written.
-    final mark = _marker?.forReading();
-    final result = await _addReading(reading, mark);
-    _addReadingResults.add(result);
+  PendingWrite pendingReading(StoredReading reading) {
+    final write = PendingReading(reading);
+    // Asked now, as it arrives, not when it's written, which can be much
+    // later, after a switch to another source.
+    if (_marker?.forReading() case final mark?) {
+      _marks[write] = mark;
+    }
+    return write;
+  }
+
+  @override
+  PendingWrite pendingConnectionEvent(ConnectionEvent event) {
+    final write = PendingConnectionEvent(event);
+    // Asked now, as for a reading.
+    if (_marker?.forConnectionEvent() case final mark?) {
+      _marks[write] = mark;
+    }
+    return write;
+  }
+
+  @override
+  Future<ReadingStoreResult> addAll(List<PendingWrite> writes) async {
+    final result = await _addAll(writes);
+    _addResults.add(result);
     return result;
   }
 
-  Future<ReadingStoreResult> _addReading(
-    StoredReading reading,
-    RowWrite? mark,
-  ) async {
-    final result = await _store(reading, mark);
+  Future<ReadingStoreResult> _addAll(List<PendingWrite> writes) async {
+    final result = await _store(writes);
     if (!result.isStorageFull || !_canMakeRoom) {
       return result;
     }
     // Deleting rows frees pages inside the database file, which SQLite
-    // reuses, so a reading that didn't fit can fit after some are deleted.
-    // Only one batch, and no more until a reading is stored: if that wasn't
+    // reuses, so writes that didn't fit can fit after some are deleted.
+    // Only one batch, and no more until something is stored: if that wasn't
     // enough, deleting more won't help, and would lose the history for
     // nothing.
     _canMakeRoom = false;
     return switch (await _deleteOldest()) {
-      ReadingStoreResult.done => await _store(reading, mark),
+      ReadingStoreResult.done => await _store(writes),
       final failure &&
           (ReadingStoreResult.storageFull || ReadingStoreResult.failed) =>
         failure,
     };
   }
 
-  /// Stores [reading]. Once it has, making room can be tried again, and the
+  /// Stores [writes]. Once it has, making room can be tried again, and the
   /// space that needs is reserved, the first time.
-  Future<ReadingStoreResult> _store(
-    StoredReading reading,
-    RowWrite? mark,
-  ) async {
-    final result = await _change(
-      'store a reading',
-      () => _insert(reading, mark),
-    );
+  Future<ReadingStoreResult> _store(List<PendingWrite> writes) async {
+    final result = await _change('store readings', () => _insertAll(writes));
     switch (result) {
       case ReadingStoreResult.done:
         _canMakeRoom = true;
-        // Ignored: the reading is stored either way, and _change has noted
+        // Ignored: the writes are stored either way, and _change has noted
         // or reported the failure. Only making room on a full disk may not
         // work.
         final _ = await (_reservingSpace ??= _change(
@@ -128,28 +142,55 @@ class DriftReadingStore implements ReadingStore {
     return result;
   }
 
-  Future<void> _insert(StoredReading reading, RowWrite? mark) async {
-    final sample = reading.sample;
+  /// Inserts [writes], in order, in one transaction, so all or none are
+  /// stored.
+  Future<void> _insertAll(List<PendingWrite> writes) async {
     await _database.transaction(() async {
-      final id = await _database
-          .into(_database.readings)
-          .insert(_readingRow(reading));
-      await mark?.call(_database, id);
-      final rrIntervals = switch (sample) {
-        MeasuredHeartRateSample(:final rrIntervals) => rrIntervals,
-        UnavailableHeartRateSample() => const <Duration>[],
-      };
-      await _database.batch((batch) {
-        batch.insertAll(_database.rrIntervals, [
-          for (final (position, interval) in rrIntervals.indexed)
-            RrIntervalsCompanion.insert(
-              readingId: id,
-              position: position,
-              microseconds: interval.inMicroseconds,
-            ),
-        ]);
-      });
+      for (final write in writes) {
+        switch (write) {
+          case PendingReading(:final reading):
+            await _insert(reading, _marks[write]);
+          case PendingConnectionEvent(:final event):
+            await _insertEvent(event, _marks[write]);
+        }
+      }
     });
+  }
+
+  /// Inserts [reading], with its RR intervals and [mark], inside
+  /// [_insertAll]'s transaction.
+  Future<void> _insert(StoredReading reading, RowWrite? mark) async {
+    final id = await _database
+        .into(_database.readings)
+        .insert(_readingRow(reading));
+    await mark?.call(_database, id);
+    final rrIntervals = switch (reading.sample) {
+      MeasuredHeartRateSample(:final rrIntervals) => rrIntervals,
+      UnavailableHeartRateSample() => const <Duration>[],
+    };
+    await _database.batch((batch) {
+      batch.insertAll(_database.rrIntervals, [
+        for (final (position, interval) in rrIntervals.indexed)
+          RrIntervalsCompanion.insert(
+            readingId: id,
+            position: position,
+            microseconds: interval.inMicroseconds,
+          ),
+      ]);
+    });
+  }
+
+  /// Inserts [event], with [mark], inside [_insertAll]'s transaction.
+  Future<void> _insertEvent(ConnectionEvent event, RowWrite? mark) async {
+    final id = await _database
+        .into(_database.connectionEvents)
+        .insert(
+          ConnectionEventsCompanion.insert(
+            occurredAt: event.occurredAt.microsecondsSinceEpoch,
+            kind: event.kind.name,
+          ),
+        );
+    await mark?.call(_database, id);
   }
 
   /// Deletes the oldest [_makeRoomBatch] readings, to make room for a new
@@ -181,98 +222,6 @@ class DriftReadingStore implements ReadingStore {
       case ReadingStoreResult.storageFull || ReadingStoreResult.failed:
         return result;
     }
-  }
-
-  @override
-  Stream<ReadingStoreQuery<StoredReading>> watchNewestReading() async* {
-    // Readings' IDs only ever go up (AUTOINCREMENT never reuses one), so
-    // those above the highest now are the ones stored from here on.
-    final readings = _database.readings;
-    final highestId = readings.id.max();
-    var floor = 0;
-    final failure = await _guard('read the newest reading', () async {
-      floor =
-          await (_database.selectOnly(readings)..addColumns([highestId]))
-              .map((row) => row.read(highestId))
-              .getSingle() ??
-          0;
-    });
-    switch (failure) {
-      case null:
-        break;
-      case _Failure.storageFull || _Failure.other:
-        yield const ReadingStoreQuery<StoredReading>.failed();
-        return;
-    }
-
-    final newest = _database.select(readings)
-      ..where((row) => row.id.isBiggerThanValue(floor))
-      ..orderBy([(row) => OrderingTerm.desc(row.id)])
-      ..limit(1);
-    // drift runs the query again after every change to the readings
-    // table. Its errors arrive as stream errors; those from the database
-    // become a failed result, like every other call's.
-    yield* newest
-        .watch()
-        .asyncMap(
-          (rows) =>
-              _query('read the newest reading', () => _withRrIntervals(rows)),
-        )
-        .transform(
-          StreamTransformer.fromHandlers(
-            handleError: (error, stackTrace, sink) {
-              final cause = _databaseCause(error);
-              if (cause == null) {
-                // A bug, not the database: passed on for the zone's error
-                // handler, as anything else this store doesn't expect is.
-                sink.addError(error, stackTrace);
-                return;
-              }
-              // _failed reports it; the watcher learns through the failed
-              // result below, not the kind of failure.
-              final _ = _failed('read the newest reading', cause, stackTrace);
-              sink.add(const ReadingStoreQuery<StoredReading>.failed());
-            },
-          ),
-        );
-  }
-
-  /// [rows] as readings, with their RR intervals, leaving out and
-  /// reporting any that aren't valid.
-  Future<List<StoredReading>> _withRrIntervals(List<ReadingRow> rows) async {
-    final stored = <StoredReading>[];
-    for (final row in rows) {
-      final rrIntervals =
-          await (_database.select(_database.rrIntervals)
-                ..where((rr) => rr.readingId.equals(row.id))
-                ..orderBy([(rr) => OrderingTerm.asc(rr.position)]))
-              .map((rr) => Duration(microseconds: rr.microseconds))
-              .get();
-      if (_storedReading(row, rrIntervals) case final reading?) {
-        stored.add(reading);
-      }
-    }
-    _reportInvalid(rows.length - stored.length, 'readings');
-    return stored;
-  }
-
-  @override
-  Future<ReadingStoreResult> addConnectionEvent(ConnectionEvent event) async {
-    // Asked before anything is awaited, as for a reading.
-    final mark = _marker?.forConnectionEvent();
-    return await _change('store a connection event', () async {
-      await _database.transaction(() async {
-        final id = await _database
-            .into(_database.connectionEvents)
-            .insert(
-              ConnectionEventsCompanion.insert(
-                occurredAt: event.occurredAt.microsecondsSinceEpoch,
-                kind: event.kind.name,
-              ),
-            );
-        await mark?.call(_database, id);
-      });
-    });
   }
 
   @override

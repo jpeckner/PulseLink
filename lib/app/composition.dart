@@ -101,14 +101,20 @@ Widget releaseApp(AppPlatform platform) {
 /// No source yet, storing every sample from the sources it switches to in
 /// [store], and noting how storing goes to [tracker]. [wrap], if given,
 /// wraps each of those sources first. It lives as long as the app.
+///
+/// What can't be stored waits in memory. Storing it is tried again as the
+/// app leaves the foreground, while it still can, and as it comes back,
+/// after a fix such as freeing space.
 SwitchableStrapDataSource recordingSource(
   ReadingStore store,
   TrackerService tracker, {
   StrapDataSource Function(StrapDataSource source)? wrap,
-}) => SwitchableStrapDataSource.empty(
-  recorder: ReadingRecorder(store: store, tracker: tracker),
-  wrap: wrap,
-);
+}) {
+  final recorder = ReadingRecorder(store: store, tracker: tracker);
+  // Never disposed: like the recorder, it lives as long as the app.
+  AppLifecycleListener(onHide: recorder.saveNow, onResume: recorder.saveNow);
+  return SwitchableStrapDataSource.empty(recorder: recorder, wrap: wrap);
+}
 
 /// A cubit for [source], started. These live as long as the app.
 LiveHeartRateCubit startedCubit(StrapDataSource source) {

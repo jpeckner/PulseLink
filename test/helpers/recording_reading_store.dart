@@ -10,123 +10,95 @@ import 'package:pulselink/domain/stored_reading.dart';
 
 import 'recording_tracker_service.dart';
 
-/// A [ReadingStore] that records each change instead of storing it, and
-/// answers each with [result]. Readings added while [result] is `done`
-/// count as stored, and reach [watchNewestReading]'s listeners.
+/// A [ReadingStore] in memory that records what it's asked to do, and
+/// answers as a test sets it to.
 class RecordingReadingStore implements ReadingStore {
-  /// Every reading added, stored or not.
+  /// The readings stored, in order: those in calls answered `done`.
   final readings = <StoredReading>[];
+
+  /// The connection events stored, as for [readings].
   final events = <ConnectionEvent>[];
+
   final deletedBefore = <DateTime>[];
 
-  /// What every change returns. Changes are recorded whatever it is.
+  /// The writes passed to each [addAll], stored or not.
+  final batches = <List<PendingWrite>>[];
+
+  /// What every change returns, once [nextResults] is used up. Changes are
+  /// recorded whatever it is.
   ReadingStoreResult result = ReadingStoreResult.done;
 
-  /// Whether [watchNewestReading] fails to start: it sends one failed
-  /// result and ends, as DriftReadingStore's does when its first read fails.
-  bool failToStartWatching = false;
+  /// What the next calls to [addAll] return, in order, before [result].
+  final nextResults = <ReadingStoreResult>[];
 
-  /// If set, unsubscribing from [watchNewestReading] or [addReadingResults]
-  /// fails with it.
+  /// If set, [addAll] waits for it before answering, so a test can check
+  /// what happens while one is running.
+  Completer<void>? gate;
+
+  /// How many calls to [addAll] are running now, and the most at once.
+  int inFlight = 0;
+  int mostInFlight = 0;
+
+  /// If set, unsubscribing from [addResults] fails with it.
   Object? cancelFailure;
 
-  /// Each listener to [addReadingResults], sent each result at once.
+  /// Each listener to [addResults], sent each result at once.
   final _resultListeners = <MultiStreamController<ReadingStoreResult>>[];
 
   /// A stream per listener, rather than a broadcast one, so a failing
   /// unsubscribe reaches it: a broadcast stream's cancel() doesn't return
   /// the onCancel future.
   @override
-  Stream<ReadingStoreResult> get addReadingResults =>
-      Stream.multi((controller) {
-        _resultListeners.add(controller);
-        controller.onCancel = () {
-          _resultListeners.remove(controller);
-          if (cancelFailure case final failure?) {
-            return Future<void>.error(failure);
-          }
-        };
-      });
+  Stream<ReadingStoreResult> get addResults => Stream.multi((controller) {
+    _resultListeners.add(controller);
+    controller.onCancel = () {
+      _resultListeners.remove(controller);
+      if (cancelFailure case final failure?) {
+        return Future<void>.error(failure);
+      }
+    };
+  });
 
-  /// The readings added while [result] was `done`.
-  final _stored = <StoredReading>[];
-
-  /// Sends each watcher its result again, or a failed one.
-  final _watchers = <void Function({required bool failed})>[];
-
-  /// Sends every watcher its result again, as drift does after a change
-  /// that doesn't touch the newest reading, such as deleting old ones.
-  void resendToWatchers() {
-    for (final watcher in [..._watchers]) {
-      watcher(failed: false);
-    }
-  }
-
-  /// Whether anything is watching the newest reading or the results.
-  bool get hasListeners => _watchers.isNotEmpty || _resultListeners.isNotEmpty;
-
-  /// Makes every watcher's query fail, as a database failing would.
-  void failWatchers() {
-    for (final watcher in [..._watchers]) {
-      watcher(failed: true);
-    }
-  }
-
-  /// Stores [reading] at once, as if from elsewhere: before a test's code
-  /// starts, or from another source.
-  void addStored(StoredReading reading) {
-    _stored.add(reading);
-    for (final watcher in [..._watchers]) {
-      watcher(failed: false);
-    }
-  }
+  /// Whether anything is listening to the results.
+  bool get hasListeners => _resultListeners.isNotEmpty;
 
   @override
-  Future<ReadingStoreResult> addReading(StoredReading reading) async {
-    readings.add(reading);
-    switch (result) {
+  PendingWrite pendingReading(StoredReading reading) => PendingReading(reading);
+
+  @override
+  PendingWrite pendingConnectionEvent(ConnectionEvent event) =>
+      PendingConnectionEvent(event);
+
+  @override
+  Future<ReadingStoreResult> addAll(List<PendingWrite> writes) async {
+    batches.add(writes);
+    inFlight++;
+    if (inFlight > mostInFlight) {
+      mostInFlight = inFlight;
+    }
+    try {
+      await gate?.future;
+    } finally {
+      inFlight--;
+    }
+    final answer = nextResults.isEmpty ? result : nextResults.removeAt(0);
+    switch (answer) {
       case ReadingStoreResult.done:
-        addStored(reading);
+        for (final write in writes) {
+          switch (write) {
+            case PendingReading(:final reading):
+              readings.add(reading);
+            case PendingConnectionEvent(:final event):
+              events.add(event);
+          }
+        }
       case ReadingStoreResult.storageFull || ReadingStoreResult.failed:
         break;
     }
     for (final listener in [..._resultListeners]) {
-      listener.addSync(result);
+      listener.addSync(answer);
     }
-    return result;
-  }
-
-  @override
-  Stream<ReadingStoreQuery<StoredReading>> watchNewestReading() =>
-      Stream.multi((controller) {
-        if (failToStartWatching) {
-          controller
-            ..add(const ReadingStoreQuery.failed())
-            ..closeSync();
-          return;
-        }
-        final floor = _stored.length;
-        void send({required bool failed}) => controller.add(
-          failed
-              ? const ReadingStoreQuery.failed()
-              : ReadingStoreQuery.loaded([
-                  if (_stored.length > floor) _stored.last,
-                ]),
-        );
-        send(failed: false);
-        _watchers.add(send);
-        controller.onCancel = () {
-          _watchers.remove(send);
-          if (cancelFailure case final failure?) {
-            return Future<void>.error(failure);
-          }
-        };
-      });
-
-  @override
-  Future<ReadingStoreResult> addConnectionEvent(ConnectionEvent event) async {
-    events.add(event);
-    return result;
+    return answer;
   }
 
   @override
@@ -140,7 +112,7 @@ class RecordingReadingStore implements ReadingStore {
     required DateTime from,
     required DateTime to,
   }) async => ReadingStoreQuery.loaded([
-    for (final reading in _stored)
+    for (final reading in readings)
       if (!reading.sample.timestamp.isBefore(from) &&
           reading.sample.timestamp.isBefore(to))
         reading,
@@ -157,7 +129,15 @@ class RecordingReadingStore implements ReadingStore {
   ]);
 }
 
-/// A recorder that stores in [store], noting how it goes to a
-/// [RecordingTrackerService], for a SwitchableStrapDataSource under test.
+/// Stores one reading or connection event at a time, as tests of a store
+/// often do.
+extension StoreOne on ReadingStore {
+  Future<ReadingStoreResult> addReading(StoredReading reading) =>
+      addAll([pendingReading(reading)]);
+
+  Future<ReadingStoreResult> addConnectionEvent(ConnectionEvent event) =>
+      addAll([pendingConnectionEvent(event)]);
+}
+
 ReadingRecorder recorderFor(RecordingReadingStore store) =>
     ReadingRecorder(store: store, tracker: RecordingTrackerService());
