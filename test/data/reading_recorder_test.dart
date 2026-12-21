@@ -514,6 +514,37 @@ void main() {
       });
     });
 
+    test('stops a retry that was still some way off', () {
+      inFakeTime((async) {
+        store.result = ReadingStoreResult.failed;
+        final recorder = recorderWith()..record(_sample(70));
+        // Fails at 0 and 5 s, so the next try is at 15 s.
+        async.elapse(const Duration(seconds: 12));
+
+        unawaited(recorder.close());
+        recorder.saveNow();
+        async.elapse(const Duration(minutes: 5));
+
+        expect(attemptTimes(), [Duration.zero, const Duration(seconds: 5)]);
+      });
+    });
+
+    test('closing again waits for the same save', () {
+      inFakeTime((async) {
+        store.gate = Completer<void>();
+        final recorder = recorderWith()..record(_sample(70));
+        unawaited(recorder.close());
+        var closed = false;
+        unawaited(recorder.close().then((_) => closed = true));
+        async.flushMicrotasks();
+        expect(closed, isFalse);
+
+        store.gate?.complete();
+        async.flushMicrotasks();
+        expect(closed, isTrue);
+      });
+    });
+
     test('passes on a save that failed on a bug, and still closes '
         'statuses', () async {
       final broken = _BrokenStore()..gate = Completer<void>();

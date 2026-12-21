@@ -84,27 +84,13 @@ class ReadingRecorder {
   /// What's waiting to be stored, or being stored now.
   final UnsavedQueue _unsaved;
 
-  /// The save running now, if one is: the only one, since [_requestSave]
-  /// starts one only when there's none.
-  Future<void>? _saving;
+  /// Where the saving is up to. Set only by [_moveTo] and [close].
+  _SaveState _state = const _Idle();
 
-  /// Running after a failure, until another try is allowed.
-  Timer? _cooldown;
-
-  /// Whether something asked to save during [_cooldown], so it tries as
-  /// soon as that ends.
-  bool _saveAfterCooldown = false;
-
-  /// The next try after a failure.
-  Timer? _retry;
-
-  /// How long to wait after the next failure, if not [minRetryGap].
-  Duration? _retryGap;
-
+  /// The last status sent to [statuses]. Set only by [_publish], which
+  /// works it out from [_state] and [_unsaved].
   ReadingSaveStatus _status = const ReadingSaveStatus.saving();
   final _statuses = StreamController<ReadingSaveStatus>.broadcast();
-
-  bool _isClosed = false;
 
   /// The last result noted, so a result is noted only when it changes
   /// rather than once a second.
@@ -141,18 +127,42 @@ class ReadingRecorder {
   /// Tries to store what's waiting now, such as when the user asks, or the
   /// app comes back to the foreground or is about to leave it. Within
   /// [minRetryGap] of a failure, tries once that's passed instead.
-  void saveNow() => _requestSave();
+  void saveNow() {
+    switch (_state) {
+      case _Idle():
+        _save(behind: null);
+      case _Saving():
+        // Once done, it goes on to what's arrived since.
+        break;
+      case final _CoolingDown coolingDown:
+        _moveTo(coolingDown.withSaveAsked());
+      case _WaitingToRetry(:final behind, :final timer):
+        timer.cancel();
+        _save(behind: behind);
+      case _Closed():
+        break;
+    }
+  }
 
   /// Stops trying, and waits for a save already running. What's still
   /// waiting is dropped. The error of a save that failed on a bug reaches
   /// the caller.
   Future<void> close() async {
-    _isClosed = true;
-    // Timers first: they can't throw, and none must fire after this.
-    _cooldown?.cancel();
-    _retry?.cancel();
+    Future<void>? saving;
+    switch (_state) {
+      case _Idle():
+        break;
+      case _Saving(:final finished):
+        saving = finished;
+      case _CoolingDown(:final timer) || _WaitingToRetry(:final timer):
+        timer.cancel();
+      case _Closed(saving: final stillSaving):
+        saving = stillSaving;
+    }
+    // Before awaiting, so nothing starts another save meanwhile.
+    _state = _Closed(saving: saving);
     try {
-      await _saving;
+      await saving;
     } finally {
       // Closed even if the save failed; the error still reaches the caller.
       await _statuses.close();
@@ -168,10 +178,13 @@ class ReadingRecorder {
   }
 
   /// Adds [write] to the queue, dropping the oldest write waiting if it's
-  /// full, and saves now unless storing is behind.
+  /// full, and saves now if nothing else is going on.
   void _addToQueue(PendingWrite write) {
-    if (_isClosed) {
-      return;
+    switch (_state) {
+      case _Closed():
+        return;
+      case _Idle() || _Saving() || _CoolingDown() || _WaitingToRetry():
+        break;
     }
     final hadDropped = _unsaved.droppedSome;
     _unsaved.add(write);
@@ -181,127 +194,151 @@ class ReadingRecorder {
         name: 'readings',
       );
     }
-    switch (_status) {
-      case ReadingSaveStatusSaving():
-        _requestSave();
-      case final ReadingSaveStatusBehind behind:
-        // Waits for the next try, so a failing store isn't tried once a
-        // second.
-        _setStatus(behind.copyWith(droppedSome: _unsaved.droppedSome));
+    switch (_state) {
+      case _Idle():
+        _save(behind: null);
+      case _Saving() || _CoolingDown() || _WaitingToRetry():
+        // Waits its turn, or for the next try, so a failing store isn't
+        // tried once a second.
+        _publish();
+      case _Closed():
+        break;
     }
   }
 
-  /// Starts a save, unless one is running, nothing's waiting, or a failure
-  /// was too recent. The one way a save starts, so two never overlap.
-  void _requestSave() {
-    if (_isClosed || _saving != null) {
-      // A running save stores what's arrived since, before it finishes.
-      return;
-    }
-    if (_cooldown?.isActive ?? false) {
-      _saveAfterCooldown = true;
-      return;
-    }
+  /// Starts storing the next batch, or goes idle if nothing's waiting.
+  /// [behind] is how the last save failed, or null if it didn't.
+  ///
+  /// The one way a save starts, and only called when none is running, so
+  /// two never overlap.
+  void _save({required _Behind? behind}) {
     final batch = _unsaved.startBatch();
     if (batch == null) {
+      _moveTo(const _Idle());
       return;
     }
-    _retry?.cancel();
-    _retry = null;
-    final saving = _saveAll(batch);
-    _saving = saving;
+    final finished = _storeBatch(batch, behind: behind);
     // Not awaited: nothing waits for storing, and close() waits for this
-    // one. _saveAll only throws on a bug in the store; that's left for the
-    // zone's error handler to report, and it's tried again as after any
-    // other failure.
-    unawaited(saving);
+    // one. It only throws on a bug in the store; that's left for the zone's
+    // error handler to report, and it's tried again as after any other
+    // failure.
+    unawaited(finished);
+    _moveTo(_Saving(finished: finished, behind: behind));
   }
 
-  /// Stores [first], then what's waiting, a batch at a time, until none is
-  /// or storing fails.
-  ///
-  /// It clears [_saving] in the same step as it last finds nothing
-  /// waiting, so nothing added in between is left behind.
-  Future<void> _saveAll(UnsavedBatch first) async {
+  /// Stores [batch], then moves on to whatever comes next.
+  Future<void> _storeBatch(
+    UnsavedBatch batch, {
+    required _Behind? behind,
+  }) async {
+    // Failed unless the store says otherwise, so a store that throws, which
+    // is a bug, is tried again like one that fails. The error still reaches
+    // the caller.
+    var result = ReadingStoreResult.failed;
     try {
-      UnsavedBatch? next = first;
-      while (next != null) {
-        final batch = next;
-        // Failed unless the store says otherwise, so a store that throws,
-        // which is a bug, is tried again like one that fails. The error
-        // still reaches the caller.
-        var result = ReadingStoreResult.failed;
-        try {
-          // Future.sync makes a store that throws before returning a future
-          // fail the same way.
-          result = await Future.sync(() => _store.addAll(batch.writes));
-        } finally {
-          _batchFinished(result, batch);
-        }
-        next = switch (result) {
-          ReadingStoreResult.done => _isClosed ? null : _unsaved.startBatch(),
-          ReadingStoreResult.storageFull || ReadingStoreResult.failed => null,
-        };
-      }
+      // Future.sync makes a store that throws before returning a future
+      // fail the same way. Either way this awaits, so _saveFinished runs
+      // after _save has moved to _Saving.
+      result = await Future.sync(() => _store.addAll(batch.writes));
     } finally {
-      _saving = null;
+      _saveFinished(result, batch, behind: behind);
     }
   }
 
-  /// Takes [batch] off the queue if it was stored, or falls behind.
-  void _batchFinished(ReadingStoreResult result, UnsavedBatch batch) {
+  /// Takes [batch] off the queue and goes on to the next if it was stored.
+  /// Otherwise, falls behind, or further behind if it already was.
+  void _saveFinished(
+    ReadingStoreResult result,
+    UnsavedBatch batch, {
+    required _Behind? behind,
+  }) {
     _note(result);
-    switch (result) {
-      case ReadingStoreResult.done:
-        _unsaved.batchStored();
-        _retryGap = null;
-        _setStatus(const ReadingSaveStatus.saving());
-      case ReadingStoreResult.storageFull:
-        _unsaved.batchFailed();
-        _fellBehind(ReadingStorageProblem.full, batch.oldestArrivedAt);
-      case ReadingStoreResult.failed:
-        _unsaved.batchFailed();
-        _fellBehind(ReadingStorageProblem.failed, batch.oldestArrivedAt);
+    final problem = switch (result) {
+      ReadingStoreResult.done => null,
+      ReadingStoreResult.storageFull => ReadingStorageProblem.full,
+      ReadingStoreResult.failed => ReadingStorageProblem.failed,
+    };
+    if (problem == null) {
+      _unsaved.batchStored();
+    } else {
+      _unsaved.batchFailed();
     }
-  }
-
-  /// Storing failed: says so, and tries again later, no sooner than
-  /// [minRetryGap].
-  void _fellBehind(ReadingStorageProblem problem, DateTime oldestArrived) {
-    if (_isClosed) {
+    switch (_state) {
+      case _Closed():
+        return;
+      case _Idle() || _Saving() || _CoolingDown() || _WaitingToRetry():
+        break;
+    }
+    if (problem == null) {
+      _save(behind: null);
       return;
     }
-    _setStatus(switch (_status) {
-      ReadingSaveStatusSaving() => ReadingSaveStatus.behind(
-        problem: problem,
-        since: oldestArrived,
-        droppedSome: _unsaved.droppedSome,
+    _moveTo(
+      _CoolingDown(
+        behind: _Behind(
+          problem: problem,
+          // Stays the same until storing works again.
+          since: behind?.since ?? batch.oldestArrivedAt,
+          retryGap: _gapAfter(behind),
+        ),
+        timer: Timer(minRetryGap, _coolDownEnded),
+        saveAsked: false,
       ),
-      // Already behind: "since" stays the same.
-      final ReadingSaveStatusBehind behind => behind.copyWith(
-        problem: problem,
-        droppedSome: _unsaved.droppedSome,
-      ),
-    });
-    _saveAfterCooldown = false;
-    _cooldown = Timer(minRetryGap, _onCooldownEnd);
-    final gap = _retryGap ?? minRetryGap;
-    _retry = Timer(gap, _requestSave);
-    // dart:math's min takes numbers, not Durations.
-    _retryGap = Duration(
-      microseconds: min(maxRetryGap.inMicroseconds, gap.inMicroseconds * 2),
     );
   }
 
-  void _onCooldownEnd() {
-    if (_saveAfterCooldown) {
-      _saveAfterCooldown = false;
-      _requestSave();
+  /// How long to wait after a failure that follows [behind]: twice as long
+  /// as the last time, up to [maxRetryGap].
+  Duration _gapAfter(_Behind? behind) => switch (behind) {
+    null => minRetryGap,
+    // dart:math's min takes numbers, not Durations.
+    _Behind(:final retryGap) => Duration(
+      microseconds: min(
+        maxRetryGap.inMicroseconds,
+        retryGap.inMicroseconds * 2,
+      ),
+    ),
+  };
+
+  /// [minRetryGap] has passed since a failure: tries again if something
+  /// asked to meanwhile, or it's time to anyway, or else waits until it is.
+  void _coolDownEnded() {
+    switch (_state) {
+      case _CoolingDown(:final behind, :final saveAsked):
+        final left = behind.retryGap - minRetryGap;
+        if (saveAsked || left <= Duration.zero) {
+          _save(behind: behind);
+        } else {
+          _moveTo(_WaitingToRetry(behind: behind, timer: Timer(left, saveNow)));
+        }
+      case _Idle() || _Saving() || _WaitingToRetry() || _Closed():
+        // Can't happen: only this ends cooling down, or close(), which
+        // cancels the timer.
+        break;
     }
   }
 
-  void _setStatus(ReadingSaveStatus status) {
-    if (status == _status || _isClosed) {
+  void _moveTo(_SaveState state) {
+    _state = state;
+    _publish();
+  }
+
+  /// Sends the status now to [statuses], if it changed.
+  void _publish() {
+    final behind = switch (_state) {
+      _Idle() || _Closed() => null,
+      _Saving(:final behind) => behind,
+      _CoolingDown(:final behind) || _WaitingToRetry(:final behind) => behind,
+    };
+    final status = switch (behind) {
+      null => const ReadingSaveStatus.saving(),
+      _Behind(:final problem, :final since) => ReadingSaveStatus.behind(
+        problem: problem,
+        since: since,
+        droppedSome: _unsaved.droppedSome,
+      ),
+    };
+    if (status == _status) {
       return;
     }
     _status = status;
@@ -322,4 +359,91 @@ class ReadingRecorder {
     };
     _tracker.logInfo('Readings: $description', name: 'readings');
   }
+}
+
+/// Where [ReadingRecorder]'s saving is up to:
+///
+/// - [_Idle] → [_Saving] when something arrives.
+/// - [_Saving] → [_Saving] again when a batch is stored and more is waiting,
+///   or [_Idle] when none is.
+/// - [_Saving] → [_CoolingDown] when storing fails.
+/// - [_CoolingDown] → [_Saving] once it ends, if something asked for a save
+///   or the wait was no longer than that, or else [_WaitingToRetry].
+/// - [_WaitingToRetry] → [_Saving] when the wait ends, or something asks.
+/// - Any → [_Closed], which is final.
+sealed class _SaveState {
+  const new();
+}
+
+/// Everything is stored.
+final class _Idle extends _SaveState {
+  const new();
+}
+
+/// Storing a batch.
+final class _Saving extends _SaveState {
+  const new({required this.finished, required this.behind});
+
+  /// Completes once the batch has been stored or has failed, and what comes
+  /// next has started.
+  final Future<void> finished;
+
+  /// How the last save failed, if this one is trying again.
+  final _Behind? behind;
+}
+
+/// Storing failed less than [ReadingRecorder.minRetryGap] ago, so nothing is
+/// tried, whatever asks.
+final class _CoolingDown extends _SaveState {
+  const new({
+    required this.behind,
+    required this.timer,
+    required this.saveAsked,
+  });
+
+  final _Behind behind;
+
+  /// Ends this.
+  final Timer timer;
+
+  /// Whether something has asked to save since, so it's tried as soon as
+  /// this ends.
+  final bool saveAsked;
+
+  _CoolingDown withSaveAsked() =>
+      _CoolingDown(behind: behind, timer: timer, saveAsked: true);
+}
+
+/// Storing failed a while ago, and is tried again when [timer] ends, or
+/// sooner if something asks.
+final class _WaitingToRetry extends _SaveState {
+  const new({required this.behind, required this.timer});
+
+  final _Behind behind;
+  final Timer timer;
+}
+
+/// Closed: nothing more is stored.
+final class _Closed extends _SaveState {
+  const new({required this.saving});
+
+  /// The save that was running, if one was. It may have finished since.
+  final Future<void>? saving;
+}
+
+/// How saving last failed, and since when it's been failing.
+class _Behind {
+  const new({
+    required this.problem,
+    required this.since,
+    required this.retryGap,
+  });
+
+  final ReadingStorageProblem problem;
+
+  /// When the oldest reading not stored arrived, when it first failed.
+  final DateTime since;
+
+  /// How long to wait after this failure before trying again on its own.
+  final Duration retryGap;
 }
