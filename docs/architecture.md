@@ -600,14 +600,15 @@ save or one timer running.
 stateDiagram-v2
   [*] --> Idle
   Idle --> Saving: something arrives
-  Saving --> Saving: stored, more waiting
-  Saving --> Idle: stored, none waiting
+  Saving --> Idle: all stored
   Saving --> CoolingDown: storing failed
   CoolingDown --> Saving: after 5 s, if asked to save or it's the first failure
   CoolingDown --> WaitingToRetry: after 5 s otherwise
   WaitingToRetry --> Saving: the wait ends, or asked to save
 ```
 
+- **Saving** stores one batch after another until none are waiting, or one
+  fails.
 - **Asked to save** means `saveNow()`: the app leaves or comes back to the
   foreground. While cooling down, it's remembered until the 5 seconds are
   up.
