@@ -169,7 +169,7 @@ class AppLocalizationsEn extends AppLocalizations {
     final intl.DateFormat timeDateFormat = intl.DateFormat.jm(localeName);
     final String timeString = timeDateFormat.format(time);
 
-    return 'Phone storage is full, so readings since $timeString aren\'t saved yet. Free up space; PulseLink keeps trying.';
+    return 'Phone storage is full, so readings since $timeString aren\'t saved yet. Please free up space; PulseLink will keep trying.';
   }
 
   @override
@@ -177,7 +177,7 @@ class AppLocalizationsEn extends AppLocalizations {
     final intl.DateFormat timeDateFormat = intl.DateFormat.jm(localeName);
     final String timeString = timeDateFormat.format(time);
 
-    return 'Readings since $timeString can\'t be saved right now. PulseLink keeps trying.';
+    return 'Readings since $timeString can\'t be saved right now. PulseLink will keep trying.';
   }
 
   @override

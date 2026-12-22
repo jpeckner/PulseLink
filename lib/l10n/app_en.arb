@@ -184,14 +184,14 @@
   "@openSettings": {
     "description": "Button that opens this app's page in the phone's Settings."
   },
-  "storageFullBanner": "Phone storage is full, so readings since {time} aren't saved yet. Free up space; PulseLink keeps trying.",
+  "storageFullBanner": "Phone storage is full, so readings since {time} aren't saved yet. Please free up space; PulseLink will keep trying.",
   "@storageFullBanner": {
     "description": "Banner at the top of the live screen when heart-rate readings can't be saved because the phone has no space left. The heart rate still shows below it; the readings wait in memory until they can be saved.",
     "placeholders": {
       "time": {"type": "DateTime", "format": "jm", "example": "9:41 AM"}
     }
   },
-  "storageFailedBanner": "Readings since {time} can't be saved right now. PulseLink keeps trying.",
+  "storageFailedBanner": "Readings since {time} can't be saved right now. PulseLink will keep trying.",
   "@storageFailedBanner": {
     "description": "Banner at the top of the live screen when heart-rate readings can't be saved for a reason other than full storage. The heart rate still shows below it; the readings wait in memory until they can be saved.",
     "placeholders": {

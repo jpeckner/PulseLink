@@ -319,13 +319,13 @@ abstract class AppLocalizations {
   /// Banner at the top of the live screen when heart-rate readings can't be saved because the phone has no space left. The heart rate still shows below it; the readings wait in memory until they can be saved.
   ///
   /// In en, this message translates to:
-  /// **'Phone storage is full, so readings since {time} aren\'t saved yet. Free up space; PulseLink keeps trying.'**
+  /// **'Phone storage is full, so readings since {time} aren\'t saved yet. Please free up space; PulseLink will keep trying.'**
   String storageFullBanner(DateTime time);
 
   /// Banner at the top of the live screen when heart-rate readings can't be saved for a reason other than full storage. The heart rate still shows below it; the readings wait in memory until they can be saved.
   ///
   /// In en, this message translates to:
-  /// **'Readings since {time} can\'t be saved right now. PulseLink keeps trying.'**
+  /// **'Readings since {time} can\'t be saved right now. PulseLink will keep trying.'**
   String storageFailedBanner(DateTime time);
 
   /// Second line of the storage banner, when the readings waiting to be saved are close to the most PulseLink keeps in memory (about 4 hours).
