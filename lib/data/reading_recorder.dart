@@ -27,15 +27,16 @@ sealed class ReadingSaveStatus with _$ReadingSaveStatus {
   /// Storing failed, for the reason in [problem], so what arrived since
   /// [since], by the clock, is kept in memory until it can be stored. It's
   /// lost if the app stops first. Trying again is still this, not saving,
-  /// until a batch is stored. [droppedSome] is true once the oldest had to be
-  /// dropped to keep memory in bounds.
+  /// until a batch is stored. [limit] says how close that is to the most it
+  /// keeps; once it's reached, the oldest are dropped, so some since [since]
+  /// are gone.
   ///
   /// [since] stays the same until storing works again, so it doesn't change
   /// with each reading.
   const factory behind({
     required ReadingStorageProblem problem,
     required DateTime since,
-    required bool droppedSome,
+    required UnsavedLimit limit,
   }) = ReadingSaveStatusBehind;
 }
 
@@ -357,7 +358,7 @@ class ReadingRecorder {
       _WaitingToRetry(:final behind) => ReadingSaveStatus.behind(
         problem: behind.problem,
         since: behind.since,
-        droppedSome: _unsaved.droppedSome,
+        limit: _unsaved.limit,
       ),
       // Stays as it was: nothing's sent once closed.
       _Closed() => _status,
