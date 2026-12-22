@@ -392,7 +392,8 @@ data or a real strap:
 
 1. Long-press the **PulseLink** title. Four buttons appear above the
    disclaimer. They start out matching what's on screen, so revealing them
-   doesn't change anything.
+   doesn't change anything, though the heart rate moves up if they need the
+   room.
 2. **Data source: Real strap / Demo** switches between real data and demo data.
    The app always starts on real data. Switching to demo data drops any strap;
    switching back shows "No strap connected", and **Find strap** picks one.

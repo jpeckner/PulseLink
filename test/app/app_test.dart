@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/app.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
@@ -107,6 +108,11 @@ void main() {
 
     testWidgets('debug wiring: long-press reveals the override buttons, '
         'which rewrite samples, and hiding them restores them', (tester) async {
+      // As tall as a phone, so there's room for the buttons below the readout.
+      tester.view
+        ..physicalSize = const Size(402, 874)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       // Wired the way main() does in debug and profile builds.
       final source = StubStrapDataSource();
       final overrides = DebugOverrideSettings();

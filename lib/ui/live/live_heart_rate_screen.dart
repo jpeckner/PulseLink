@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for the full license text.
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,8 +61,8 @@ class LiveHeartRateScreen extends StatelessWidget {
   /// the storage banner, which takes no space when there's nothing to say.
   final Widget? storageWarning;
 
-  /// Shown just above the disclaimer, overlaid so it takes no layout space.
-  /// Only supplied in non-release builds.
+  /// Shown just above the disclaimer, never over the heart rate: see
+  /// [_ContentLayout]. Only supplied in non-release builds.
   final Widget? debugControls;
 
   /// Shown at the end of the app bar: debug and profile builds' demo
@@ -124,13 +125,11 @@ class LiveHeartRateScreen extends StatelessWidget {
   Widget _content(BuildContext context, LiveHeartRateState state) => Column(
     children: [
       Expanded(
-        // Debug controls float over the bottom of this area rather than
-        // taking layout space, so the readout never moves when they appear
-        // or disappear, and debug and release layouts match.
-        child: Stack(
-          fit: StackFit.expand,
+        child: CustomMultiChildLayout(
+          delegate: _ContentLayout(),
           children: [
-            Center(
+            LayoutId(
+              id: _ContentSlot.main,
               child: switch (state) {
                 LiveHeartRateNoStrap() => _NoStrapView(
                   // Not awaited, as for the app bar's button.
@@ -152,7 +151,10 @@ class LiveHeartRateScreen extends StatelessWidget {
               },
             ),
             if (debugControls case final controls?)
-              Align(alignment: Alignment.bottomCenter, child: controls),
+              LayoutId(
+                id: _ContentSlot.debugControls,
+                child: FittedBox(fit: BoxFit.scaleDown, child: controls),
+              ),
           ],
         ),
       ),
@@ -173,6 +175,49 @@ class LiveHeartRateScreen extends StatelessWidget {
       onStrapSelected(picked);
     }
   }
+}
+
+/// What [_ContentLayout] places.
+enum _ContentSlot { main, debugControls }
+
+/// Centers the main content, with the debug controls, if any, at the bottom.
+///
+/// Without room for both, the main content moves up only as far as it needs
+/// to, so it otherwise stays where release builds show it. If that's still
+/// not enough, such as on a small phone with the storage banner showing, the
+/// controls get the space that's left, and shrink to fit it.
+class _ContentLayout extends MultiChildLayoutDelegate {
+  /// The least space between the main content and the debug controls.
+  static const double _gap = 16;
+
+  @override
+  void performLayout(Size size) {
+    final main = layoutChild(_ContentSlot.main, BoxConstraints.loose(size));
+    var mainTop = (size.height - main.height) / 2;
+    if (hasChild(_ContentSlot.debugControls)) {
+      final room = max<double>(0, size.height - main.height - _gap);
+      final controls = layoutChild(
+        _ContentSlot.debugControls,
+        BoxConstraints.loose(Size(size.width, room)),
+      );
+      final controlsTop = size.height - controls.height;
+      positionChild(
+        _ContentSlot.debugControls,
+        Offset((size.width - controls.width) / 2, controlsTop),
+      );
+      // Hidden controls have no height, and need no gap.
+      if (controls.height > 0) {
+        mainTop = max(0, min(mainTop, controlsTop - _gap - main.height));
+      }
+    }
+    positionChild(
+      _ContentSlot.main,
+      Offset((size.width - main.width) / 2, mainTop),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_ContentLayout oldDelegate) => false;
 }
 
 /// No strap picked yet: asks for one.
