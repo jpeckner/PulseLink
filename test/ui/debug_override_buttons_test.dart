@@ -5,6 +5,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
+import 'package:pulselink/data/debug/debug_disk_space_store.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
 import 'package:pulselink/domain/debug/heart_rate_source.dart';
 import 'package:pulselink/ui/debug/debug_override_buttons.dart';
@@ -57,7 +58,7 @@ void main() {
       cubit.toggleVisibility();
       await pumpButtons(tester);
       final buttons = find.byType(OutlinedButton);
-      expect(buttons, findsNWidgets(3));
+      expect(buttons, findsNWidgets(4));
       expect(
         find.descendant(
           of: buttons.first,
@@ -138,10 +139,25 @@ void main() {
       expect(find.text('Override: None'), findsOneWidget);
     });
 
+    testWidgets('the disk space button cycles none and full', (tester) async {
+      cubit.toggleVisibility();
+      await pumpButtons(tester);
+      expect(find.text('Disk space override: None'), findsOneWidget);
+
+      await tester.tap(find.text('Disk space override: None'));
+      await tester.pump();
+      expect(find.text('Disk space override: Full'), findsOneWidget);
+      expect(settings.diskSpace, DiskSpaceOverride.full);
+
+      await tester.tap(find.text('Disk space override: Full'));
+      await tester.pump();
+      expect(find.text('Disk space override: None'), findsOneWidget);
+    });
+
     testWidgets('disappear when hidden again', (tester) async {
       cubit.toggleVisibility();
       await pumpButtons(tester);
-      expect(find.byType(OutlinedButton), findsNWidgets(3));
+      expect(find.byType(OutlinedButton), findsNWidgets(4));
 
       cubit.toggleVisibility();
       await tester.pump();
@@ -168,7 +184,11 @@ void main() {
         await tester.tap(find.textContaining('Skin-contact detection:'));
         await tester.pump();
       }
-      expect(tester.takeException(), isNull);
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.textContaining('Disk space override:'));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      }
     });
   });
 }

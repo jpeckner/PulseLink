@@ -10,6 +10,7 @@ import 'package:pulselink/app/composition.dart';
 import 'package:pulselink/blocs/debug/demo_selection.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
+import 'package:pulselink/data/debug/debug_disk_space_store.dart';
 import 'package:pulselink/data/debug/fake_strap_data_source.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
 import 'package:pulselink/data/drift/debug/debug_demo_marker.dart';
@@ -40,16 +41,20 @@ Widget debugApp(
   // Demo readings are stored too, so history can be tried without a strap,
   // and marked as demo, in tables of their own, so they're never mistaken
   // for a strap's.
-  final store = platform.openReadingStore(
-    marker: DebugDemoMarker(
-      heartRateSource: () => demo?.state ?? HeartRateSource.strap,
-    ),
-  );
-  deleteOldReadings(store, platform.tracker);
   // The override wraps each source as it's switched to, a strap too, before
   // its samples are stored, so what it fakes is stored and shown like real
-  // data.
+  // data. It can also fake a full disk, above the real store, so no real
+  // readings are deleted to make room.
   final overrides = DebugOverrideSettings();
+  final store = DebugDiskSpaceStore(
+    platform.openReadingStore(
+      marker: DebugDemoMarker(
+        heartRateSource: () => demo?.state ?? HeartRateSource.strap,
+      ),
+    ),
+    diskSpace: () => overrides.diskSpace,
+  );
+  deleteOldReadings(store, platform.tracker);
   final recorder = savingRecorder(store, platform.tracker);
   final source = recordingSource(recorder, wrap: overrides.wrap);
   final storageWarning = startedStorageWarning(recorder);
