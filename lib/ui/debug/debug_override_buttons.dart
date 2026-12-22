@@ -61,7 +61,9 @@ class DebugOverrideButtons extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: cubit.cycleCondition,
                 icon: const Icon(Icons.bug_report_outlined),
-                label: Text('Override: ${_conditionLabel(readingOverride)}'),
+                label: Text(
+                  'Data override: ${_conditionLabel(readingOverride)}',
+                ),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(

@@ -143,7 +143,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Skin-contact detection'), findsOneWidget);
-      expect(find.textContaining('Override:'), findsOneWidget);
+      expect(find.textContaining('Data override:'), findsOneWidget);
       expect(find.text('Disk space override: None'), findsOneWidget);
     });
 

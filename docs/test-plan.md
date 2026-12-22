@@ -86,7 +86,7 @@ and reopening it.
 ### Debug override
 
 - [ ] **On a real strap:** while connected, long-press the title and step
-  through **Override: …**. Each condition shows its warning, and **None**
+  through **Data override: …**. Each condition shows its warning, and **None**
   shows the strap's own reading again.
 - [ ] **Disk space override:** tap **Disk space override: None** to make it
   **Full**. A banner says phone storage is full, with the time readings

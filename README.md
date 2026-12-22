@@ -398,7 +398,8 @@ data or a real strap:
    switching back shows "No strap connected", and **Find strap** picks one.
 3. **Skin-contact detection: supported / not supported** switches between a
    strap that can detect skin contact and one that can't.
-4. **Override: …** cycles through the conditions that kind of strap can be in:
+4. **Data override: …** cycles through the conditions that kind of strap can
+   be in:
    - Supported: **None → No data (stale) → No skin contact → Zero bpm →
      Implausible bpm**
    - Not supported: **None → No data (stale) → Zero bpm → Implausible bpm**
