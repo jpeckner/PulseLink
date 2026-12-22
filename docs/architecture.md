@@ -116,7 +116,7 @@ flowchart TB
 | State | `StrapSelection` | Switches the switchable source to the picked strap, then restarts the live cubit. Release builds only; debug and profile builds use `DemoSelection` (`lib/blocs/debug/`), which also switches to demo data and back to no strap, and holds the `HeartRateSource` that labels demo data. |
 | State | `WatchSync` | Sends a snapshot of the live state to the watch at start and on each change (section 3). |
 | Data | `SwitchableStrapDataSource` | Owns whichever `StrapDataSource` is current, so the cubits never change source themselves. Starts with none, reporting no strap until one is picked. Where readings enter the store: hands every sample from the current source to `ReadingRecorder`, and records when samples are lost, stop or switch. In debug and profile builds it wraps each source in the debug override first, so what that fakes is stored and shown like real data. |
-| Data | `ReadingRecorder` | Stores each sample, and when readings start, are lost or stop, without holding up the screen, which shows samples as they arrive. What can't be stored waits in memory, in order (at most 4 hours' worth), and is stored a batch at a time: one save at a time, tried again 5 seconds after a failure, doubling to once a minute, and as the app leaves or comes back to the foreground, never within 5 seconds of a failure. `statuses` says whether it's keeping up. Never says where a sample came from: in debug and profile builds, the store's `DebugDemoMarker` notes demo data as each sample arrives, through `ReadingStore.pendingReading`. |
+| Data | `ReadingRecorder` | Stores each sample, and when readings start, are lost or stop, without holding up the screen, which shows samples as they arrive. What can't be stored waits in memory, in order, in an `UnsavedQueue` (at most 4 hours' worth), and is stored a batch at a time: one save at a time, tried again 5 seconds after a failure, doubling to once a minute, and as the app leaves or comes back to the foreground, never within 5 seconds of a failure. `statuses` says whether it's keeping up. Never says where a sample came from: in debug and profile builds, the store's `DebugDemoMarker` notes demo data as each sample arrives, through `ReadingStore.pendingReading`. |
 | Data | `ReadingRetention` | Deletes readings older than 30 days at launch, then at the first reading stored at least a day after the last deletion, following `ReadingStore.addResults`. |
 | Data | `BleStrapDataSource` | The strap through `ble_api`. Parses raw Heart Rate Measurement bytes in exactly one place. Expected failures come back as typed results, never exceptions. |
 | Data | `PigeonWatchBridge` | The watch through `watch_api`. Turns platform errors into a `WatchDeliveryResult`. |
@@ -588,6 +588,38 @@ sequenceDiagram
   (`ConnectionChange` decides).
 - **Notifications** need `setCharacteristicNotification` and a write to the
   characteristic's descriptor, where iOS needs one `setNotifyValue`.
+
+### Saving, and trying again
+
+`ReadingRecorder` keeps what isn't stored yet in an `UnsavedQueue`, and is
+always in one of these states (`_SaveState`, a sealed class). Each holds
+only what it needs, such as its own timer, so there's never more than one
+save or one timer running.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Saving: something arrives
+  Saving --> Idle: all stored
+  Saving --> CoolingDown: storing failed
+  CoolingDown --> Saving: after 5 s, if asked to save or it's the first failure
+  CoolingDown --> WaitingToRetry: after 5 s otherwise
+  WaitingToRetry --> Saving: the wait ends, or asked to save
+```
+
+- **Saving** stores one batch after another until none are waiting, or one
+  fails.
+- **Asked to save** means `saveNow()`: the app leaves or comes back to the
+  foreground. While cooling down, it's remembered until the 5 seconds are
+  up.
+- **Each failure in a row doubles the wait,** cooling down included, from
+  5 seconds to at most a minute.
+- **A store that throws** counts as a failure. That's a bug, so it's also
+  reported.
+- **What the app sees** (`statuses`) is worked out from the state and the
+  queue: idle when everything is stored, saving while storing, and behind
+  from the first failure until a batch is stored, even while trying again.
+- **Closing** ends any state, and waits for a running save.
 
 ### Who decides what
 

@@ -56,10 +56,11 @@ extension ReadingSaveStatusPatterns on ReadingSaveStatus {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( ReadingSaveStatusSaving value)?  saving,TResult Function( ReadingSaveStatusBehind value)?  behind,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( ReadingSaveStatusIdle value)?  idle,TResult Function( ReadingSaveStatusSaving value)?  saving,TResult Function( ReadingSaveStatusBehind value)?  behind,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
-case ReadingSaveStatusSaving() when saving != null:
+case ReadingSaveStatusIdle() when idle != null:
+return idle(_that);case ReadingSaveStatusSaving() when saving != null:
 return saving(_that);case ReadingSaveStatusBehind() when behind != null:
 return behind(_that);case _:
   return orElse();
@@ -79,10 +80,11 @@ return behind(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( ReadingSaveStatusSaving value)  saving,required TResult Function( ReadingSaveStatusBehind value)  behind,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( ReadingSaveStatusIdle value)  idle,required TResult Function( ReadingSaveStatusSaving value)  saving,required TResult Function( ReadingSaveStatusBehind value)  behind,}){
 final _that = this;
 switch (_that) {
-case ReadingSaveStatusSaving():
+case ReadingSaveStatusIdle():
+return idle(_that);case ReadingSaveStatusSaving():
 return saving(_that);case ReadingSaveStatusBehind():
 return behind(_that);}
 }
@@ -98,10 +100,11 @@ return behind(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( ReadingSaveStatusSaving value)?  saving,TResult? Function( ReadingSaveStatusBehind value)?  behind,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( ReadingSaveStatusIdle value)?  idle,TResult? Function( ReadingSaveStatusSaving value)?  saving,TResult? Function( ReadingSaveStatusBehind value)?  behind,}){
 final _that = this;
 switch (_that) {
-case ReadingSaveStatusSaving() when saving != null:
+case ReadingSaveStatusIdle() when idle != null:
+return idle(_that);case ReadingSaveStatusSaving() when saving != null:
 return saving(_that);case ReadingSaveStatusBehind() when behind != null:
 return behind(_that);case _:
   return null;
@@ -120,9 +123,10 @@ return behind(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  saving,TResult Function( ReadingStorageProblem problem,  DateTime since,  bool droppedSome)?  behind,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  idle,TResult Function()?  saving,TResult Function( ReadingStorageProblem problem,  DateTime since,  bool droppedSome)?  behind,required TResult orElse(),}) {final _that = this;
 switch (_that) {
-case ReadingSaveStatusSaving() when saving != null:
+case ReadingSaveStatusIdle() when idle != null:
+return idle();case ReadingSaveStatusSaving() when saving != null:
 return saving();case ReadingSaveStatusBehind() when behind != null:
 return behind(_that.problem,_that.since,_that.droppedSome);case _:
   return orElse();
@@ -142,9 +146,10 @@ return behind(_that.problem,_that.since,_that.droppedSome);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  saving,required TResult Function( ReadingStorageProblem problem,  DateTime since,  bool droppedSome)  behind,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  idle,required TResult Function()  saving,required TResult Function( ReadingStorageProblem problem,  DateTime since,  bool droppedSome)  behind,}) {final _that = this;
 switch (_that) {
-case ReadingSaveStatusSaving():
+case ReadingSaveStatusIdle():
+return idle();case ReadingSaveStatusSaving():
 return saving();case ReadingSaveStatusBehind():
 return behind(_that.problem,_that.since,_that.droppedSome);}
 }
@@ -160,9 +165,10 @@ return behind(_that.problem,_that.since,_that.droppedSome);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  saving,TResult? Function( ReadingStorageProblem problem,  DateTime since,  bool droppedSome)?  behind,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  idle,TResult? Function()?  saving,TResult? Function( ReadingStorageProblem problem,  DateTime since,  bool droppedSome)?  behind,}) {final _that = this;
 switch (_that) {
-case ReadingSaveStatusSaving() when saving != null:
+case ReadingSaveStatusIdle() when idle != null:
+return idle();case ReadingSaveStatusSaving() when saving != null:
 return saving();case ReadingSaveStatusBehind() when behind != null:
 return behind(_that.problem,_that.since,_that.droppedSome);case _:
   return null;
@@ -171,6 +177,38 @@ return behind(_that.problem,_that.since,_that.droppedSome);case _:
 }
 
 }
+
+/// @nodoc
+
+
+class ReadingSaveStatusIdle implements ReadingSaveStatus {
+  const ReadingSaveStatusIdle();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ReadingSaveStatusIdle);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ReadingSaveStatus.idle()';
+}
+
+
+}
+
+
+
 
 /// @nodoc
 
