@@ -25,14 +25,19 @@ void main() {
   group('DebugOverrideCubit', () {
     late StubStrapDataSource inner;
     late DebugOverrideSettings settings;
+    late int timesFreed;
 
     setUp(() {
       inner = StubStrapDataSource();
       settings = DebugOverrideSettings();
+      timesFreed = 0;
       settings.wrap(inner).samples.listen((_) {});
     });
 
-    DebugOverrideCubit build() => DebugOverrideCubit(settings: settings);
+    DebugOverrideCubit build() => DebugOverrideCubit(
+      settings: settings,
+      onDiskSpaceFreed: () => timesFreed++,
+    );
 
     void emitMeasured(SkinContact skinContact) => inner.emit(
       HeartRateSample.measured(
@@ -220,6 +225,24 @@ void main() {
         expect: () => [const DebugOverrideState.hidden()],
         verify: (_) => expect(settings.diskSpace, DiskSpaceOverride.none),
       );
+
+      test('says space was freed only when it stops being full, by the '
+          'button or by hiding the buttons', () {
+        final cubit = build()
+          ..toggleVisibility()
+          ..cycleCondition()
+          ..cycleDiskSpace()
+          ..cycleCondition();
+        expect(timesFreed, 0);
+
+        cubit.cycleDiskSpace();
+        expect(timesFreed, 1);
+
+        cubit
+          ..cycleDiskSpace()
+          ..toggleVisibility();
+        expect(timesFreed, 2);
+      });
 
       blocTest<DebugOverrideCubit, DebugOverrideState>(
         'does nothing while hidden',

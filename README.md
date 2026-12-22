@@ -409,9 +409,10 @@ data or a real strap:
    real 10-second threshold.
 5. **Disk space override: None / Full** fakes a full disk: readings keep
    showing, but none are saved, and the storage banner says so. Back to
-   **None**, the next try saves the readings waiting in memory. It fakes
-   the disk above the real database, so no real readings are deleted to
-   make room.
+   **None**, the readings waiting in memory are saved at once, or 5 seconds
+   after the last try, as when you come back to the app after freeing space.
+   It fakes the disk above the real database, so no real readings are
+   deleted to make room.
 6. Long-press the title again to hide the buttons and turn the reading and
    disk space overrides off. Demo data, if on, stays on until switched
    back.

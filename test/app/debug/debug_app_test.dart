@@ -219,6 +219,47 @@ void main() {
       await tester.pump(const Duration(seconds: 11));
     });
 
+    testWidgets('a dismissed storage banner comes back when the disk is faked '
+        'as full again, even soon after', (tester) async {
+      await pumpDebugApp(tester);
+      await pickStrap(tester);
+      await showOverride(tester);
+      Future<void> samplesFor(int seconds) async {
+        for (var second = 0; second < seconds; second++) {
+          strap.emit(
+            HeartRateSample.measured(
+              beatsPerMinute: beatsPerMinuteOf(72),
+              timestamp: clock.now(),
+              skinContact: SkinContact.detected,
+            ),
+          );
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump();
+        }
+      }
+
+      await tester.tap(find.text('Disk space override: None'));
+      // Fails at once and 5 seconds later, so the next try on its own is 10
+      // seconds after that.
+      await samplesFor(12);
+      await tester.tap(find.text('Dismiss'));
+      await samplesFor(1);
+      expect(find.byType(MaterialBanner), findsNothing);
+
+      await tester.tap(find.text('Disk space override: Full'));
+      await samplesFor(1);
+      expect(store.readings, isNotEmpty);
+
+      await tester.tap(find.text('Disk space override: None'));
+      await samplesFor(1);
+      expect(find.byType(MaterialBanner), findsOneWidget);
+
+      // Saves what's waiting and lets the reading go stale, so no timer
+      // outlives the test.
+      await tester.tap(find.text('Disk space override: Full'));
+      await tester.pump(const Duration(seconds: 11));
+    });
+
     testWidgets('opens the reading store once, with a demo marker that marks '
         'nothing on real data', (tester) async {
       await pumpDebugApp(tester);

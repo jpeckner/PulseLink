@@ -91,8 +91,9 @@ and reopening it.
 - [ ] **Disk space override:** tap **Disk space override: None** to make it
   **Full**. A banner says phone storage is full, with the time readings
   stopped being saved, while the heart rate keeps updating below it.
-  **Dismiss** hides it. Tap the button back to **None**, then **Retry now**
-  if the banner is showing: within 5 seconds the banner goes.
+  Tap the button back to **None**: within 5 seconds the banner goes. Tap it
+  to **Full** again, **Dismiss** the banner, tap to **None**, wait 5
+  seconds, then tap back to **Full**: the banner comes back.
 
 ## Milestone 4: Real BLE on Android
 

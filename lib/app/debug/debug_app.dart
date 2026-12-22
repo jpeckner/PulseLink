@@ -58,7 +58,10 @@ Widget debugApp(
   final recorder = savingRecorder(store, platform.tracker);
   final source = recordingSource(recorder, wrap: overrides.wrap);
   final storageWarning = startedStorageWarning(recorder);
-  final overrideCubit = DebugOverrideCubit(settings: overrides);
+  final overrideCubit = DebugOverrideCubit(
+    settings: overrides,
+    onDiskSpaceFreed: recorder.saveNow,
+  );
   // Before starting the source; see releaseApp.
   final batteryCubit = StrapBatteryCubit(source: source);
   final cubit = startedCubit(source);

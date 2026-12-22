@@ -10,9 +10,14 @@ import 'package:pulselink/data/debug_override_strap_data_source.dart';
 /// Debug and profile builds only. Shows and hides the override buttons, and
 /// keeps the override settings in step with them.
 class DebugOverrideCubit extends Cubit<DebugOverrideState> {
-  new({required this._settings}) : super(const DebugOverrideState.hidden());
+  /// `onDiskSpaceFreed` is called when the disk stops being faked as full,
+  /// to try saving at once. On a real phone, coming back to the app after
+  /// freeing space does that.
+  new({required this._settings, required this._onDiskSpaceFreed})
+    : super(const DebugOverrideState.hidden());
 
   final DebugOverrideSettings _settings;
+  final void Function() _onDiskSpaceFreed;
 
   /// Shows the buttons, or hides them and turns the override off.
   void toggleVisibility() => _apply(switch (state) {
@@ -86,6 +91,7 @@ class DebugOverrideCubit extends Cubit<DebugOverrideState> {
     if (isClosed) {
       return;
     }
+    final wasFull = _isFull(_settings.diskSpace);
     // The override is always derived from the state, never set apart
     // from it, so hiding the buttons can't leave an override running.
     _settings
@@ -98,5 +104,13 @@ class DebugOverrideCubit extends Cubit<DebugOverrideState> {
         DebugOverrideShown(:final diskSpace) => diskSpace,
       };
     emit(next);
+    if (wasFull && !_isFull(_settings.diskSpace)) {
+      _onDiskSpaceFreed();
+    }
   }
+
+  static bool _isFull(DiskSpaceOverride diskSpace) => switch (diskSpace) {
+    DiskSpaceOverride.none => false,
+    DiskSpaceOverride.full => true,
+  };
 }

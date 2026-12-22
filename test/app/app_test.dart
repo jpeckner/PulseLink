@@ -116,7 +116,10 @@ void main() {
         recorder: recorderFor(store),
         wrap: overrides.wrap,
       );
-      final overrideCubit = DebugOverrideCubit(settings: overrides);
+      final overrideCubit = DebugOverrideCubit(
+        settings: overrides,
+        onDiskSpaceFreed: () {},
+      );
       final cubit = LiveHeartRateCubit(source: recording);
       final batteryCubit = StrapBatteryCubit(source: recording);
       unawaited(cubit.start());

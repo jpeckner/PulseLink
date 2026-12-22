@@ -23,7 +23,7 @@ void main() {
 
     setUp(() {
       settings = DebugOverrideSettings();
-      cubit = DebugOverrideCubit(settings: settings);
+      cubit = DebugOverrideCubit(settings: settings, onDiskSpaceFreed: () {});
       toggles = 0;
     });
 
