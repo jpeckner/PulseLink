@@ -189,15 +189,17 @@ Feature branches, in order, each merged into `epic/Milestone9_SessionsAndHistory
 8. `feat/Milestone9_Recording`: storing every reading and connection event, from `SwitchableStrapDataSource`.
 9. `feat/Milestone9_SaveBuffer`: the save queue: what can't be stored waits in memory, and storing is tried again, one save at a time and never within 5 seconds of a failure.
 10. `feat/Milestone9_RecorderStates`: no change the user sees: `ReadingRecorder`'s queue becomes `UnsavedQueue`, and its saving and retrying a sealed set of states, so it can't stop trying. A store that throws is tried again like one that fails.
-11. `feat/Milestone9_SaveWarning`: a dismissible banner that doesn't block the app, saying when readings aren't being saved (storage full, or another failure) or some were dropped, with Retry now. A dismissed warning comes back when it gets worse, clears and returns, or goes on (after an hour, and as the queue nears its limit). Debug builds' Disk space override button fakes a full disk (None and Full), without deleting real readings.
-12. `feat/Milestone9_LowStorage`: the banner also warns when the phone is nearly full, under 500 MB free, clearing above 750 MB, from a platform call (iOS's `volumeAvailableCapacityForImportantUsage`, Android's `StatFs`), and the Disk space override button gains Close to full.
-13. `feat/Milestone9_WatchStorage`: the watch keeps showing the heart rate, with a small "Not saving" line while the phone can't save readings.
-14. `feat/Milestone9_Navigation`: `go_router`, with Live and History tabs.
-15. `feat/Milestone9_ReadingsChart`: the History tab's chart of every stored reading, read back from the database, with the per-minute query for long ranges.
-16. `feat/Milestone9_Sessions`: starting and stopping a session, the recording indicator, and keeping the screen on.
-17. `feat/Milestone9_History`: the history list, and session detail with its stats and the same chart over the session's range.
-18. `feat/Milestone9_WatchControls`: the watch's start and stop buttons, a new message `kind` answered by the phone, and the watch start/stop diagram in `docs/architecture.md`.
-19. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, readings shown but not saved, the save queue lost on a crash, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
+11. `feat/Milestone9_SaveLimit`: no change the user sees: `ReadingRecorder`'s status says how close the readings waiting are to the most it keeps (far off, near or reached), in place of whether any were dropped.
+12. `feat/Milestone9_SaveWarning`: a dismissible banner that doesn't block the app, saying when readings aren't being saved (storage full, or another failure) or some were dropped, with Retry now. A dismissed warning comes back when it gets worse, clears and returns, or goes on (after an hour, and as the queue nears its limit).
+13. `feat/Milestone9_DiskSpaceOverride`: debug builds' Disk space override button fakes a full disk (None and Full), without deleting real readings.
+14. `feat/Milestone9_LowStorage`: the banner also warns when the phone is nearly full, under 500 MB free, clearing above 750 MB, from a platform call (iOS's `volumeAvailableCapacityForImportantUsage`, Android's `StatFs`), and the Disk space override button gains Close to full.
+15. `feat/Milestone9_WatchStorage`: the watch keeps showing the heart rate, with a small "Not saving" line while the phone can't save readings.
+16. `feat/Milestone9_Navigation`: `go_router`, with Live and History tabs.
+17. `feat/Milestone9_ReadingsChart`: the History tab's chart of every stored reading, read back from the database, with the per-minute query for long ranges.
+18. `feat/Milestone9_Sessions`: starting and stopping a session, the recording indicator, and keeping the screen on.
+19. `feat/Milestone9_History`: the history list, and session detail with its stats and the same chart over the session's range.
+20. `feat/Milestone9_WatchControls`: the watch's start and stop buttons, a new message `kind` answered by the phone, and the watch start/stop diagram in `docs/architecture.md`.
+21. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, readings shown but not saved, the save queue lost on a crash, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
 
 Navigation plan (Milestone 9):
 

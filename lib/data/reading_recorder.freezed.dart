@@ -123,12 +123,12 @@ return behind(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  idle,TResult Function()?  saving,TResult Function( ReadingStorageProblem problem,  DateTime since,  bool droppedSome)?  behind,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  idle,TResult Function()?  saving,TResult Function( ReadingStorageProblem problem,  DateTime since,  UnsavedLimit limit)?  behind,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case ReadingSaveStatusIdle() when idle != null:
 return idle();case ReadingSaveStatusSaving() when saving != null:
 return saving();case ReadingSaveStatusBehind() when behind != null:
-return behind(_that.problem,_that.since,_that.droppedSome);case _:
+return behind(_that.problem,_that.since,_that.limit);case _:
   return orElse();
 
 }
@@ -146,12 +146,12 @@ return behind(_that.problem,_that.since,_that.droppedSome);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  idle,required TResult Function()  saving,required TResult Function( ReadingStorageProblem problem,  DateTime since,  bool droppedSome)  behind,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  idle,required TResult Function()  saving,required TResult Function( ReadingStorageProblem problem,  DateTime since,  UnsavedLimit limit)  behind,}) {final _that = this;
 switch (_that) {
 case ReadingSaveStatusIdle():
 return idle();case ReadingSaveStatusSaving():
 return saving();case ReadingSaveStatusBehind():
-return behind(_that.problem,_that.since,_that.droppedSome);}
+return behind(_that.problem,_that.since,_that.limit);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -165,12 +165,12 @@ return behind(_that.problem,_that.since,_that.droppedSome);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  idle,TResult? Function()?  saving,TResult? Function( ReadingStorageProblem problem,  DateTime since,  bool droppedSome)?  behind,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  idle,TResult? Function()?  saving,TResult? Function( ReadingStorageProblem problem,  DateTime since,  UnsavedLimit limit)?  behind,}) {final _that = this;
 switch (_that) {
 case ReadingSaveStatusIdle() when idle != null:
 return idle();case ReadingSaveStatusSaving() when saving != null:
 return saving();case ReadingSaveStatusBehind() when behind != null:
-return behind(_that.problem,_that.since,_that.droppedSome);case _:
+return behind(_that.problem,_that.since,_that.limit);case _:
   return null;
 
 }
@@ -246,12 +246,12 @@ String toString() {
 
 
 class ReadingSaveStatusBehind implements ReadingSaveStatus {
-  const ReadingSaveStatusBehind({required this.problem, required this.since, required this.droppedSome});
+  const ReadingSaveStatusBehind({required this.problem, required this.since, required this.limit});
   
 
  final  ReadingStorageProblem problem;
  final  DateTime since;
- final  bool droppedSome;
+ final  UnsavedLimit limit;
 
 /// Create a copy of ReadingSaveStatus
 /// with the given fields replaced by the non-null parameter values.
@@ -263,18 +263,18 @@ $ReadingSaveStatusBehindCopyWith<ReadingSaveStatusBehind> get copyWith => _$Read
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is ReadingSaveStatusBehind&&(identical(other.problem, problem) || other.problem == problem)&&(identical(other.since, since) || other.since == since)&&(identical(other.droppedSome, droppedSome) || other.droppedSome == droppedSome));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ReadingSaveStatusBehind&&(identical(other.problem, problem) || other.problem == problem)&&(identical(other.since, since) || other.since == since)&&(identical(other.limit, limit) || other.limit == limit));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,problem,since,droppedSome);
+    return Object.hash(runtimeType,problem,since,limit);
 }
 
 @override
 String toString() {
-    return 'ReadingSaveStatus.behind(problem: $problem, since: $since, droppedSome: $droppedSome)';
+    return 'ReadingSaveStatus.behind(problem: $problem, since: $since, limit: $limit)';
 }
 
 
@@ -285,7 +285,7 @@ abstract mixin class $ReadingSaveStatusBehindCopyWith<$Res> implements $ReadingS
   factory $ReadingSaveStatusBehindCopyWith(ReadingSaveStatusBehind value, $Res Function(ReadingSaveStatusBehind) _then) = _$ReadingSaveStatusBehindCopyWithImpl;
 @useResult
 $Res call({
- ReadingStorageProblem problem, DateTime since, bool droppedSome
+ ReadingStorageProblem problem, DateTime since, UnsavedLimit limit
 });
 
 
@@ -302,12 +302,12 @@ class _$ReadingSaveStatusBehindCopyWithImpl<$Res>
 
 /// Create a copy of ReadingSaveStatus
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? problem = null,Object? since = null,Object? droppedSome = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? problem = null,Object? since = null,Object? limit = null,}) {
   return _then(ReadingSaveStatusBehind(
 problem: null == problem ? _self.problem : problem // ignore: cast_nullable_to_non_nullable
 as ReadingStorageProblem,since: null == since ? _self.since : since // ignore: cast_nullable_to_non_nullable
-as DateTime,droppedSome: null == droppedSome ? _self.droppedSome : droppedSome // ignore: cast_nullable_to_non_nullable
-as bool,
+as DateTime,limit: null == limit ? _self.limit : limit // ignore: cast_nullable_to_non_nullable
+as UnsavedLimit,
   ));
 }
 

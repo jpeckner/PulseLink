@@ -96,6 +96,27 @@ void main() {
     expect(queue.startBatch()?.writes, [writes[0], writes[1], writes[4]]);
   });
 
+  test('says how close it is to the limit: near at seven eighths, and '
+      'reached once some are dropped, until a batch is stored', () {
+    final queue = queueWith(batchSize: 8, maxUnsaved: 8);
+    final limits = [for (final write in _writes(9)) (queue..add(write)).limit];
+    expect(limits, [
+      ...List.filled(6, UnsavedLimit.farOff),
+      ...List.filled(2, UnsavedLimit.near),
+      UnsavedLimit.reached,
+    ]);
+
+    queue
+      ..startBatch()
+      ..batchFailed();
+    expect(queue.limit, UnsavedLimit.reached);
+
+    queue
+      ..startBatch()
+      ..batchStored();
+    expect(queue.limit, UnsavedLimit.farOff);
+  });
+
   test('says some were dropped until a batch is stored', () {
     final queue = queueWith(maxUnsaved: 1);
     _writes(2).forEach(queue.add);

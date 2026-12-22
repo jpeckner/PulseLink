@@ -7,6 +7,20 @@ import 'dart:math';
 import 'package:clock/clock.dart';
 import 'package:pulselink/data/reading_store.dart';
 
+/// How close what's waiting to be stored is to the most [UnsavedQueue]
+/// keeps.
+enum UnsavedLimit {
+  /// Well under it.
+  farOff,
+
+  /// Seven eighths of the way there, about half an hour from it at one
+  /// reading a second: soon the oldest will be dropped.
+  near,
+
+  /// At it: the oldest are being dropped, to keep memory in bounds.
+  reached,
+}
+
 /// What `ReadingRecorder` has yet to store, oldest first, in memory.
 ///
 /// Only one batch is stored at a time: [startBatch] gives it, then
@@ -32,6 +46,17 @@ class UnsavedQueue {
 
   /// Whether any were dropped since a batch was last stored.
   bool get droppedSome => _droppedSome;
+
+  /// How close what's waiting is to the most kept. Once reached, it stays
+  /// reached until a batch is stored, since what was dropped is gone.
+  UnsavedLimit get limit {
+    if (_droppedSome) {
+      return UnsavedLimit.reached;
+    }
+    return _unsaved.length >= _maxUnsaved * 7 ~/ 8
+        ? UnsavedLimit.near
+        : UnsavedLimit.farOff;
+  }
 
   /// Adds [write], which arrived now.
   void add(PendingWrite write) {
