@@ -39,31 +39,16 @@ sealed class ReadingSaveStatus with _$ReadingSaveStatus {
   }) = ReadingSaveStatusBehind;
 }
 
-/// Stores each sample, and when samples start and stop arriving.
-/// `SwitchableStrapDataSource` hands it every sample from the current
-/// source. Nothing waits for it: the app shows samples as they arrive, and
-/// [statuses] says when they aren't being stored.
-///
-/// Everything waits in memory, in order, until it's stored. One save runs at
-/// a time, storing up to [batchSize] at once, so a backlog clears quickly.
-/// When storing fails, it waits before trying again: [minRetryGap] at
-/// first, doubling to at most [maxRetryGap], and never less than
-/// [minRetryGap] after a failure, whatever asks for it. New samples don't
-/// ask while it's behind, so a broken store isn't tried once a second. At
-/// most [maxUnsaved] wait: past that, the oldest are dropped.
-///
-/// It never says where a sample came from: in debug and profile builds, the
-/// store notes demo data as each is handed over.
-class ReadingRecorder {
-  /// Each change in how storing goes is noted to `tracker`.
-  new({
-    required this._store,
-    required this._tracker,
+/// How much [ReadingRecorder] stores and keeps at once, and how long it waits
+/// to try again.
+class ReadingRecorderParams {
+  /// The defaults are what the app uses.
+  const new({
     this.batchSize = 100,
     this.maxUnsaved = 14400,
     this.minRetryGap = const Duration(seconds: 5),
     this.maxRetryGap = const Duration(minutes: 1),
-  }) : _unsaved = UnsavedQueue(batchSize: batchSize, maxUnsaved: maxUnsaved);
+  });
 
   /// The most stored at once.
   final int batchSize;
@@ -78,6 +63,37 @@ class ReadingRecorder {
 
   /// The longest wait between tries while storing keeps failing.
   final Duration maxRetryGap;
+}
+
+/// Stores each sample, and when samples start and stop arriving.
+/// `SwitchableStrapDataSource` hands it every sample from the current
+/// source. Nothing waits for it: the app shows samples as they arrive, and
+/// [statuses] says when they aren't being stored.
+///
+/// Everything waits in memory, in order, until it's stored. One save runs at
+/// a time, storing a batch at once, so a backlog clears quickly. When storing
+/// fails, it waits before trying again: the shortest wait at first, doubling
+/// to at most the longest, and never less than the shortest after a failure,
+/// whatever asks for it. New samples don't ask while it's behind, so a broken
+/// store isn't tried once a second. Only so many wait: past that, the oldest
+/// are dropped. [ReadingRecorderParams] sets each of these.
+///
+/// It never says where a sample came from: in debug and profile builds, the
+/// store notes demo data as each is handed over.
+class ReadingRecorder {
+  /// Each change in how storing goes is noted to `tracker`.
+  new({
+    required this._store,
+    required this._tracker,
+    this.params = const ReadingRecorderParams(),
+  }) : _unsaved = UnsavedQueue(
+         batchSize: params.batchSize,
+         maxUnsaved: params.maxUnsaved,
+       );
+
+  /// How much is stored and kept at once, and how long it waits to try
+  /// again.
+  final ReadingRecorderParams params;
 
   final ReadingStore _store;
   final TrackerService _tracker;
@@ -131,7 +147,8 @@ class ReadingRecorder {
 
   /// Tries to store what's waiting now, such as when the user asks, or the
   /// app comes back to the foreground or is about to leave it. Within
-  /// [minRetryGap] of a failure, tries once that's passed instead.
+  /// [ReadingRecorderParams.minRetryGap] of a failure, tries once that's
+  /// passed instead.
   void saveNow() {
     switch (_state) {
       case _Idle():
@@ -195,7 +212,8 @@ class ReadingRecorder {
     _unsaved.add(write);
     if (_unsaved.droppedSome && !hadDropped) {
       _tracker.logInfo(
-        'Readings: dropping the oldest unsaved, over $maxUnsaved waiting',
+        'Readings: dropping the oldest unsaved, '
+        'over ${params.maxUnsaved} waiting',
         name: 'readings',
       );
     }
@@ -286,31 +304,32 @@ class ReadingRecorder {
           since: behind?.since ?? batch.oldestArrivedAt,
           retryGap: _gapAfter(behind),
         ),
-        timer: Timer(minRetryGap, _coolDownEnded),
+        timer: Timer(params.minRetryGap, _coolDownEnded),
         saveAsked: false,
       ),
     );
   }
 
   /// How long to wait after a failure that follows [behind]: twice as long
-  /// as the last time, up to [maxRetryGap].
+  /// as the last time, up to [ReadingRecorderParams.maxRetryGap].
   Duration _gapAfter(_Behind? behind) => switch (behind) {
-    null => minRetryGap,
+    null => params.minRetryGap,
     // dart:math's min takes numbers, not Durations.
     _Behind(:final retryGap) => Duration(
       microseconds: min(
-        maxRetryGap.inMicroseconds,
+        params.maxRetryGap.inMicroseconds,
         retryGap.inMicroseconds * 2,
       ),
     ),
   };
 
-  /// [minRetryGap] has passed since a failure: tries again if something
-  /// asked to meanwhile, or it's time to anyway, or else waits until it is.
+  /// [ReadingRecorderParams.minRetryGap] has passed since a failure: tries
+  /// again if something asked to meanwhile, or it's time to anyway, or else
+  /// waits until it is.
   void _coolDownEnded() {
     switch (_state) {
       case _CoolingDown(:final behind, :final saveAsked):
-        final left = behind.retryGap - minRetryGap;
+        final left = behind.retryGap - params.minRetryGap;
         if (saveAsked || left <= Duration.zero) {
           _save(behind: behind);
         } else {
@@ -397,8 +416,8 @@ final class _Saving extends _SaveState {
   final _Behind? behind;
 }
 
-/// Storing failed less than [ReadingRecorder.minRetryGap] ago, so nothing is
-/// tried, whatever asks.
+/// Storing failed less than [ReadingRecorderParams.minRetryGap] ago, so
+/// nothing is tried, whatever asks.
 final class _CoolingDown extends _SaveState {
   const new({
     required this.behind,

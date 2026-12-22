@@ -76,8 +76,10 @@ void main() {
       ReadingRecorder(
         store: store,
         tracker: tracker,
-        maxUnsaved: maxUnsaved,
-        batchSize: batchSize,
+        params: ReadingRecorderParams(
+          maxUnsaved: maxUnsaved,
+          batchSize: batchSize,
+        ),
       );
 
   /// Runs [body] in fake time, with the clock starting at [_now].
