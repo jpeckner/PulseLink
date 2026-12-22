@@ -62,16 +62,16 @@ void main() {
       expect(
         find.descendant(
           of: buttons.first,
-          matching: find.text('Data: Real strap'),
+          matching: find.text('Data source: Real strap'),
         ),
         findsOneWidget,
       );
 
-      await tester.tap(find.text('Data: Real strap'));
+      await tester.tap(find.text('Data source: Real strap'));
       expect(toggles, 1);
 
       await pumpButtons(tester, heartRateSource: HeartRateSource.demo);
-      expect(find.text('Data: Demo'), findsOneWidget);
+      expect(find.text('Data source: Demo'), findsOneWidget);
     });
 
     testWidgets('are hidden until revealed', (tester) async {

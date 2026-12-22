@@ -87,8 +87,8 @@ class DebugOverrideButtons extends StatelessWidget {
       };
 
   static String _dataLabel(HeartRateSource source) => switch (source) {
-    HeartRateSource.strap => 'Data: Real strap',
-    HeartRateSource.demo => 'Data: Demo',
+    HeartRateSource.strap => 'Data source: Real strap',
+    HeartRateSource.demo => 'Data source: Demo',
   };
 
   static String _detectionLabel(SkinContactDetection detection) =>

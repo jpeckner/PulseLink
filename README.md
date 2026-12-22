@@ -393,8 +393,8 @@ data or a real strap:
 1. Long-press the **PulseLink** title. Four buttons appear above the
    disclaimer. They start out matching what's on screen, so revealing them
    doesn't change anything.
-2. **Data: Real strap / Demo** switches between real data and demo data. The
-   app always starts on real data. Switching to demo data drops any strap;
+2. **Data source: Real strap / Demo** switches between real data and demo data.
+   The app always starts on real data. Switching to demo data drops any strap;
    switching back shows "No strap connected", and **Find strap** picks one.
 3. **Skin-contact detection: supported / not supported** switches between a
    strap that can detect skin contact and one that can't.

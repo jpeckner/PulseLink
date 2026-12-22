@@ -138,7 +138,7 @@ void main() {
       expect(
         find.descendant(
           of: buttons.first,
-          matching: find.text('Data: Real strap'),
+          matching: find.text('Data source: Real strap'),
         ),
         findsOneWidget,
       );
@@ -152,14 +152,14 @@ void main() {
       await pumpDebugApp(tester);
       await showOverride(tester);
 
-      await tester.tap(find.text('Data: Real strap'));
+      await tester.tap(find.text('Data source: Real strap'));
       await tester.pump();
       // The demo source sends a reading a second.
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Demo'), findsOneWidget);
       expect(find.text(english.noStrapTitle), findsNothing);
       expect(find.text(english.beatsPerMinuteUnit), findsOneWidget);
-      expect(find.text('Data: Demo'), findsOneWidget);
+      expect(find.text('Data source: Demo'), findsOneWidget);
       expect(demoWatch.shown, [HeartRateSource.demo]);
       // What's stored now is marked as demo data.
       expect(markers.single?.forReading(), isNotNull);
@@ -169,11 +169,11 @@ void main() {
 
       // Back to real data: no strap, as at launch. Disposing the demo
       // source stops its timer.
-      await tester.tap(find.text('Data: Demo'));
+      await tester.tap(find.text('Data source: Demo'));
       await settleSwitch(tester);
       expect(find.text(english.noStrapTitle), findsOneWidget);
       expect(find.text('Demo'), findsNothing);
-      expect(find.text('Data: Real strap'), findsOneWidget);
+      expect(find.text('Data source: Real strap'), findsOneWidget);
       expect(watch.contexts.last.status, const WatchHeartRateStatus.noStrap());
       expect(demoWatch.shown, [HeartRateSource.demo, HeartRateSource.strap]);
       expect(markers.single?.forReading(), isNull);
@@ -271,7 +271,7 @@ void main() {
     testWidgets('picking a strap replaces demo data', (tester) async {
       await pumpDebugApp(tester);
       await showOverride(tester);
-      await tester.tap(find.text('Data: Real strap'));
+      await tester.tap(find.text('Data source: Real strap'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Demo'), findsOneWidget);
@@ -292,7 +292,7 @@ void main() {
       );
       await settleSwitch(tester);
       expect(find.text('72'), findsOneWidget);
-      expect(find.text('Data: Real strap'), findsOneWidget);
+      expect(find.text('Data source: Real strap'), findsOneWidget);
       expect(demoWatch.shown, [HeartRateSource.demo, HeartRateSource.strap]);
 
       // Lets the reading go stale, so no timer outlives the test.

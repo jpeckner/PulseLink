@@ -29,10 +29,10 @@ and reopening it.
 
 - [ ] **Launch:** the app opens on real data: "No strap connected", with a
   **Find strap** button.
-- [ ] **Demo data:** long-press the title, then tap **Data: Real strap**,
+- [ ] **Demo data:** long-press the title, then tap **Data source: Real strap**,
   the first of four buttons. The screen shows a "Demo" badge, a moving bpm,
   the update time, and an 80% battery in the app bar, and the button reads
-  **Data: Demo**. Tap it again: back to "No strap connected".
+  **Data source: Demo**. Tap it again: back to "No strap connected".
 
 ### Finding a strap
 
@@ -163,7 +163,8 @@ the check says so.
   from Xcode. Each build's watch app talks only to the phone app of the
   same build (debug, profile or release).
 - Demo data is enough for every check except the last section: switch to
-  it on the phone first (long-press the title, then **Data: Real strap**).
+  it on the phone first (long-press the title, then
+  **Data source: Real strap**).
 
 ### Live data
 
