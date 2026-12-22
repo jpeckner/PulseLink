@@ -159,7 +159,9 @@ void main() {
           ReadingStoreResult.failed,
         ]);
       strap = StubStrapDataSource();
-      final source = recordingSource(store, RecordingTrackerService());
+      final source = recordingSource(
+        savingRecorder(store, RecordingTrackerService()),
+      );
       addTearDown(source.dispose);
       await source.switchTo(strap);
       strap.emit(

@@ -165,6 +165,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openSettings => 'Open Settings';
 
   @override
+  String storageFullBanner(DateTime time) {
+    final intl.DateFormat timeDateFormat = intl.DateFormat.jm(localeName);
+    final String timeString = timeDateFormat.format(time);
+
+    return 'Phone storage is full, so readings since $timeString aren\'t saved yet. Please free up space; PulseLink will keep trying.';
+  }
+
+  @override
+  String storageFailedBanner(DateTime time) {
+    final intl.DateFormat timeDateFormat = intl.DateFormat.jm(localeName);
+    final String timeString = timeDateFormat.format(time);
+
+    return 'Readings since $timeString can\'t be saved right now. PulseLink will keep trying.';
+  }
+
+  @override
+  String get unsavedLimitNear =>
+      'If this goes on, the earliest unsaved readings will soon be lost.';
+
+  @override
+  String get unsavedLimitReached =>
+      'Some of the earliest unsaved readings couldn\'t be kept.';
+
+  @override
+  String get retryNowButton => 'Retry now';
+
+  @override
+  String get dismissButton => 'Dismiss';
+
+  @override
   String get tryAgain => 'Try again';
 
   @override

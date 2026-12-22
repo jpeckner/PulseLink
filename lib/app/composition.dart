@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/app.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
 import 'package:pulselink/blocs/live_heart_rate/strap_selection.dart';
+import 'package:pulselink/blocs/storage_warning/storage_warning_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/blocs/watch_sync/watch_sync.dart';
 import 'package:pulselink/data/app_settings.dart';
@@ -73,7 +74,9 @@ Widget releaseApp(AppPlatform platform) {
   // way to mark any as demo data.
   final store = platform.openReadingStore();
   deleteOldReadings(store, platform.tracker);
-  final source = recordingSource(store, platform.tracker);
+  final recorder = savingRecorder(store, platform.tracker);
+  final source = recordingSource(recorder);
+  final storageWarning = startedStorageWarning(recorder);
   // Created before starting the source, which reports its battery level as
   // it starts; a broadcast stream doesn't replay it to later listeners.
   final batteryCubit = StrapBatteryCubit(source: source);
@@ -87,6 +90,7 @@ Widget releaseApp(AppPlatform platform) {
   return PulseLinkApp(
     liveHeartRateCubit: cubit,
     strapBatteryCubit: batteryCubit,
+    storageWarningCubit: storageWarning,
     strapScanner: platform.strapScanner,
     appSettings: platform.appSettings,
     // Not awaited: the screen shows how connecting goes through the cubit's
@@ -98,23 +102,31 @@ Widget releaseApp(AppPlatform platform) {
   );
 }
 
-/// No source yet, storing every sample from the sources it switches to in
-/// [store], and noting how storing goes to [tracker]. [wrap], if given,
-/// wraps each of those sources first. It lives as long as the app.
+/// Stores samples in [store], noting how storing goes to [tracker]. It lives
+/// as long as the app.
 ///
 /// What can't be stored waits in memory. Storing it is tried again as the
 /// app leaves the foreground, while it still can, and as it comes back,
 /// after a fix such as freeing space.
-SwitchableStrapDataSource recordingSource(
-  ReadingStore store,
-  TrackerService tracker, {
-  StrapDataSource Function(StrapDataSource source)? wrap,
-}) {
+ReadingRecorder savingRecorder(ReadingStore store, TrackerService tracker) {
   final recorder = ReadingRecorder(store: store, tracker: tracker);
   // Never disposed: like the recorder, it lives as long as the app.
   AppLifecycleListener(onHide: recorder.saveNow, onResume: recorder.saveNow);
-  return SwitchableStrapDataSource.empty(recorder: recorder, wrap: wrap);
+  return recorder;
 }
+
+/// No source yet, storing every sample from the sources it switches to
+/// through [recorder]. [wrap], if given, wraps each of those sources first.
+/// It lives as long as the app.
+SwitchableStrapDataSource recordingSource(
+  ReadingRecorder recorder, {
+  StrapDataSource Function(StrapDataSource source)? wrap,
+}) => SwitchableStrapDataSource.empty(recorder: recorder, wrap: wrap);
+
+/// What the storage banner says, following [recorder]. Never closed: like
+/// the recorder, it lives as long as the app.
+StorageWarningCubit startedStorageWarning(ReadingRecorder recorder) =>
+    StorageWarningCubit(recorder: recorder)..start();
 
 /// A cubit for [source], started. These live as long as the app.
 LiveHeartRateCubit startedCubit(StrapDataSource source) {
