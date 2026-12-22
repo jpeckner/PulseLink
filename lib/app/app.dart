@@ -4,6 +4,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
+import 'package:pulselink/blocs/storage_warning/storage_warning_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/data/app_settings.dart';
 import 'package:pulselink/data/strap_scanner.dart';
@@ -11,6 +12,7 @@ import 'package:pulselink/domain/app_version.dart';
 import 'package:pulselink/domain/discovered_strap.dart';
 import 'package:pulselink/l10n/l10n.dart';
 import 'package:pulselink/ui/live/live_heart_rate_screen.dart';
+import 'package:pulselink/ui/live/storage_warning_banner.dart';
 import 'package:pulselink/ui/picker/strap_picker_screen.dart';
 
 /// Root widget. Owns theming and passes dependencies to screens through their
@@ -19,6 +21,7 @@ class PulseLinkApp extends StatelessWidget {
   const new({
     required this.liveHeartRateCubit,
     required this.strapBatteryCubit,
+    required this.storageWarningCubit,
     required this.strapScanner,
     required this.appSettings,
     required this.onStrapSelected,
@@ -34,6 +37,10 @@ class PulseLinkApp extends StatelessWidget {
 
   /// Owned by the caller, which closes it.
   final StrapBatteryCubit strapBatteryCubit;
+
+  /// What the storage banner says. Owned by the caller, which starts and
+  /// closes it.
+  final StorageWarningCubit storageWarningCubit;
 
   /// Used by the strap picker, which scans only while it's open.
   final StrapScanner strapScanner;
@@ -72,6 +79,7 @@ class PulseLinkApp extends StatelessWidget {
             StrapPickerScreen(scanner: strapScanner, appSettings: appSettings),
         onStrapSelected: onStrapSelected,
         appVersion: appVersion,
+        storageWarning: StorageWarningBanner(cubit: storageWarningCubit),
         debugControls: debugControls,
         debugBadge: debugBadge,
         onTitleLongPress: onTitleLongPress,

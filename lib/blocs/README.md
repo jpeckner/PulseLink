@@ -8,4 +8,6 @@ each change to the Apple Watch app through `WatchBridge`, as a live message and
 as the application context.
 
 Readings are stored, and deleted once they're 30 days old, in the data layer:
-`SwitchableStrapDataSource` and `ReadingRetention`.
+`SwitchableStrapDataSource` and `ReadingRetention`. `storage_warning/` says
+when they aren't being saved, following `ReadingRecorder`, for the banner
+above the heart rate.

@@ -50,7 +50,9 @@ Widget debugApp(
   // its samples are stored, so what it fakes is stored and shown like real
   // data.
   final overrides = DebugOverrideSettings();
-  final source = recordingSource(store, platform.tracker, wrap: overrides.wrap);
+  final recorder = savingRecorder(store, platform.tracker);
+  final source = recordingSource(recorder, wrap: overrides.wrap);
+  final storageWarning = startedStorageWarning(recorder);
   final overrideCubit = DebugOverrideCubit(settings: overrides);
   // Before starting the source; see releaseApp.
   final batteryCubit = StrapBatteryCubit(source: source);
@@ -71,6 +73,7 @@ Widget debugApp(
   return PulseLinkApp(
     liveHeartRateCubit: cubit,
     strapBatteryCubit: batteryCubit,
+    storageWarningCubit: storageWarning,
     strapScanner: platform.strapScanner,
     appSettings: platform.appSettings,
     // Not awaited; see releaseApp.
