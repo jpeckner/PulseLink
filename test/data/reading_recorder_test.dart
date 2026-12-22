@@ -163,7 +163,32 @@ void main() {
       expect(store.readings, [
         for (var bpm = 60; bpm < 67; bpm++) _reading(bpm),
       ]);
+      expect(recorder.status, const ReadingSaveStatus.idle());
+    });
+  });
+
+  test('is saving while something is being stored, and idle before and '
+      'after', () {
+    inFakeTime((async) {
+      store.gate = Completer<void>();
+      final recorder = recorderWith();
+      final statuses = <ReadingSaveStatus>[];
+      recorder.statuses.listen(statuses.add);
+      expect(recorder.status, const ReadingSaveStatus.idle());
+
+      // The event is stored first, then the sample: one save after another,
+      // without going idle between them.
+      recorder.record(_sample(70));
+      async.flushMicrotasks();
       expect(recorder.status, const ReadingSaveStatus.saving());
+
+      store.gate?.complete();
+      async.flushMicrotasks();
+      expect(store.batches, hasLength(2));
+      expect(statuses, const [
+        ReadingSaveStatus.saving(),
+        ReadingSaveStatus.idle(),
+      ]);
     });
   });
 
@@ -185,6 +210,7 @@ void main() {
         // New samples don't try again.
         expect(store.attempts, hasLength(1));
         expect(statuses, [
+          const ReadingSaveStatus.saving(),
           ReadingSaveStatus.behind(
             problem: ReadingStorageProblem.full,
             since: _now,
@@ -196,7 +222,7 @@ void main() {
         async.elapse(const Duration(seconds: 3));
 
         expect(store.readings, [_reading(70), _reading(71), _reading(72)]);
-        expect(statuses.last, const ReadingSaveStatus.saving());
+        expect(statuses.last, const ReadingSaveStatus.idle());
       });
     });
 
@@ -424,7 +450,7 @@ void main() {
         store.result = ReadingStoreResult.done;
         async.elapse(const Duration(seconds: 4));
         expect(store.readings, [_reading(70), _reading(71)]);
-        expect(recorder.status, const ReadingSaveStatus.saving());
+        expect(recorder.status, const ReadingSaveStatus.idle());
       });
 
       expect(errors, [isA<StateError>()]);
@@ -443,7 +469,7 @@ void main() {
           for (final seconds in [0, 5, 15]) Duration(seconds: seconds),
         ]);
         expect(store.readings, [_reading(70)]);
-        expect(recorder.status, const ReadingSaveStatus.saving());
+        expect(recorder.status, const ReadingSaveStatus.idle());
       });
 
       expect(errors, [isA<StateError>()]);

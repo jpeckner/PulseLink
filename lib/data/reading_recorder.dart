@@ -18,13 +18,17 @@ part 'reading_recorder.freezed.dart';
 /// Whether [ReadingRecorder] is keeping up with what arrives.
 @freezed
 sealed class ReadingSaveStatus with _$ReadingSaveStatus {
-  /// Everything is stored, or being stored now.
+  /// Everything that's arrived is stored.
+  const factory idle() = ReadingSaveStatusIdle;
+
+  /// Storing what's arrived now, and the last save didn't fail.
   const factory saving() = ReadingSaveStatusSaving;
 
   /// Storing failed, for the reason in [problem], so what arrived since
   /// [since], by the clock, is kept in memory until it can be stored. It's
-  /// lost if the app stops first. [droppedSome] is true once the oldest had
-  /// to be dropped to keep memory in bounds.
+  /// lost if the app stops first. Trying again is still this, not saving,
+  /// until a batch is stored. [droppedSome] is true once the oldest had to be
+  /// dropped to keep memory in bounds.
   ///
   /// [since] stays the same until storing works again, so it doesn't change
   /// with each reading.
@@ -89,7 +93,7 @@ class ReadingRecorder {
 
   /// The last status sent to [statuses]. Set only by [_publish], which
   /// works it out from [_state] and [_unsaved].
-  ReadingSaveStatus _status = const ReadingSaveStatus.saving();
+  ReadingSaveStatus _status = const ReadingSaveStatus.idle();
   final _statuses = StreamController<ReadingSaveStatus>.broadcast();
 
   /// The last result noted, so a result is noted only when it changes
@@ -99,8 +103,9 @@ class ReadingRecorder {
   /// Whether storing is keeping up now.
   ReadingSaveStatus get status => _status;
 
-  /// [status], each time it changes. A broadcast stream; closes on [close].
-  /// Never carries errors.
+  /// [status], each time it changes: while storing works, to saving and back
+  /// to idle for each sample, about once a second. A broadcast stream; closes
+  /// on [close]. Never carries errors.
   Stream<ReadingSaveStatus> get statuses => _statuses.stream;
 
   /// Stores [sample], and, if it's the first since none arrived, that
@@ -325,18 +330,18 @@ class ReadingRecorder {
 
   /// Sends the status now to [statuses], if it changed.
   void _publish() {
-    final behind = switch (_state) {
-      _Idle() || _Closed() => null,
-      _Saving(:final behind) => behind,
-      _CoolingDown(:final behind) || _WaitingToRetry(:final behind) => behind,
-    };
-    final status = switch (behind) {
-      null => const ReadingSaveStatus.saving(),
-      _Behind(:final problem, :final since) => ReadingSaveStatus.behind(
-        problem: problem,
-        since: since,
+    final status = switch (_state) {
+      _Idle() => const ReadingSaveStatus.idle(),
+      _Saving(behind: null) => const ReadingSaveStatus.saving(),
+      _Saving(:final behind?) ||
+      _CoolingDown(:final behind) ||
+      _WaitingToRetry(:final behind) => ReadingSaveStatus.behind(
+        problem: behind.problem,
+        since: behind.since,
         droppedSome: _unsaved.droppedSome,
       ),
+      // Stays as it was: nothing's sent once closed.
+      _Closed() => _status,
     };
     if (status == _status) {
       return;

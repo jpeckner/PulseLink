@@ -617,7 +617,8 @@ stateDiagram-v2
 - **A store that throws** counts as a failure. That's a bug, so it's also
   reported.
 - **What the app sees** (`statuses`) is worked out from the state and the
-  queue: behind from the first failure until a batch is stored.
+  queue: idle when everything is stored, saving while storing, and behind
+  from the first failure until a batch is stored, even while trying again.
 - **Closing** ends any state, and waits for a running save.
 
 ### Who decides what
