@@ -76,12 +76,12 @@ Future<void> _settle() => Future<void>.delayed(Duration.zero);
 WatchHeartRateSnapshot _snapshot({
   required WatchHeartRateStatus status,
   required HeartRateSample? latestReading,
-  bool isSaving = true,
+  ReadingsSaveStatus saveStatus = ReadingsSaveStatus.saving,
 }) => WatchHeartRateSnapshot(
   sentAt: _now,
   status: status,
   latestReading: latestReading,
-  isSaving: isSaving,
+  saveStatus: saveStatus,
 );
 
 void main() {
@@ -354,16 +354,23 @@ void main() {
 
         recorder.record(_measured);
         await _settle();
-        expect(bridge.liveSnapshots.last.isSaving, isFalse);
-        expect(bridge.contexts.last.isSaving, isFalse);
+        expect(
+          bridge.liveSnapshots.last.saveStatus,
+          ReadingsSaveStatus.notSaving,
+        );
+        expect(bridge.contexts.last.saveStatus, ReadingsSaveStatus.notSaving);
 
         store.result = ReadingStoreResult.done;
         await Future<void>.delayed(const Duration(milliseconds: 20));
 
         expect(store.readings, hasLength(1));
         expect(
-          [for (final snapshot in bridge.liveSnapshots) snapshot.isSaving],
-          [true, false, true],
+          [for (final snapshot in bridge.liveSnapshots) snapshot.saveStatus],
+          [
+            ReadingsSaveStatus.saving,
+            ReadingsSaveStatus.notSaving,
+            ReadingsSaveStatus.saving,
+          ],
         );
         await sync.close();
       });

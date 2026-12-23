@@ -21,14 +21,14 @@ private func display(
     status: HeartRateStatus,
     reading: HeartRateReading?,
     phoneUnreachableSince: Date? = nil,
-    isSaving: Bool = true
+    saveStatus: ReadingsSaveStatus = .saving
 ) -> WatchHeartRateDisplay {
     WatchHeartRateDisplay(
         snapshot: HeartRateSnapshot(
             sentAt: now,
             status: status,
             latestReading: reading,
-            isSaving: isSaving
+            saveStatus: saveStatus
         ),
         phoneUnreachableSince: phoneUnreachableSince,
         now: now
@@ -177,7 +177,7 @@ struct WatchHeartRateDisplayTests {
         let display = display(
             status: .receiving,
             reading: .measured(try bpm(value: 72), measuredAt: secondsAgo(seconds: 1)),
-            isSaving: false
+            saveStatus: .notSaving
         )
 
         #expect(display.showsNotSaving)
@@ -186,7 +186,7 @@ struct WatchHeartRateDisplayTests {
 
     @Test
     func showsNothingAboutSavingWhileThePhoneSaves() {
-        #expect(!display(status: .receiving, reading: nil, isSaving: true).showsNotSaving)
+        #expect(!display(status: .receiving, reading: nil, saveStatus: .saving).showsNotSaving)
     }
 
     @Test

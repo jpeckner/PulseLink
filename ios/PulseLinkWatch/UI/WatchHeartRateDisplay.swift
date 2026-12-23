@@ -44,7 +44,15 @@ struct WatchHeartRateDisplay: Equatable {
             // A start ahead of `now`, if the clock was set back, counts as 0.
             max(now.timeIntervalSince($0), 0) >= Self.unreachableGrace
         } ?? false
-        showsNotSaving = !(snapshot?.isSaving ?? true)
+        switch snapshot?.saveStatus {
+        case .notSaving:
+            showsNotSaving = true
+
+        case .saving,
+             nil:
+            showsNotSaving = false
+        }
+
         guard let snapshot else {
             readout = .none
             status = .noSnapshotYet

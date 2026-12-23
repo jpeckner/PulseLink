@@ -306,10 +306,10 @@ What the watch shows for each case, worked out by `WatchHeartRateDisplay`:
 
 On top of any of these: a "Demo" tag in demo mode (debug and profile builds
 only, see below), a "Not saving on iPhone" line while the phone can't save
-readings (the snapshot's `isSaving` is false; the heart rate still shows, as
-on the phone), and an "iPhone not
-reachable" banner once WatchConnectivity has reported the iPhone unreachable
-for 5 seconds in a row. It reports that for a moment whenever the app wakes,
+readings (the snapshot's `saveStatus` is `notSaving`; the heart rate still
+shows, as on the phone), and an "iPhone not reachable" banner once
+WatchConnectivity has reported the iPhone unreachable for 5 seconds in a
+row. It reports that for a moment whenever the app wakes,
 such as on raising the wrist, and the grace period keeps the banner from
 flashing. A reading stamped ahead of the watch's clock counts as 0 seconds
 old.

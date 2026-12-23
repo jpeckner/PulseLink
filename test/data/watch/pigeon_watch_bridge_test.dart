@@ -23,12 +23,12 @@ final _measuredAt = DateTime.utc(2026, 11, 14, 9, 30, 9, 500);
 WatchHeartRateSnapshot _snapshot({
   WatchHeartRateStatus status = const .receiving(),
   HeartRateSample? latestReading,
-  bool isSaving = true,
+  ReadingsSaveStatus saveStatus = ReadingsSaveStatus.saving,
 }) => WatchHeartRateSnapshot(
   sentAt: _sentAt,
   status: status,
   latestReading: latestReading,
-  isSaving: isSaving,
+  saveStatus: saveStatus,
 );
 
 /// The two calls, so each test can run against both.
@@ -51,7 +51,7 @@ void main() {
       pigeon.WatchHeartRateSnapshot(
         sentAtMillis: 0,
         status: pigeon.WatchWaiting(),
-        isSaving: true,
+        saveStatus: pigeon.WatchReadingsSaveStatus.saving,
       ),
     );
   });
@@ -91,16 +91,22 @@ void main() {
         });
 
         test('sends whether the phone is saving', () async {
-          for (final isSaving in [true, false]) {
+          for (final (saveStatus, sent) in [
+            (ReadingsSaveStatus.saving, pigeon.WatchReadingsSaveStatus.saving),
+            (
+              ReadingsSaveStatus.notSaving,
+              pigeon.WatchReadingsSaveStatus.notSaving,
+            ),
+          ]) {
             reset(api);
             when(() => api.sendLiveSnapshot(any()))
                 .thenAnswer((_) async => pigeon.WatchDeliveryOutcome.sent);
             when(() => api.updateApplicationContext(any()))
                 .thenAnswer((_) async => pigeon.WatchDeliveryOutcome.sent);
 
-            final _ = await call.on(bridge, _snapshot(isSaving: isSaving));
+            final _ = await call.on(bridge, _snapshot(saveStatus: saveStatus));
 
-            expect(sentFor(call).isSaving, isSaving);
+            expect(sentFor(call).saveStatus, sent);
           }
         });
 

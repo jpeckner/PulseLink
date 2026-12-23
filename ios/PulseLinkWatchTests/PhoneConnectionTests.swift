@@ -15,7 +15,7 @@ private func snapshot(
         sentAt: Date(timeIntervalSince1970: seconds),
         status: status,
         latestReading: nil,
-        isSaving: true
+        saveStatus: .saving
     )
 }
 

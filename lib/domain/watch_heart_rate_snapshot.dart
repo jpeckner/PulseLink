@@ -24,6 +24,18 @@ sealed class WatchHeartRateStatus with _$WatchHeartRateStatus {
   const factory failed(StrapConnectionFailure failure) = WatchHeartRateFailed;
 }
 
+/// Whether the phone is saving readings, as the watch shows it. Simpler than
+/// the recorder's own `ReadingSaveStatus`, which also says why it can't, and
+/// since when.
+enum ReadingsSaveStatus {
+  /// Readings are being saved, or there's nothing to save.
+  saving,
+
+  /// The phone can't save readings, such as when its storage is full. It
+  /// keeps them in memory, and the heart rate still shows.
+  notSaving,
+}
+
 /// What the phone tells the Apple Watch app about the heart rate it's
 /// showing. The phone sends the same snapshot as a live message and as the
 /// application context; the watch shows the newest one by [sentAt].
@@ -44,9 +56,8 @@ abstract class WatchHeartRateSnapshot with _$WatchHeartRateSnapshot {
     /// timestamp.
     required HeartRateSample? latestReading,
 
-    /// Whether the phone is saving readings. False while it can't, such as
-    /// when its storage is full: it keeps them in memory and the heart rate
-    /// still shows, but the watch says they aren't saved.
-    required bool isSaving,
+    /// Whether the phone is saving readings. The watch says so when it
+    /// isn't.
+    required ReadingsSaveStatus saveStatus,
   }) = _WatchHeartRateSnapshot;
 }

@@ -221,7 +221,7 @@ void main() {
       expect(find.text(english.storageNearlyFullBanner), findsNothing);
       expect(store.readings, hasLength(savedBefore));
       // The watch keeps the heart rate, and says it isn't saved.
-      expect(watch.contexts.last.isSaving, isFalse);
+      expect(watch.contexts.last.saveStatus, ReadingsSaveStatus.notSaving);
 
       // Back to the real disk, which has room: the next try, 5 seconds
       // after the failure, saves the reading, and the banner goes.
@@ -230,7 +230,7 @@ void main() {
       await tester.pump();
       expect(store.readings, hasLength(savedBefore + 1));
       expect(find.byType(MaterialBanner), findsNothing);
-      expect(watch.contexts.last.isSaving, isTrue);
+      expect(watch.contexts.last.saveStatus, ReadingsSaveStatus.saving);
 
       // Lets the reading go stale, so no timer outlives the test.
       await tester.pump(const Duration(seconds: 11));

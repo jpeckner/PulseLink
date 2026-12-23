@@ -275,7 +275,7 @@ extension PhoneWatchSession {
             sentAt: Date(),
             status: latestSnapshot.status,
             latestReading: latestSnapshot.latestReading,
-            isSaving: latestSnapshot.isSaving
+            saveStatus: latestSnapshot.saveStatus
         )
         // Nobody is waiting for these outcomes; a failure is reported.
         _ = updateApplicationContext(snapshot: relabelled)
@@ -316,7 +316,7 @@ struct DemoMessageLabel {
                 sentAt: snapshot.sentAt,
                 status: snapshot.status,
                 latestReading: nil,
-                isSaving: snapshot.isSaving
+                saveStatus: snapshot.saveStatus
             )
         }
 

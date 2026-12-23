@@ -108,13 +108,13 @@ private let measuredAt = Date(timeIntervalSince1970: 1_794_000_009.5)
 private func pigeonSnapshot(
     status: WatchHeartRateStatus = WatchReceiving(),
     latestReading: WatchHeartRateReading? = nil,
-    isSaving: Bool = true
+    saveStatus: WatchReadingsSaveStatus = .saving
 ) -> WatchHeartRateSnapshot {
     WatchHeartRateSnapshot(
         sentAtMillis: sentAtMillis,
         status: status,
         latestReading: latestReading,
-        isSaving: isSaving
+        saveStatus: saveStatus
     )
 }
 
@@ -137,11 +137,17 @@ struct HeartRateSnapshotFromPigeonTests {
         #expect(snapshot?.latestReading?.measuredAt == measuredAt)
     }
 
-    @Test(arguments: [true, false])
-    func convertsWhetherThePhoneIsSaving(isSaving: Bool) {
-        let snapshot = HeartRateSnapshot(pigeon: pigeonSnapshot(isSaving: isSaving))
+    @Test(arguments: [
+        (WatchReadingsSaveStatus.saving, ReadingsSaveStatus.saving),
+        (.notSaving, .notSaving),
+    ])
+    func convertsWhetherThePhoneIsSaving(
+        pigeon: WatchReadingsSaveStatus,
+        expected: ReadingsSaveStatus
+    ) {
+        let snapshot = HeartRateSnapshot(pigeon: pigeonSnapshot(saveStatus: pigeon))
 
-        #expect(snapshot?.isSaving == isSaving)
+        #expect(snapshot?.saveStatus == expected)
     }
 
     @Test(arguments: [
@@ -251,7 +257,7 @@ struct DemoMessageLabelTests {
         sentAt: sentAt,
         status: .receiving,
         latestReading: .unavailable(.noSkinContact, measuredAt: measuredAt),
-        isSaving: true
+        saveStatus: .saving
     )
 
     @Test func labelsAStrapByDefault() {
@@ -268,7 +274,7 @@ struct DemoMessageLabelTests {
         #expect(message[HeartRateSource.messageKey] as? String == "demo")
         #expect(
             HeartRateSnapshot(dictionary: message)
-                == HeartRateSnapshot(sentAt: sentAt, status: .receiving, latestReading: nil, isSaving: true)
+                == HeartRateSnapshot(sentAt: sentAt, status: .receiving, latestReading: nil, saveStatus: .saving)
         )
     }
 
@@ -279,7 +285,7 @@ struct DemoMessageLabelTests {
             sentAt: sentAt.addingTimeInterval(1),
             status: .receiving,
             latestReading: .unavailable(.noSkinContact, measuredAt: measuredAt.addingTimeInterval(1)),
-            isSaving: true
+            saveStatus: .saving
         )
 
         #expect(HeartRateSnapshot(dictionary: label.message(snapshot: newer)) == newer)

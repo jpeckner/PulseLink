@@ -245,14 +245,14 @@ private func previewDisplay(
     status: HeartRateStatus,
     reading: HeartRateReading?,
     phoneUnreachableSince: Date? = nil,
-    isSaving: Bool = true
+    saveStatus: ReadingsSaveStatus = .saving
 ) -> WatchHeartRateDisplay {
     WatchHeartRateDisplay(
         snapshot: HeartRateSnapshot(
             sentAt: previewNow,
             status: status,
             latestReading: reading,
-            isSaving: isSaving
+            saveStatus: saveStatus
         ),
         phoneUnreachableSince: phoneUnreachableSince,
         now: previewNow
@@ -305,7 +305,7 @@ private func previewMeasured(
         display: previewDisplay(
             status: .receiving,
             reading: previewMeasured(value: 72, secondsAgo: 1),
-            isSaving: false
+            saveStatus: .notSaving
         )
     )
 }

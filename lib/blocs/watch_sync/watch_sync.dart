@@ -116,14 +116,15 @@ class WatchSync {
     if (_isClosed) {
       return;
     }
-    final isSaving = switch (_recorder.status) {
-      ReadingSaveStatusIdle() || ReadingSaveStatusSaving() => true,
-      ReadingSaveStatusBehind() => false,
+    final saveStatus = switch (_recorder.status) {
+      ReadingSaveStatusIdle() ||
+      ReadingSaveStatusSaving() => ReadingsSaveStatus.saving,
+      ReadingSaveStatusBehind() => ReadingsSaveStatus.notSaving,
     };
     final content = (
       status: _status,
       latestReading: _latestReading,
-      isSaving: isSaving,
+      saveStatus: saveStatus,
     );
     if (content == _lastSent) {
       return;
@@ -134,7 +135,7 @@ class WatchSync {
       sentAt: clock.now(),
       status: content.status,
       latestReading: content.latestReading,
-      isSaving: content.isSaving,
+      saveStatus: content.saveStatus,
     );
     // Not awaited: the screen doesn't wait for the watch. Expected failures,
     // such as the watch app being closed, come back as results, which are
@@ -186,5 +187,5 @@ class WatchSync {
 typedef _SnapshotContent = ({
   WatchHeartRateStatus status,
   HeartRateSample? latestReading,
-  bool isSaving,
+  ReadingsSaveStatus saveStatus,
 });

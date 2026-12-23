@@ -365,10 +365,9 @@ mixin _$WatchHeartRateSnapshot {
 /// strap fails, so the watch can still show the last bpm and when it was
 /// measured. Whether it's stale is for the watch to work out from its
 /// timestamp.
- HeartRateSample? get latestReading;/// Whether the phone is saving readings. False while it can't, such as
-/// when its storage is full: it keeps them in memory and the heart rate
-/// still shows, but the watch says they aren't saved.
- bool get isSaving;
+ HeartRateSample? get latestReading;/// Whether the phone is saving readings. The watch says so when it
+/// isn't.
+ ReadingsSaveStatus get saveStatus;
 /// Create a copy of WatchHeartRateSnapshot
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -380,20 +379,20 @@ $WatchHeartRateSnapshotCopyWith<WatchHeartRateSnapshot> get copyWith => _$WatchH
 @override
 bool operator ==(Object other) {
   final _this = this as WatchHeartRateSnapshot;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is WatchHeartRateSnapshot&&(identical(other.sentAt, _this.sentAt) || other.sentAt == _this.sentAt)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.latestReading, _this.latestReading) || other.latestReading == _this.latestReading)&&(identical(other.isSaving, _this.isSaving) || other.isSaving == _this.isSaving));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is WatchHeartRateSnapshot&&(identical(other.sentAt, _this.sentAt) || other.sentAt == _this.sentAt)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.latestReading, _this.latestReading) || other.latestReading == _this.latestReading)&&(identical(other.saveStatus, _this.saveStatus) || other.saveStatus == _this.saveStatus));
 }
 
 
 @override
 int get hashCode {
   final _this = this as WatchHeartRateSnapshot;
-  return Object.hash(runtimeType,_this.sentAt,_this.status,_this.latestReading,_this.isSaving);
+  return Object.hash(runtimeType,_this.sentAt,_this.status,_this.latestReading,_this.saveStatus);
 }
 
 @override
 String toString() {
   final _this = this as WatchHeartRateSnapshot;
-  return 'WatchHeartRateSnapshot(sentAt: ${_this.sentAt}, status: ${_this.status}, latestReading: ${_this.latestReading}, isSaving: ${_this.isSaving})';
+  return 'WatchHeartRateSnapshot(sentAt: ${_this.sentAt}, status: ${_this.status}, latestReading: ${_this.latestReading}, saveStatus: ${_this.saveStatus})';
 }
 
 
@@ -404,7 +403,7 @@ abstract mixin class $WatchHeartRateSnapshotCopyWith<$Res>  {
   factory $WatchHeartRateSnapshotCopyWith(WatchHeartRateSnapshot value, $Res Function(WatchHeartRateSnapshot) _then) = _$WatchHeartRateSnapshotCopyWithImpl;
 @useResult
 $Res call({
- DateTime sentAt, WatchHeartRateStatus status, HeartRateSample? latestReading, bool isSaving
+ DateTime sentAt, WatchHeartRateStatus status, HeartRateSample? latestReading, ReadingsSaveStatus saveStatus
 });
 
 
@@ -421,13 +420,13 @@ class _$WatchHeartRateSnapshotCopyWithImpl<$Res>
 
 /// Create a copy of WatchHeartRateSnapshot
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? sentAt = null,Object? status = null,Object? latestReading = freezed,Object? isSaving = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? sentAt = null,Object? status = null,Object? latestReading = freezed,Object? saveStatus = null,}) {
   return _then(WatchHeartRateSnapshot(
 sentAt: null == sentAt ? _self.sentAt : sentAt // ignore: cast_nullable_to_non_nullable
 as DateTime,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as WatchHeartRateStatus,latestReading: freezed == latestReading ? _self.latestReading : latestReading // ignore: cast_nullable_to_non_nullable
-as HeartRateSample?,isSaving: null == isSaving ? _self.isSaving : isSaving // ignore: cast_nullable_to_non_nullable
-as bool,
+as HeartRateSample?,saveStatus: null == saveStatus ? _self.saveStatus : saveStatus // ignore: cast_nullable_to_non_nullable
+as ReadingsSaveStatus,
   ));
 }
 /// Create a copy of WatchHeartRateSnapshot
@@ -533,10 +532,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( DateTime sentAt,  WatchHeartRateStatus status,  HeartRateSample? latestReading,  bool isSaving)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( DateTime sentAt,  WatchHeartRateStatus status,  HeartRateSample? latestReading,  ReadingsSaveStatus saveStatus)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _WatchHeartRateSnapshot() when $default != null:
-return $default(_that.sentAt,_that.status,_that.latestReading,_that.isSaving);case _:
+return $default(_that.sentAt,_that.status,_that.latestReading,_that.saveStatus);case _:
   return orElse();
 
 }
@@ -554,10 +553,10 @@ return $default(_that.sentAt,_that.status,_that.latestReading,_that.isSaving);ca
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( DateTime sentAt,  WatchHeartRateStatus status,  HeartRateSample? latestReading,  bool isSaving)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( DateTime sentAt,  WatchHeartRateStatus status,  HeartRateSample? latestReading,  ReadingsSaveStatus saveStatus)  $default,) {final _that = this;
 switch (_that) {
 case _WatchHeartRateSnapshot():
-return $default(_that.sentAt,_that.status,_that.latestReading,_that.isSaving);case _:
+return $default(_that.sentAt,_that.status,_that.latestReading,_that.saveStatus);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -574,10 +573,10 @@ return $default(_that.sentAt,_that.status,_that.latestReading,_that.isSaving);ca
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( DateTime sentAt,  WatchHeartRateStatus status,  HeartRateSample? latestReading,  bool isSaving)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( DateTime sentAt,  WatchHeartRateStatus status,  HeartRateSample? latestReading,  ReadingsSaveStatus saveStatus)?  $default,) {final _that = this;
 switch (_that) {
 case _WatchHeartRateSnapshot() when $default != null:
-return $default(_that.sentAt,_that.status,_that.latestReading,_that.isSaving);case _:
+return $default(_that.sentAt,_that.status,_that.latestReading,_that.saveStatus);case _:
   return null;
 
 }
@@ -589,7 +588,7 @@ return $default(_that.sentAt,_that.status,_that.latestReading,_that.isSaving);ca
 
 
 class _WatchHeartRateSnapshot implements WatchHeartRateSnapshot {
-  const _WatchHeartRateSnapshot({required this.sentAt, required this.status, required this.latestReading, required this.isSaving});
+  const _WatchHeartRateSnapshot({required this.sentAt, required this.status, required this.latestReading, required this.saveStatus});
   
 
 /// When the phone sent it, by the phone's clock.
@@ -600,10 +599,9 @@ class _WatchHeartRateSnapshot implements WatchHeartRateSnapshot {
 /// measured. Whether it's stale is for the watch to work out from its
 /// timestamp.
 @override final  HeartRateSample? latestReading;
-/// Whether the phone is saving readings. False while it can't, such as
-/// when its storage is full: it keeps them in memory and the heart rate
-/// still shows, but the watch says they aren't saved.
-@override final  bool isSaving;
+/// Whether the phone is saving readings. The watch says so when it
+/// isn't.
+@override final  ReadingsSaveStatus saveStatus;
 
 /// Create a copy of WatchHeartRateSnapshot
 /// with the given fields replaced by the non-null parameter values.
@@ -615,18 +613,18 @@ _$WatchHeartRateSnapshotCopyWith<_WatchHeartRateSnapshot> get copyWith => __$Wat
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _WatchHeartRateSnapshot&&(identical(other.sentAt, sentAt) || other.sentAt == sentAt)&&(identical(other.status, status) || other.status == status)&&(identical(other.latestReading, latestReading) || other.latestReading == latestReading)&&(identical(other.isSaving, isSaving) || other.isSaving == isSaving));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _WatchHeartRateSnapshot&&(identical(other.sentAt, sentAt) || other.sentAt == sentAt)&&(identical(other.status, status) || other.status == status)&&(identical(other.latestReading, latestReading) || other.latestReading == latestReading)&&(identical(other.saveStatus, saveStatus) || other.saveStatus == saveStatus));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,sentAt,status,latestReading,isSaving);
+    return Object.hash(runtimeType,sentAt,status,latestReading,saveStatus);
 }
 
 @override
 String toString() {
-    return 'WatchHeartRateSnapshot(sentAt: $sentAt, status: $status, latestReading: $latestReading, isSaving: $isSaving)';
+    return 'WatchHeartRateSnapshot(sentAt: $sentAt, status: $status, latestReading: $latestReading, saveStatus: $saveStatus)';
 }
 
 
@@ -637,7 +635,7 @@ abstract mixin class _$WatchHeartRateSnapshotCopyWith<$Res> implements $WatchHea
   factory _$WatchHeartRateSnapshotCopyWith(_WatchHeartRateSnapshot value, $Res Function(_WatchHeartRateSnapshot) _then) = __$WatchHeartRateSnapshotCopyWithImpl;
 @override @useResult
 $Res call({
- DateTime sentAt, WatchHeartRateStatus status, HeartRateSample? latestReading, bool isSaving
+ DateTime sentAt, WatchHeartRateStatus status, HeartRateSample? latestReading, ReadingsSaveStatus saveStatus
 });
 
 
@@ -654,13 +652,13 @@ class __$WatchHeartRateSnapshotCopyWithImpl<$Res>
 
 /// Create a copy of WatchHeartRateSnapshot
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? sentAt = null,Object? status = null,Object? latestReading = freezed,Object? isSaving = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? sentAt = null,Object? status = null,Object? latestReading = freezed,Object? saveStatus = null,}) {
   return _then(_WatchHeartRateSnapshot(
 sentAt: null == sentAt ? _self.sentAt : sentAt // ignore: cast_nullable_to_non_nullable
 as DateTime,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as WatchHeartRateStatus,latestReading: freezed == latestReading ? _self.latestReading : latestReading // ignore: cast_nullable_to_non_nullable
-as HeartRateSample?,isSaving: null == isSaving ? _self.isSaving : isSaving // ignore: cast_nullable_to_non_nullable
-as bool,
+as HeartRateSample?,saveStatus: null == saveStatus ? _self.saveStatus : saveStatus // ignore: cast_nullable_to_non_nullable
+as ReadingsSaveStatus,
   ));
 }
 

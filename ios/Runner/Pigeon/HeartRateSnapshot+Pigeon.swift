@@ -47,7 +47,7 @@ extension HeartRateSnapshot {
             sentAt: Date(millisecondsSince1970: pigeon.sentAtMillis),
             status: status,
             latestReading: latestReading,
-            isSaving: pigeon.isSaving
+            saveStatus: ReadingsSaveStatus(pigeon: pigeon.saveStatus)
         )
     }
 }
@@ -96,6 +96,18 @@ extension HeartRateSource {
     }
 }
 #endif
+
+extension ReadingsSaveStatus {
+    init(pigeon: WatchReadingsSaveStatus) {
+        switch pigeon {
+        case .saving:
+            self = .saving
+
+        case .notSaving:
+            self = .notSaving
+        }
+    }
+}
 
 extension StrapConnectionFailure {
     init(pigeon: WatchStrapFailure) {

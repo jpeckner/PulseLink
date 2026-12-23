@@ -27,10 +27,20 @@ struct HeartRateSnapshot: Equatable, Sendable {
     /// from its timestamp.
     let latestReading: HeartRateReading?
 
-    /// Whether the phone is saving readings. False while it can't, such as
-    /// when its storage is full: it keeps them in memory, and the heart rate
-    /// still shows, but the watch says they aren't saved.
-    let isSaving: Bool
+    /// Whether the phone is saving readings. The watch says so when it
+    /// isn't.
+    let saveStatus: ReadingsSaveStatus
+}
+
+/// Whether the phone is saving readings. Mirrors the Dart
+/// `ReadingsSaveStatus`. The raw values are sent to the watch.
+enum ReadingsSaveStatus: String, Sendable {
+    /// Readings are being saved, or there's nothing to save.
+    case saving
+
+    /// The phone can't save readings, such as when its storage is full. It
+    /// keeps them in memory, and the heart rate still shows.
+    case notSaving
 }
 
 /// How getting heart-rate data is going on the phone. Mirrors the Dart
@@ -120,7 +130,7 @@ enum HeartRateUnavailableReason: String, Sendable {
 ///       "sentAt": 1_794_000_000.0,            // seconds since 1970
 ///       "status": "failed",                    // or "waiting", "receiving"
 ///       "failure": "connectionLost",           // only when "failed"
-///       "isSaving": true,                      // false while not saving
+///       "saveStatus": "saving",                // or "notSaving"
 ///       "latestReading": [                     // absent before the first
 ///         "kind": "measured",                  // or "unavailable"
 ///         "bpm": 72,                           // only when "measured"
@@ -131,10 +141,9 @@ enum HeartRateUnavailableReason: String, Sendable {
 ///
 /// Decoding returns nil for anything malformed: a missing key, a value of
 /// the wrong type, an unknown version, kind or code, a bpm out of range, or
-/// a time that isn't a finite number. A missing `isSaving` reads as true,
-/// as a phone from before it was added sends: saving, with nothing to warn
-/// about. Keys it doesn't know are ignored,
-/// such as the `source` that debug and profile builds add (see
+/// a time that isn't a finite number. A missing `saveStatus` reads as
+/// `saving`, with nothing to warn about, since a phone from before it was
+/// added leaves it out. Keys it doesn't know are ignored, such as the `source` that debug and profile builds add (see
 /// `HeartRateSource`).
 extension HeartRateSnapshot {
     /// The message format's version. Decoding rejects any other, since the
@@ -151,7 +160,7 @@ extension HeartRateSnapshot {
             Field.version: Self.version,
             Field.kind: Self.kind,
             Field.sentAt: sentAt.timeIntervalSince1970,
-            Field.isSaving: isSaving,
+            Field.saveStatus: saveStatus.rawValue,
         ]
         switch status {
         case .noStrap:
@@ -208,16 +217,19 @@ extension HeartRateSnapshot {
             status = .failed(failure.failure)
         }
 
-        let isSaving: Bool
-        if let savingValue = dictionary[Field.isSaving] {
-            // Present but not a Bool is malformed, as for any other field.
-            guard let saving = savingValue as? Bool else {
+        let saveStatus: ReadingsSaveStatus
+        if let saveStatusValue = dictionary[Field.saveStatus] {
+            // Present but not a known code is malformed, as for any other
+            // field.
+            guard let saveStatusCode = saveStatusValue as? String,
+                let knownStatus = ReadingsSaveStatus(rawValue: saveStatusCode)
+            else {
                 return nil
             }
 
-            isSaving = saving
+            saveStatus = knownStatus
         } else {
-            isSaving = true
+            saveStatus = .saving
         }
 
         let latestReading: HeartRateReading?
@@ -239,7 +251,7 @@ extension HeartRateSnapshot {
             sentAt: sentAt,
             status: status,
             latestReading: latestReading,
-            isSaving: isSaving
+            saveStatus: saveStatus
         )
     }
 }
@@ -304,7 +316,7 @@ private enum Field {
     static let status = "status"
     static let failure = "failure"
     static let latestReading = "latestReading"
-    static let isSaving = "isSaving"
+    static let saveStatus = "saveStatus"
     static let bpm = "bpm"
     static let reason = "reason"
     static let measuredAt = "measuredAt"

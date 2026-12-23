@@ -106,10 +106,20 @@ class WatchUnavailableReading extends WatchHeartRateReading {
   final int measuredAtMillis;
 }
 
+/// Whether the phone is saving readings: the Pigeon form of the
+/// `ReadingsSaveStatus` in Dart and in the shared Swift.
+enum WatchReadingsSaveStatus {
+  /// Readings are being saved, or there's nothing to save.
+  saving,
+
+  /// The phone can't save readings, though the heart rate still shows.
+  notSaving,
+}
+
 /// What the phone tells the watch: the Pigeon form of the shared
 /// HeartRateSnapshot (ios/Shared/HeartRateSnapshot.swift).
 class WatchHeartRateSnapshot {
-  new(this.sentAtMillis, this.status, this.latestReading, this.isSaving);
+  new(this.sentAtMillis, this.status, this.latestReading, this.saveStatus);
 
   /// When the phone sent it, in milliseconds since 1970 (UTC).
   final int sentAtMillis;
@@ -119,9 +129,8 @@ class WatchHeartRateSnapshot {
   /// The latest reading, or null before the first one.
   final WatchHeartRateReading? latestReading;
 
-  /// Whether the phone is saving readings; false while it can't, though
-  /// the heart rate still shows.
-  final bool isSaving;
+  /// Whether the phone is saving readings.
+  final WatchReadingsSaveStatus saveStatus;
 }
 
 /// What became of a snapshot handed to WatchConnectivity.
