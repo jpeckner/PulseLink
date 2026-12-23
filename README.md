@@ -390,15 +390,17 @@ Debug and profile builds (never release builds) include a debug override,
 for switching to demo data and exercising the app's warning states, with demo
 data or a real strap:
 
-1. Long-press the **PulseLink** title. Three buttons appear above the
+1. Long-press the **PulseLink** title. Four buttons appear above the
    disclaimer. They start out matching what's on screen, so revealing them
-   doesn't change anything.
-2. **Data: Real strap / Demo** switches between real data and demo data. The
-   app always starts on real data. Switching to demo data drops any strap;
+   doesn't change anything, though the heart rate moves up if they need the
+   room.
+2. **Data source: Real strap / Demo** switches between real data and demo data.
+   The app always starts on real data. Switching to demo data drops any strap;
    switching back shows "No strap connected", and **Find strap** picks one.
 3. **Skin-contact detection: supported / not supported** switches between a
    strap that can detect skin contact and one that can't.
-4. **Override: …** cycles through the conditions that kind of strap can be in:
+4. **Data override: …** cycles through the conditions that kind of strap can
+   be in:
    - Supported: **None → No data (stale) → No skin contact → Zero bpm →
      Implausible bpm**
    - Not supported: **None → No data (stale) → Zero bpm → Implausible bpm**
@@ -407,8 +409,15 @@ data or a real strap:
 
    No data (stale) drops samples, so "No data from strap" appears after the
    real 10-second threshold.
-5. Long-press the title again to hide the buttons and turn the reading
-   override off. Demo data, if on, stays on until switched back.
+5. **Disk space override: None / Full** fakes a full disk: readings keep
+   showing, but none are saved, and the storage banner says so. Back to
+   **None**, the readings waiting in memory are saved at once, or 5 seconds
+   after the last try, as when you come back to the app after freeing space.
+   It fakes the disk above the real database, so no real readings are
+   deleted to make room.
+6. Long-press the title again to hide the buttons and turn the reading and
+   disk space overrides off. Demo data, if on, stays on until switched
+   back.
 
 Release builds don't contain this code: only `debugApp`
 (`lib/app/debug/debug_app.dart`) creates it, `main()` uses `debugApp` only in

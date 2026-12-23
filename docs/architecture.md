@@ -99,7 +99,7 @@ flowchart TB
 
   fake["FakeStrapDataSource<br/>debug and profile builds: demo data,<br/>from the override's data toggle"]:::swap
   override["DebugOverrideStrapDataSource<br/>debug and profile builds: wraps each<br/>source switched to, before storing, to fake readings"]:::swap
-  overrideUi["DebugOverrideCubit + DebugOverrideButtons<br/>debug and profile builds: long-press the title<br/>data toggle · skin contact · condition"]:::swap
+  overrideUi["DebugOverrideCubit + DebugOverrideButtons<br/>debug and profile builds: long-press the title<br/>data toggle · skin contact · condition · disk space"]:::swap
   demoSelection["DemoSelection + DemoBadge + DemoWatch<br/>debug and profile builds: where the heart rate<br/>comes from (HeartRateSource), in place of<br/>StrapSelection; labels the phone and the watch"]:::swap
   fake -. "swap-in" .-> switchable
   override -. "wraps each source in" .-> switchable
@@ -136,7 +136,7 @@ flowchart TB
 | --- | --- | --- |
 | `StrapDataSource` (current source) | none at launch, then `BleStrapDataSource` | `FakeStrapDataSource`, demo data in debug and profile builds only (`lib/data/debug/`). Tests: `StubStrapDataSource`, `FailingStrapDataSource`. |
 | `StrapDataSource` (what the cubits see) | `SwitchableStrapDataSource` | In debug and profile builds, `DebugOverrideStrapDataSource` wraps each source it switches to, through its `wrap` hook, to fake skin contact, a bpm of 0, an implausible bpm or no data on demand. `DebugOverrideSettings` holds what the buttons set, so it carries across switches. |
-| Debug controls | none in release | `DebugOverrideCubit` and `DebugOverrideButtons`, shown by long-pressing the title; the first button switches between demo data and real data. `DemoBadge`, passed to the screen as its `debugBadge`, shows "Demo" in the app bar. `kReleaseMode` leaves them, and demo data, out of release builds, and the pre-merge checks look for them in the binaries. |
+| Debug controls | none in release | `DebugOverrideCubit` and `DebugOverrideButtons`, shown by long-pressing the title; the first button switches between demo data and real data, and the last fakes a full disk through `DebugDiskSpaceStore`, which wraps the `ReadingStore` above the real one, so no real readings are deleted to make room. `DemoBadge`, passed to the screen as its `debugBadge`, shows "Demo" in the app bar. `kReleaseMode` leaves them, and demo data, out of release builds, and the pre-merge checks look for them in the binaries. |
 | Demo label on the watch | none in release | `PigeonDemoWatch` (`lib/data/watch/debug/`) sends the `HeartRateSource` over its own Pigeon API, `DemoWatchApi`, which only Swift builds with the `DEMO_DATA` condition (Debug and Profile) compile. The phone adds it to each message as a `source` key, and the watch shows a "Demo" tag. Release builds have neither the API nor the key. |
 | Demo marks | none in release | `DebugDemoMarker`, which marks what's stored while demo data is on, in the `demo_readings` and `demo_connection_events` tables. It creates them itself, with the first demo row, so release databases never have them. |
 | `StrapScanner` | `BleStrapScanner` | Tests: `StubStrapScanner`. |

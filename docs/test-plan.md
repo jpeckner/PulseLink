@@ -29,10 +29,10 @@ and reopening it.
 
 - [ ] **Launch:** the app opens on real data: "No strap connected", with a
   **Find strap** button.
-- [ ] **Demo data:** long-press the title, then tap **Data: Real strap**,
-  the first of three buttons. The screen shows a "Demo" badge, a moving bpm,
+- [ ] **Demo data:** long-press the title, then tap **Data source: Real strap**,
+  the first of four buttons. The screen shows a "Demo" badge, a moving bpm,
   the update time, and an 80% battery in the app bar, and the button reads
-  **Data: Demo**. Tap it again: back to "No strap connected".
+  **Data source: Demo**. Tap it again: back to "No strap connected".
 
 ### Finding a strap
 
@@ -86,8 +86,14 @@ and reopening it.
 ### Debug override
 
 - [ ] **On a real strap:** while connected, long-press the title and step
-  through **Override: …**. Each condition shows its warning, and **None**
+  through **Data override: …**. Each condition shows its warning, and **None**
   shows the strap's own reading again.
+- [ ] **Disk space override:** tap **Disk space override: None** to make it
+  **Full**. A banner says phone storage is full, with the time readings
+  stopped being saved, while the heart rate keeps updating below it.
+  Tap the button back to **None**: within 5 seconds the banner goes. Tap it
+  to **Full** again, **Dismiss** the banner, tap to **None**, wait 5
+  seconds, then tap back to **Full**: the banner comes back.
 
 ## Milestone 4: Real BLE on Android
 
@@ -157,7 +163,8 @@ the check says so.
   from Xcode. Each build's watch app talks only to the phone app of the
   same build (debug, profile or release).
 - Demo data is enough for every check except the last section: switch to
-  it on the phone first (long-press the title, then **Data: Real strap**).
+  it on the phone first (long-press the title, then
+  **Data source: Real strap**).
 
 ### Live data
 

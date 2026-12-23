@@ -128,22 +128,23 @@ void main() {
       expect(demoWatchesMade, 0);
     });
 
-    testWidgets('long-pressing the title shows the three override buttons, '
+    testWidgets('long-pressing the title shows the four override buttons, '
         'the data toggle first', (tester) async {
       await pumpDebugApp(tester);
       await showOverride(tester);
 
       final buttons = find.byType(OutlinedButton);
-      expect(buttons, findsNWidgets(3));
+      expect(buttons, findsNWidgets(4));
       expect(
         find.descendant(
           of: buttons.first,
-          matching: find.text('Data: Real strap'),
+          matching: find.text('Data source: Real strap'),
         ),
         findsOneWidget,
       );
       expect(find.textContaining('Skin-contact detection'), findsOneWidget);
-      expect(find.textContaining('Override:'), findsOneWidget);
+      expect(find.textContaining('Data override:'), findsOneWidget);
+      expect(find.text('Disk space override: None'), findsOneWidget);
     });
 
     testWidgets('the data toggle switches to demo data, and back to no '
@@ -151,14 +152,14 @@ void main() {
       await pumpDebugApp(tester);
       await showOverride(tester);
 
-      await tester.tap(find.text('Data: Real strap'));
+      await tester.tap(find.text('Data source: Real strap'));
       await tester.pump();
       // The demo source sends a reading a second.
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Demo'), findsOneWidget);
       expect(find.text(english.noStrapTitle), findsNothing);
       expect(find.text(english.beatsPerMinuteUnit), findsOneWidget);
-      expect(find.text('Data: Demo'), findsOneWidget);
+      expect(find.text('Data source: Demo'), findsOneWidget);
       expect(demoWatch.shown, [HeartRateSource.demo]);
       // What's stored now is marked as demo data.
       expect(markers.single?.forReading(), isNotNull);
@@ -168,11 +169,11 @@ void main() {
 
       // Back to real data: no strap, as at launch. Disposing the demo
       // source stops its timer.
-      await tester.tap(find.text('Data: Demo'));
+      await tester.tap(find.text('Data source: Demo'));
       await settleSwitch(tester);
       expect(find.text(english.noStrapTitle), findsOneWidget);
       expect(find.text('Demo'), findsNothing);
-      expect(find.text('Data: Real strap'), findsOneWidget);
+      expect(find.text('Data source: Real strap'), findsOneWidget);
       expect(watch.contexts.last.status, const WatchHeartRateStatus.noStrap());
       expect(demoWatch.shown, [HeartRateSource.demo, HeartRateSource.strap]);
       expect(markers.single?.forReading(), isNull);
@@ -181,6 +182,82 @@ void main() {
         ConnectionEventKind.receiving,
         ConnectionEventKind.stopped,
       ]);
+    });
+
+    testWidgets('faking a full disk shows the storage banner, while the '
+        'heart rate carries on, and saves once it ends', (tester) async {
+      await pumpDebugApp(tester);
+      await pickStrap(tester);
+      await showOverride(tester);
+      await tester.tap(find.text('Disk space override: None'));
+      await tester.pump();
+
+      strap.emit(
+        HeartRateSample.measured(
+          beatsPerMinute: beatsPerMinuteOf(72),
+          timestamp: clock.now(),
+          skinContact: SkinContact.detected,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('72'), findsOneWidget);
+      expect(find.byType(MaterialBanner), findsOneWidget);
+      expect(find.textContaining('Phone storage is full'), findsOneWidget);
+      expect(store.batches, isEmpty);
+
+      // Back to the real disk: the next try, 5 seconds after the failure,
+      // saves the reading, and the banner goes.
+      await tester.tap(find.text('Disk space override: Full'));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      expect(store.readings, hasLength(1));
+      expect(find.byType(MaterialBanner), findsNothing);
+
+      // Lets the reading go stale, so no timer outlives the test.
+      await tester.pump(const Duration(seconds: 11));
+    });
+
+    testWidgets('a dismissed storage banner comes back when the disk is faked '
+        'as full again, even soon after', (tester) async {
+      await pumpDebugApp(tester);
+      await pickStrap(tester);
+      await showOverride(tester);
+      Future<void> samplesFor(int seconds) async {
+        for (var second = 0; second < seconds; second++) {
+          strap.emit(
+            HeartRateSample.measured(
+              beatsPerMinute: beatsPerMinuteOf(72),
+              timestamp: clock.now(),
+              skinContact: SkinContact.detected,
+            ),
+          );
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump();
+        }
+      }
+
+      await tester.tap(find.text('Disk space override: None'));
+      // Fails at once and 5 seconds later, so the next try on its own is 10
+      // seconds after that.
+      await samplesFor(12);
+      await tester.tap(find.text('Dismiss'));
+      await samplesFor(1);
+      expect(find.byType(MaterialBanner), findsNothing);
+
+      await tester.tap(find.text('Disk space override: Full'));
+      await samplesFor(1);
+      expect(store.readings, isNotEmpty);
+
+      await tester.tap(find.text('Disk space override: None'));
+      await samplesFor(1);
+      expect(find.byType(MaterialBanner), findsOneWidget);
+
+      // Saves what's waiting and lets the reading go stale, so no timer
+      // outlives the test.
+      await tester.tap(find.text('Disk space override: Full'));
+      await tester.pump(const Duration(seconds: 11));
     });
 
     testWidgets('opens the reading store once, with a demo marker that marks '
@@ -194,7 +271,7 @@ void main() {
     testWidgets('picking a strap replaces demo data', (tester) async {
       await pumpDebugApp(tester);
       await showOverride(tester);
-      await tester.tap(find.text('Data: Real strap'));
+      await tester.tap(find.text('Data source: Real strap'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Demo'), findsOneWidget);
@@ -215,7 +292,7 @@ void main() {
       );
       await settleSwitch(tester);
       expect(find.text('72'), findsOneWidget);
-      expect(find.text('Data: Real strap'), findsOneWidget);
+      expect(find.text('Data source: Real strap'), findsOneWidget);
       expect(demoWatch.shown, [HeartRateSource.demo, HeartRateSource.strap]);
 
       // Lets the reading go stale, so no timer outlives the test.

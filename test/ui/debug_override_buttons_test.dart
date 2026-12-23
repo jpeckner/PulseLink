@@ -5,6 +5,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
+import 'package:pulselink/data/debug/debug_disk_space_store.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
 import 'package:pulselink/domain/debug/heart_rate_source.dart';
 import 'package:pulselink/ui/debug/debug_override_buttons.dart';
@@ -22,7 +23,7 @@ void main() {
 
     setUp(() {
       settings = DebugOverrideSettings();
-      cubit = DebugOverrideCubit(settings: settings);
+      cubit = DebugOverrideCubit(settings: settings, onDiskSpaceFreed: () {});
       toggles = 0;
     });
 
@@ -57,20 +58,20 @@ void main() {
       cubit.toggleVisibility();
       await pumpButtons(tester);
       final buttons = find.byType(OutlinedButton);
-      expect(buttons, findsNWidgets(3));
+      expect(buttons, findsNWidgets(4));
       expect(
         find.descendant(
           of: buttons.first,
-          matching: find.text('Data: Real strap'),
+          matching: find.text('Data source: Real strap'),
         ),
         findsOneWidget,
       );
 
-      await tester.tap(find.text('Data: Real strap'));
+      await tester.tap(find.text('Data source: Real strap'));
       expect(toggles, 1);
 
       await pumpButtons(tester, heartRateSource: HeartRateSource.demo);
-      expect(find.text('Data: Demo'), findsOneWidget);
+      expect(find.text('Data source: Demo'), findsOneWidget);
     });
 
     testWidgets('are hidden until revealed', (tester) async {
@@ -80,7 +81,7 @@ void main() {
       cubit.toggleVisibility();
       await tester.pump();
       expect(find.text(_supported), findsOneWidget);
-      expect(find.text('Override: None'), findsOneWidget);
+      expect(find.text('Data override: None'), findsOneWidget);
     });
 
     testWidgets('the condition button cycles what a detecting strap can do', (
@@ -90,13 +91,13 @@ void main() {
       await pumpButtons(tester);
 
       for (final label in [
-        'Override: No data (stale)',
-        'Override: No skin contact',
-        'Override: Zero bpm',
-        'Override: Implausible bpm',
-        'Override: None',
+        'Data override: No data (stale)',
+        'Data override: No skin contact',
+        'Data override: Zero bpm',
+        'Data override: Implausible bpm',
+        'Data override: None',
       ]) {
-        await tester.tap(find.textContaining('Override:'));
+        await tester.tap(find.textContaining('Data override:'));
         await tester.pump();
         expect(find.text(label), findsOneWidget);
       }
@@ -110,12 +111,12 @@ void main() {
       expect(find.text(_notSupported), findsOneWidget);
 
       for (final label in [
-        'Override: No data (stale)',
-        'Override: Zero bpm',
-        'Override: Implausible bpm',
-        'Override: None',
+        'Data override: No data (stale)',
+        'Data override: Zero bpm',
+        'Data override: Implausible bpm',
+        'Data override: None',
       ]) {
-        await tester.tap(find.textContaining('Override:'));
+        await tester.tap(find.textContaining('Data override:'));
         await tester.pump();
         expect(find.text(label), findsOneWidget);
       }
@@ -126,22 +127,37 @@ void main() {
     ) async {
       cubit.toggleVisibility();
       await pumpButtons(tester);
-      await tester.tap(find.textContaining('Override:'));
+      await tester.tap(find.textContaining('Data override:'));
       await tester.pump();
-      await tester.tap(find.textContaining('Override:'));
+      await tester.tap(find.textContaining('Data override:'));
       await tester.pump();
-      expect(find.text('Override: No skin contact'), findsOneWidget);
+      expect(find.text('Data override: No skin contact'), findsOneWidget);
 
       await tester.tap(find.text(_supported));
       await tester.pump();
       expect(find.text(_notSupported), findsOneWidget);
-      expect(find.text('Override: None'), findsOneWidget);
+      expect(find.text('Data override: None'), findsOneWidget);
+    });
+
+    testWidgets('the disk space button cycles none and full', (tester) async {
+      cubit.toggleVisibility();
+      await pumpButtons(tester);
+      expect(find.text('Disk space override: None'), findsOneWidget);
+
+      await tester.tap(find.text('Disk space override: None'));
+      await tester.pump();
+      expect(find.text('Disk space override: Full'), findsOneWidget);
+      expect(settings.diskSpace, DiskSpaceOverride.full);
+
+      await tester.tap(find.text('Disk space override: Full'));
+      await tester.pump();
+      expect(find.text('Disk space override: None'), findsOneWidget);
     });
 
     testWidgets('disappear when hidden again', (tester) async {
       cubit.toggleVisibility();
       await pumpButtons(tester);
-      expect(find.byType(OutlinedButton), findsNWidgets(3));
+      expect(find.byType(OutlinedButton), findsNWidgets(4));
 
       cubit.toggleVisibility();
       await tester.pump();
@@ -162,13 +178,17 @@ void main() {
       for (var strap = 0; strap < 2; strap++) {
         for (var i = 0; i < 4; i++) {
           expect(tester.takeException(), isNull);
-          await tester.tap(find.textContaining('Override:'));
+          await tester.tap(find.textContaining('Data override:'));
           await tester.pump();
         }
         await tester.tap(find.textContaining('Skin-contact detection:'));
         await tester.pump();
       }
-      expect(tester.takeException(), isNull);
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.textContaining('Disk space override:'));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      }
     });
   });
 }

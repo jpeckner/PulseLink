@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/app.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
@@ -107,6 +108,11 @@ void main() {
 
     testWidgets('debug wiring: long-press reveals the override buttons, '
         'which rewrite samples, and hiding them restores them', (tester) async {
+      // As tall as a phone, so there's room for the buttons below the readout.
+      tester.view
+        ..physicalSize = const Size(402, 874)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       // Wired the way main() does in debug and profile builds.
       final source = StubStrapDataSource();
       final overrides = DebugOverrideSettings();
@@ -116,7 +122,10 @@ void main() {
         recorder: recorderFor(store),
         wrap: overrides.wrap,
       );
-      final overrideCubit = DebugOverrideCubit(settings: overrides);
+      final overrideCubit = DebugOverrideCubit(
+        settings: overrides,
+        onDiskSpaceFreed: () {},
+      );
       final cubit = LiveHeartRateCubit(source: recording);
       final batteryCubit = StrapBatteryCubit(source: recording);
       unawaited(cubit.start());
@@ -146,15 +155,15 @@ void main() {
       final readoutBefore = tester.getCenter(find.text('bpm'));
       await tester.longPress(find.text('PulseLink'));
       await tester.pump();
-      expect(find.text('Override: None'), findsOneWidget);
+      expect(find.text('Data override: None'), findsOneWidget);
       expect(find.text('Skin-contact detection: supported'), findsOneWidget);
       // Revealing the buttons doesn't move the readout.
       expect(tester.getCenter(find.text('bpm')), readoutBefore);
 
       // None -> No data (stale) -> No skin contact.
-      await tester.tap(find.text('Override: None'));
+      await tester.tap(find.text('Data override: None'));
       await tester.pump();
-      await tester.tap(find.text('Override: No data (stale)'));
+      await tester.tap(find.text('Data override: No data (stale)'));
       await tester.pump();
       source.emit(sample());
       // The new state can land after the next frame; settle to be sure.
@@ -167,7 +176,7 @@ void main() {
       // a skin-contact chip.
       await tester.tap(find.text('Skin-contact detection: supported'));
       await tester.pump();
-      expect(find.text('Override: None'), findsOneWidget);
+      expect(find.text('Data override: None'), findsOneWidget);
       source.emit(sample());
       await tester.pumpAndSettle();
       expect(find.text('72'), findsOneWidget);
@@ -177,7 +186,7 @@ void main() {
       // Hiding the buttons turns the override off.
       await tester.longPress(find.text('PulseLink'));
       await tester.pump();
-      expect(find.textContaining('Override:'), findsNothing);
+      expect(find.textContaining('Data override:'), findsNothing);
       source.emit(sample());
       // The new state can land after the next frame; settle to be sure.
       await tester.pumpAndSettle();
