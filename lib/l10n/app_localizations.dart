@@ -417,6 +417,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap your strap to connect to it.'**
   String get tapToConnect;
+
+  /// Tab bar label for the live heart rate.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get liveTab;
+
+  /// Tab bar label for stored readings.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get historyTab;
+
+  /// Title of the History tab's screen, in its app bar.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get historyTitle;
+
+  /// Placeholder title on the History tab, until it has a chart of stored readings.
+  ///
+  /// In en, this message translates to:
+  /// **'Your chart is coming here'**
+  String get historyComingTitle;
+
+  /// Placeholder text on the History tab, until it has a chart of stored readings.
+  ///
+  /// In en, this message translates to:
+  /// **'PulseLink saves your readings on this phone for 30 days. This tab will show them.'**
+  String get historyComingDetail;
 }
 
 class _AppLocalizationsDelegate

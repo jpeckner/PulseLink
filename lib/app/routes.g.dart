@@ -6,7 +6,7 @@ part of 'routes.dart';
 // GoRouterGenerator
 // **************************************************************************
 
-List<RouteBase> get $appRoutes => [$liveRoute];
+List<RouteBase> get $appRoutes => [$liveRoute, $historyRoute];
 
 RouteBase get $liveRoute => GoRouteData.$route(
   path: '/',
@@ -47,6 +47,32 @@ mixin $StrapPickerRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/find-strap');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $historyRoute => GoRouteData.$route(
+  path: '/sessions',
+  hasOverriddenOnExit: false,
+  factory: $HistoryRoute._fromState,
+);
+
+mixin $HistoryRoute on GoRouteData {
+  static HistoryRoute _fromState(GoRouterState state) => const HistoryRoute();
+
+  @override
+  String get location => GoRouteData.$location('/sessions');
 
   @override
   void go(BuildContext context) => context.go(location);

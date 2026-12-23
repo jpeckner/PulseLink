@@ -338,6 +338,17 @@ delete old readings, so launching it is enough to create the file.
   `readings` starting "Couldn't", and no "Deleted a database with no key":
   the key was found and fit the file.
 
+## Milestone 9: Sessions and history
+
+### Tabs
+
+- [ ] **Switching:** the app opens on **Live**. With demo data on, tap
+  **History**, wait a few seconds, then tap **Live**: the bpm is current,
+  and the demo data is still on.
+- [ ] **Picker over the tabs:** tap **Find strap**. The picker covers the
+  tab bar. Go back, by the back button and by swiping (iOS) or the system
+  back gesture (Android): the Live tab shows, as it was.
+
 ## Run log
 
 | Date | Build (commit) | Phone and OS | Strap | Result |
