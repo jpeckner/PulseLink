@@ -230,4 +230,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tapToConnect => 'Tap your strap to connect to it.';
+
+  @override
+  String get liveTab => 'Live';
+
+  @override
+  String get historyTab => 'History';
+
+  @override
+  String get historyTitle => 'History';
+
+  @override
+  String get historyComingTitle => 'Your chart is coming here';
+
+  @override
+  String get historyComingDetail =>
+      'PulseLink saves your readings on this phone for 30 days. This tab will show them.';
 }

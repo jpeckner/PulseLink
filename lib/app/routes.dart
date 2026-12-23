@@ -18,7 +18,7 @@ part 'routes.g.dart';
 // test/app/router_test.dart opens every route by its generated location, so
 // the two can't come apart.
 
-/// The live heart rate: where the app opens.
+/// The Live tab: the live heart rate, where the app opens.
 @TypedGoRoute<LiveRoute>(
   path: LiveRoute.path,
   routes: [TypedGoRoute<StrapPickerRoute>(path: StrapPickerRoute.path)],
@@ -29,10 +29,18 @@ class LiveRoute extends GoRouteData with $LiveRoute {
   static const path = '/';
 }
 
-/// The strap picker, over the live screen. Push it as a
+/// The strap picker, over the live screen and the tab bar. Push it as a
 /// `DiscoveredStrap`: it returns the strap picked, or null.
 class StrapPickerRoute extends GoRouteData with $StrapPickerRoute {
   const new();
 
   static const path = 'find-strap';
+}
+
+/// The History tab: stored readings.
+@TypedGoRoute<HistoryRoute>(path: HistoryRoute.path)
+class HistoryRoute extends GoRouteData with $HistoryRoute {
+  const new();
+
+  static const path = '/sessions';
 }

@@ -259,5 +259,26 @@
   "tapToConnect": "Tap your strap to connect to it.",
   "@tapToConnect": {
     "description": "Instruction under the list of straps found."
+  },
+
+  "liveTab": "Live",
+  "@liveTab": {
+    "description": "Tab bar label for the live heart rate."
+  },
+  "historyTab": "History",
+  "@historyTab": {
+    "description": "Tab bar label for stored readings."
+  },
+  "historyTitle": "History",
+  "@historyTitle": {
+    "description": "Title of the History tab's screen, in its app bar."
+  },
+  "historyComingTitle": "Your chart is coming here",
+  "@historyComingTitle": {
+    "description": "Placeholder title on the History tab, until it has a chart of stored readings."
+  },
+  "historyComingDetail": "PulseLink saves your readings on this phone for 30 days. This tab will show them.",
+  "@historyComingDetail": {
+    "description": "Placeholder text on the History tab, until it has a chart of stored readings."
   }
 }

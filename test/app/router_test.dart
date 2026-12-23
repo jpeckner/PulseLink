@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/app.dart';
 import 'package:pulselink/app/router.dart';
 import 'package:pulselink/app/routes.dart';
@@ -13,6 +14,7 @@ import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
 import 'package:pulselink/blocs/storage_warning/storage_warning_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/domain/discovered_strap.dart';
+import 'package:pulselink/ui/history/history_screen.dart';
 import 'package:pulselink/ui/live/live_heart_rate_screen.dart';
 import 'package:pulselink/ui/picker/strap_picker_screen.dart';
 
@@ -79,6 +81,7 @@ void main() {
 
       for (final (location, screen) in [
         (const StrapPickerRoute().location, StrapPickerScreen),
+        (const HistoryRoute().location, HistoryScreen),
         (const LiveRoute().location, LiveHeartRateScreen),
       ]) {
         router.go(location);
@@ -119,6 +122,57 @@ void main() {
       expect(selected, isEmpty);
       expect(scanner.isScanning, isFalse);
       expect(find.byType(LiveHeartRateScreen), findsOneWidget);
+    });
+
+    /// Taps the tab with [label], in the tab bar.
+    Future<void> tapTab(WidgetTester tester, String label) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text(label),
+        ),
+      );
+      await settle(tester);
+    }
+
+    testWidgets('the tab bar switches tabs, keeping the live screen as it '
+        'was', (tester) async {
+      final router = await pumpApp(tester);
+      final live = tester.element(find.byType(LiveHeartRateScreen));
+
+      await tapTab(tester, english.historyTab);
+      expect(find.byType(HistoryScreen), findsOneWidget);
+      expect(find.text(english.historyComingDetail), findsOneWidget);
+      expect(find.text(english.disclaimer), findsOneWidget);
+      // Kept, but hidden.
+      expect(find.byType(LiveHeartRateScreen), findsNothing);
+      expect(router.state.uri.toString(), const HistoryRoute().location);
+
+      await tapTab(tester, english.liveTab);
+      expect(find.byType(HistoryScreen), findsNothing);
+      expect(tester.element(find.byType(LiveHeartRateScreen)), same(live));
+      expect(router.state.uri.toString(), const LiveRoute().location);
+    });
+
+    testWidgets('tapping the showing tab stays on it', (tester) async {
+      final router = await pumpApp(tester);
+
+      await tapTab(tester, english.liveTab);
+
+      expect(find.byType(LiveHeartRateScreen), findsOneWidget);
+      expect(router.state.uri.toString(), const LiveRoute().location);
+    });
+
+    testWidgets('the picker covers the tab bar, so it never scans behind '
+        'another tab', (tester) async {
+      await pumpApp(tester);
+      expect(find.byType(NavigationBar), findsOneWidget);
+
+      await tester.tap(find.byTooltip(english.findStrapTooltip));
+      await settle(tester);
+
+      expect(find.byType(StrapPickerScreen), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
     });
 
     testWidgets('launching from a link to an unknown path opens the live '

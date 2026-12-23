@@ -16,6 +16,8 @@ Every branch that changes what the app's user sees adds a line under
 
 ### Added
 
+- **Live and History tabs.** Your live heart rate now has a History tab
+  beside it, where a chart of your saved readings is coming.
 - **A warning when readings can't be saved.** Your heart rate keeps
   showing if your phone runs out of space, or saving fails for another
   reason, and PulseLink keeps the readings until it can save them, trying
