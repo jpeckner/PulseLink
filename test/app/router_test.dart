@@ -14,7 +14,6 @@ import 'package:pulselink/blocs/storage_warning/storage_warning_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/domain/discovered_strap.dart';
 import 'package:pulselink/ui/live/live_heart_rate_screen.dart';
-import 'package:pulselink/ui/not_found/not_found_screen.dart';
 import 'package:pulselink/ui/picker/strap_picker_screen.dart';
 
 import '../helpers/discovered_strap.dart';
@@ -85,7 +84,6 @@ void main() {
         router.go(location);
         await settle(tester);
         expect(find.byType(screen), findsOneWidget, reason: location);
-        expect(find.byType(NotFoundScreen), findsNothing, reason: location);
       }
     });
 
@@ -123,18 +121,38 @@ void main() {
       expect(find.byType(LiveHeartRateScreen), findsOneWidget);
     });
 
-    testWidgets('an unknown path shows the not-found page, which leads back '
-        'to the live screen', (tester) async {
+    testWidgets('launching from a link to an unknown path opens the live '
+        'screen', (tester) async {
+      tester.platformDispatcher.defaultRouteNameTestValue = '/no-such-page';
+      addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+
       final router = await pumpApp(tester);
-
-      router.go('/no-such-page');
+      // From the first frame, with no error page before it.
+      expect(find.byType(LiveHeartRateScreen), findsOneWidget);
       await settle(tester);
-      expect(find.text(english.notFoundTitle), findsOneWidget);
-      expect(find.text(english.notFoundDetail), findsOneWidget);
 
-      await tester.tap(find.text(english.goToLiveButton));
+      expect(find.byType(LiveHeartRateScreen), findsOneWidget);
+      expect(router.state.uri.toString(), const LiveRoute().location);
+    });
+
+    testWidgets('a link to an unknown path while the app is open changes '
+        'nothing', (tester) async {
+      await pumpApp(tester);
+      await tester.tap(find.byTooltip(english.findStrapTooltip));
       await settle(tester);
-      expect(find.byType(NotFoundScreen), findsNothing);
+
+      await tester.binding.handlePushRoute('/no-such-page');
+      await settle(tester);
+
+      // The picker is still open, scanning, and returns the strap picked.
+      expect(find.byType(StrapPickerScreen), findsOneWidget);
+      expect(scanner.isScanning, isTrue);
+      final strap = discoveredStrapOf('polar', 'Polar H10');
+      scanner.emit(.found(strap));
+      await tester.pump();
+      await tester.tap(find.text('Polar H10'));
+      await settle(tester);
+      expect(selected, [strap]);
       expect(find.byType(LiveHeartRateScreen), findsOneWidget);
     });
   });

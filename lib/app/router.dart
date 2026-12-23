@@ -14,7 +14,6 @@ import 'package:pulselink/domain/app_version.dart';
 import 'package:pulselink/domain/discovered_strap.dart';
 import 'package:pulselink/ui/live/live_heart_rate_screen.dart';
 import 'package:pulselink/ui/live/storage_warning_banner.dart';
-import 'package:pulselink/ui/not_found/not_found_screen.dart';
 import 'package:pulselink/ui/picker/strap_picker_screen.dart';
 
 /// The app's screens, at the paths in routes.dart. Passes each screen its
@@ -70,7 +69,12 @@ GoRouter pulseLinkRouter({
       ],
     ),
   ],
-  // An unknown path is outside input, such as a bad link, not an error.
-  errorBuilder: (context, _) =>
-      NotFoundScreen(onGoToLive: () => const LiveRoute().go(context)),
+  // An unknown path is outside input, such as a bad link, not an error. It
+  // only opens the app: what's showing stays, or at launch, when nothing is
+  // yet, the live screen opens.
+  onException: (_, _, router) {
+    if (router.routerDelegate.currentConfiguration.isEmpty) {
+      router.go(const LiveRoute().location);
+    }
+  },
 );

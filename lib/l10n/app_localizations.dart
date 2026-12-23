@@ -417,24 +417,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap your strap to connect to it.'**
   String get tapToConnect;
-
-  /// Title of the page shown for a link the app has no screen for.
-  ///
-  /// In en, this message translates to:
-  /// **'Page not found'**
-  String get notFoundTitle;
-
-  /// Explains the page shown for a link the app has no screen for.
-  ///
-  /// In en, this message translates to:
-  /// **'PulseLink has nothing at this link.'**
-  String get notFoundDetail;
-
-  /// Button on the page-not-found page that opens the live heart-rate screen.
-  ///
-  /// In en, this message translates to:
-  /// **'Go to live heart rate'**
-  String get goToLiveButton;
 }
 
 class _AppLocalizationsDelegate

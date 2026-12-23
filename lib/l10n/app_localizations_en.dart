@@ -230,13 +230,4 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tapToConnect => 'Tap your strap to connect to it.';
-
-  @override
-  String get notFoundTitle => 'Page not found';
-
-  @override
-  String get notFoundDetail => 'PulseLink has nothing at this link.';
-
-  @override
-  String get goToLiveButton => 'Go to live heart rate';
 }
