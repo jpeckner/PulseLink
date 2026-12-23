@@ -39,6 +39,7 @@ flowchart TB
     lhr["LiveHeartRateCubit<br/>noStrap · waiting · reading with isStale · connectionFailed<br/>stale 10 s after the sample's timestamp"]
     battery["StrapBatteryCubit<br/>BatteryLevel or unknown"]
     storageWarning["StorageWarningCubit<br/>none · nearlyFull · notSaving with reason, since and limit<br/>dismissed until worse, back, or an hour on"]
+    chartCubit["ReadingsChartCubit<br/>range and times shown, with<br/>loading · loaded with HeartRateHistory · failed"]
     pickerCubit["StrapPickerCubit<br/>scanning with straps found · failed"]
     selection["StrapSelection<br/>switches to the picked strap,<br/>restarts the live cubit"]
     sync["WatchSync<br/>iOS only · not a Cubit<br/>sends each change to the watch,<br/>with whether readings are saved"]
@@ -73,6 +74,7 @@ flowchart TB
   tabs --> live
   tabs --> history
   history --> disclaimer
+  chartCubit --> store
   live --> problem
   live --> disclaimer
   live --> storageBanner
@@ -132,6 +134,7 @@ flowchart TB
 | Widgets | `LiveHeartRateScreen` | Shows the cubits' state. Holds no logic beyond choosing what to draw. |
 | Widgets | `StrapPickerScreen` | Lists straps while scanning. Its `BlocProvider` creates the picker cubit and closes it with the screen. |
 | State | `LiveHeartRateCubit` | Turns the source's samples, failures and connection drops into screen state. A timer marks a reading stale 10 seconds after its timestamp. |
+| State | `ReadingsChartCubit` | Reads the chart's stretch of time from `ReadingStore`: every reading for an hour, each minute for a day or a week. While it shows the latest, it follows `addResults` and reads only what's new, no more often than would move the chart by a pixel. It reads nothing while another tab shows, and afresh when its tab shows again. |
 | State | `StorageWarningCubit` | What the storage banner says, from `ReadingRecorder`'s status and `LowStorageMonitor`: readings not being saved (storage full, or another failure), and whether the earliest will soon be, or are being, lost; or, while they're saved, that the phone is nearly full. Dismissing hides the warning showing now; it comes back when it gets worse, clears and returns, or an hour later if it goes on. Retry now asks the recorder to save. `StorageWarningBanner`, a `MaterialBanner` above the heart rate, shows it. |
 | State | `StrapBatteryCubit` | The strap's battery level, kept apart so a battery update doesn't redraw the readout. |
 | State | `StrapSelection` | Switches the switchable source to the picked strap, then restarts the live cubit. Release builds only; debug and profile builds use `DemoSelection` (`lib/blocs/debug/`), which also switches to demo data and back to no strap, and holds the `HeartRateSource` that labels demo data. |
