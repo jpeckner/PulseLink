@@ -328,7 +328,7 @@ directly: it reports that the app isn't made for it.
 
 ## Text and translations
 
-Every string the app shows comes from `lib/l10n/app_en.arb`, through Flutter's
+Every string the phone app shows comes from `lib/l10n/app_en.arb`, through Flutter's
 gen-l10n (`flutter_localizations` and `intl`, configured in `l10n.yaml`). It
 generates `AppLocalizations`, with one typed getter or method per string, so
 the UI reads `context.l10n.tryAgain`, and a missing or misspelled string is a
@@ -349,8 +349,17 @@ The `no_hardcoded_ui_strings` lint flags a string literal in the UI. Debug-only
 code (`debug_*.dart` files and `debug/` folders) is exempt, since release
 builds drop it. To add a language later, add `app_<code>.arb` beside the
 English one and regenerate; `MaterialApp` picks it up through
-`AppLocalizations.supportedLocales`. The watch app's SwiftUI text isn't
-covered yet.
+`AppLocalizations.supportedLocales`. The watch app has its own
+strings, below.
+
+The watch app's strings are in a string catalog,
+`ios/PulseLinkWatch/Localizable.xcstrings`, which Xcode turns into symbols, so
+the UI reads `Text(.noStrapTitle)`, and a missing string is a compile error
+there too. To add one, open the catalog in Xcode, add a key with its English
+text and a comment, and set it to be managed manually, which is what makes
+Xcode generate its symbol. Use named placeholders, such as `%(time)@`. Xcode's
+editor also adds languages. SwiftLint's `no_hardcoded_watch_text` rule flags a
+string literal in the watch app's UI.
 
 ## iOS build warnings
 
