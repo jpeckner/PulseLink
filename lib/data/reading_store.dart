@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for the full license text.
 
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:pulselink/domain/heart_rate_history.dart';
 import 'package:pulselink/domain/stored_reading.dart';
 
 part 'reading_store.freezed.dart';
@@ -96,6 +97,18 @@ abstract interface class ReadingStore {
   /// The readings measured from [from] up to but not including [to], oldest
   /// first.
   Future<ReadingStoreQuery<StoredReading>> readingsBetween({
+    required DateTime from,
+    required DateTime to,
+  });
+
+  /// The heart rate measured from [from] up to but not including [to], a
+  /// minute at a time, oldest first, for ranges too long to load every
+  /// reading of.
+  ///
+  /// Each span covers one clock minute, or part of one: a gap (more than
+  /// [readingGapThreshold] with no heart rate) splits the minute it's in, so
+  /// no span has a gap inside it. A minute with no heart rate has no span.
+  Future<ReadingStoreQuery<HeartRateSpan>> heartRateByMinute({
     required DateTime from,
     required DateTime to,
   });

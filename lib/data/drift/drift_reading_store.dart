@@ -15,6 +15,7 @@ import 'package:pulselink/data/drift/row_marker.dart';
 import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/data/tracker_service.dart';
 import 'package:pulselink/domain/beats_per_minute.dart';
+import 'package:pulselink/domain/heart_rate_history.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/stored_reading.dart';
 
@@ -297,6 +298,65 @@ class DriftReadingStore implements ReadingStore {
   });
 
   @override
+  Future<ReadingStoreQuery<HeartRateSpan>> heartRateByMinute({
+    required DateTime from,
+    required DateTime to,
+  }) => _query('read the heart rate by minute', () async {
+    final start = Variable.withInt(from.microsecondsSinceEpoch);
+    final end = Variable.withInt(to.microsecondsSinceEpoch);
+    const highest = Variable<int>(BeatsPerMinute.max);
+    final (rows, invalid) = await _database.transaction(() async {
+      // `run` goes up by one at each reading that comes after a gap, so
+      // grouping by it as well as the minute splits a minute at its gaps.
+      final rows = await _database
+          .customSelect(
+            '''
+WITH measured AS (
+  SELECT id, measured_at, beats_per_minute,
+    measured_at - LAG(measured_at) OVER (ORDER BY measured_at, id) > ?
+      AS follows_gap
+  FROM readings
+  WHERE measured_at >= ? AND measured_at < ?
+    AND beats_per_minute BETWEEN 1 AND ?
+), runs AS (
+  SELECT measured_at, beats_per_minute,
+    -- The first reading follows nothing, so its follows_gap is null.
+    SUM(COALESCE(follows_gap, 0)) OVER (
+      ORDER BY measured_at, id ROWS UNBOUNDED PRECEDING
+    ) AS run
+  FROM measured
+)
+SELECT MIN(measured_at) AS first_at, MAX(measured_at) AS last_at,
+  MIN(beats_per_minute) AS lowest, AVG(beats_per_minute) AS average,
+  MAX(beats_per_minute) AS highest
+FROM runs
+GROUP BY run, measured_at / ?
+ORDER BY first_at''',
+            variables: [
+              Variable.withInt(readingGapThreshold.inMicroseconds),
+              start,
+              end,
+              highest,
+              Variable.withInt(Duration.microsecondsPerMinute),
+            ],
+          )
+          .get();
+      final invalid = await _database
+          .customSelect(
+            'SELECT COUNT(*) AS invalid FROM readings '
+            'WHERE measured_at >= ? AND measured_at < ? '
+            'AND beats_per_minute NOT BETWEEN 1 AND ?',
+            variables: [start, end, highest],
+          )
+          .map((row) => row.read<int>('invalid'))
+          .getSingle();
+      return (rows, invalid);
+    });
+    _reportInvalid(invalid, 'readings');
+    return [for (final row in rows) ?_span(row)];
+  });
+
+  @override
   Future<ReadingStoreQuery<ConnectionEvent>> connectionEventsBetween({
     required DateTime from,
     required DateTime to,
@@ -528,6 +588,23 @@ class DriftReadingStore implements ReadingStore {
       return null;
     }
     return HeartRateSample.unavailable(timestamp: timestamp, reason: reason);
+  }
+
+  /// The span [row] holds, or null if its heart rates aren't valid, which
+  /// [heartRateByMinute]'s query rules out.
+  static HeartRateSpan? _span(QueryRow row) {
+    final lowest = BeatsPerMinute.tryFrom(row.read<int>('lowest'));
+    final highest = BeatsPerMinute.tryFrom(row.read<int>('highest'));
+    if (lowest == null || highest == null) {
+      return null;
+    }
+    return HeartRateSpan(
+      firstAt: _utc(row.read<int>('first_at')),
+      lastAt: _utc(row.read<int>('last_at')),
+      lowest: lowest,
+      average: row.read<double>('average'),
+      highest: highest,
+    );
   }
 
   /// The connection event [row] holds, or null if it isn't a valid one.

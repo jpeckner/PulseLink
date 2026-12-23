@@ -5,6 +5,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pulselink/data/debug/debug_disk_space_store.dart';
 import 'package:pulselink/data/reading_store.dart';
+import 'package:pulselink/domain/heart_rate_history.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/stored_reading.dart';
 
@@ -72,6 +73,21 @@ void main() {
           to: _at.add(const Duration(seconds: 1)),
         ),
         ReadingStoreQuery<StoredReading>.loaded([_reading()]),
+      );
+      final minute = HeartRateSpan.reading(
+        MeasuredHeartRateSample(
+          beatsPerMinute: beatsPerMinuteOf(72),
+          timestamp: _at,
+          skinContact: SkinContact.detected,
+        ),
+      );
+      inner.minutes.add(minute);
+      expect(
+        await store.heartRateByMinute(
+          from: _at,
+          to: _at.add(const Duration(minutes: 1)),
+        ),
+        ReadingStoreQuery<HeartRateSpan>.loaded([minute]),
       );
       expect(await store.deleteBefore(_at), ReadingStoreResult.done);
       expect(inner.deletedBefore, [_at]);

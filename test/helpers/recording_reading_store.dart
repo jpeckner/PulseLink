@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:pulselink/data/reading_recorder.dart';
 import 'package:pulselink/data/reading_store.dart';
+import 'package:pulselink/domain/heart_rate_history.dart';
 import 'package:pulselink/domain/stored_reading.dart';
 
 import 'recording_tracker_service.dart';
@@ -18,6 +19,10 @@ class RecordingReadingStore implements ReadingStore {
 
   /// The connection events stored, as for [readings].
   final events = <ConnectionEvent>[];
+
+  /// What [heartRateByMinute] returns, for the range asked for. Not worked
+  /// out from [readings]: a test sets it.
+  final minutes = <HeartRateSpan>[];
 
   final deletedBefore = <DateTime>[];
 
@@ -116,6 +121,15 @@ class RecordingReadingStore implements ReadingStore {
       if (!reading.sample.timestamp.isBefore(from) &&
           reading.sample.timestamp.isBefore(to))
         reading,
+  ]);
+
+  @override
+  Future<ReadingStoreQuery<HeartRateSpan>> heartRateByMinute({
+    required DateTime from,
+    required DateTime to,
+  }) async => ReadingStoreQuery.loaded([
+    for (final minute in minutes)
+      if (!minute.firstAt.isBefore(from) && minute.firstAt.isBefore(to)) minute,
   ]);
 
   @override

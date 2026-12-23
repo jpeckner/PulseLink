@@ -51,6 +51,8 @@ the `RowMarker` the store takes. Only `DebugDemoMarker` (in `drift/debug/`,
 which `debugApp` passes) implements it. It creates those tables itself,
 with the first demo row, so they aren't part of `PulseLinkDatabase` or its
 saved schemas, and a release build's database never has them.
+For long ranges, `heartRateByMinute` works out each minute's lowest, average
+and highest heart rate in SQL, rather than loading every reading.
 After any change to the tables, raise `schemaVersion`, write the migration,
 and run `dart run drift_dev make-migrations`, which saves the new schema in
 `drift_schemas/` and writes the migration tests in `test/drift/`.
