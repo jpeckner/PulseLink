@@ -8,6 +8,7 @@ import 'package:bloc/bloc.dart';
 import 'package:clock/clock.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_state.dart';
 import 'package:pulselink/data/strap_data_source.dart';
+import 'package:pulselink/domain/heart_rate_history.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 
@@ -17,7 +18,7 @@ import 'package:pulselink/domain/strap_connection_failure.dart';
 /// A sample is stale once it's older than [staleAfter], measured from its own
 /// timestamp, even if the source still says it's connected.
 class LiveHeartRateCubit extends Cubit<LiveHeartRateState> {
-  new({required this._source, this.staleAfter = const Duration(seconds: 10)})
+  new({required this._source, this.staleAfter = readingGapThreshold})
     : super(const LiveHeartRateState.waiting());
 
   final Duration staleAfter;

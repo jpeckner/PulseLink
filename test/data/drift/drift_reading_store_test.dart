@@ -11,9 +11,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pulselink/data/drift/drift_reading_store.dart';
 import 'package:pulselink/data/drift/pulselink_database.dart';
 import 'package:pulselink/data/reading_store.dart';
+import 'package:pulselink/domain/heart_rate_history.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/stored_reading.dart';
 
+import '../../helpers/average_heart_rate.dart';
 import '../../helpers/beats_per_minute.dart';
 import '../../helpers/recording_reading_store.dart';
 import '../../helpers/recording_tracker_service.dart';
@@ -123,6 +125,112 @@ void main() {
         ReadingStoreResult.failed,
       );
       expect(await allReadings(), isEmpty);
+    });
+  });
+
+  group('heartRateByMinute', () {
+    Future<List<HeartRateSpan>> minutes({int from = 0, int to = 3600}) async =>
+        _loaded(await store.heartRateByMinute(from: _at(from), to: _at(to)));
+
+    HeartRateSpan span(
+      int first,
+      int last, {
+      required int lowest,
+      required double average,
+      required int highest,
+    }) => HeartRateSpan(
+      firstAt: _at(first),
+      lastAt: _at(last),
+      lowest: beatsPerMinuteOf(lowest),
+      average: averageHeartRateOf(average),
+      highest: beatsPerMinuteOf(highest),
+    );
+
+    Future<void> addAll(Iterable<StoredReading> readings) async => expect(
+      await store.addAll([for (final r in readings) store.pendingReading(r)]),
+      ReadingStoreResult.done,
+    );
+
+    test('is empty without readings', () async {
+      expect(await minutes(), isEmpty);
+    });
+
+    test("gives each minute's lowest, average and highest, oldest "
+        'first', () async {
+      await addAll([
+        _measured(60, bpm: 100),
+        _measured(50, bpm: 71),
+        _measured(55, bpm: 80),
+        _measured(45, bpm: 70),
+      ]);
+
+      expect(await minutes(), [
+        span(45, 55, lowest: 70, average: 221 / 3, highest: 80),
+        span(60, 60, lowest: 100, average: 100, highest: 100),
+      ]);
+    });
+
+    test('splits a minute at a gap of more than 10 seconds', () async {
+      await addAll([
+        _measured(0, bpm: 60),
+        _measured(10, bpm: 62),
+        _measured(21, bpm: 90),
+        _measured(22, bpm: 92),
+      ]);
+
+      expect(await minutes(), [
+        span(0, 10, lowest: 60, average: 61, highest: 62),
+        span(21, 22, lowest: 90, average: 91, highest: 92),
+      ]);
+    });
+
+    test('counts time with no heart rate as a gap, even while the strap is '
+        'sending', () async {
+      await addAll([
+        _measured(0),
+        for (var second = 1; second < 20; second++) _unavailable(second),
+        _measured(20),
+      ]);
+
+      expect(await minutes(), [
+        span(0, 0, lowest: 72, average: 72, highest: 72),
+        span(20, 20, lowest: 72, average: 72, highest: 72),
+      ]);
+    });
+
+    test('includes the start of the range, but not the end', () async {
+      await addAll([_measured(0), _measured(60), _measured(120)]);
+
+      expect(await minutes(from: 60, to: 120), [
+        span(60, 60, lowest: 72, average: 72, highest: 72),
+      ]);
+    });
+
+    test('leaves out and reports stored heart rates that are not '
+        'valid', () async {
+      await addAll([_measured(0)]);
+      for (final bpm in [0, 300]) {
+        await database.customStatement(
+          'INSERT INTO readings (measured_at, beats_per_minute, skin_contact) '
+          'VALUES (?, ?, ?)',
+          [_at(1).microsecondsSinceEpoch, bpm, 'detected'],
+        );
+      }
+
+      expect(await minutes(), [
+        span(0, 0, lowest: 72, average: 72, highest: 72),
+      ]);
+      expect(tracker.errors, hasLength(1));
+    });
+
+    test('says so when the database fails', () async {
+      await database.customStatement('DROP TABLE readings');
+
+      expect(
+        await store.heartRateByMinute(from: _at(0), to: _at(60)),
+        const ReadingStoreQuery<HeartRateSpan>.failed(),
+      );
+      expect(tracker.errors, hasLength(1));
     });
   });
 

@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for the full license text.
 
 import 'package:pulselink/data/reading_store.dart';
+import 'package:pulselink/domain/heart_rate_history.dart';
 import 'package:pulselink/domain/stored_reading.dart';
 
 /// Debug and profile builds only. The disk space the debug override fakes.
@@ -68,6 +69,12 @@ class DebugDiskSpaceStore implements ReadingStore {
     required DateTime from,
     required DateTime to,
   }) => _inner.readingsBetween(from: from, to: to);
+
+  @override
+  Future<ReadingStoreQuery<HeartRateSpan>> heartRateByMinute({
+    required DateTime from,
+    required DateTime to,
+  }) => _inner.heartRateByMinute(from: from, to: to);
 
   @override
   Future<ReadingStoreQuery<ConnectionEvent>> connectionEventsBetween({

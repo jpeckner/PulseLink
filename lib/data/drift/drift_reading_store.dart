@@ -14,7 +14,9 @@ import 'package:pulselink/data/drift/pulselink_database.dart';
 import 'package:pulselink/data/drift/row_marker.dart';
 import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/data/tracker_service.dart';
+import 'package:pulselink/domain/average_heart_rate.dart';
 import 'package:pulselink/domain/beats_per_minute.dart';
+import 'package:pulselink/domain/heart_rate_history.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/stored_reading.dart';
 
@@ -23,6 +25,68 @@ const _sqliteFull = 13;
 
 /// ENOSPC, the system's error for a full disk, on iOS and Android alike.
 const _noSpaceLeft = 28;
+
+// Column names, for the SQL written by hand below. They're constants, so SQL
+// made with them is too, and no value can get into it.
+
+// The readings table's, as drift names them (see Readings).
+const _id = 'id';
+const _measuredAt = 'measured_at';
+const _beatsPerMinute = 'beats_per_minute';
+
+// Those _heartRateByMinuteSql works out on the way.
+const _followsGap = 'follows_gap';
+const _run = 'run';
+
+// Those the queries return.
+const _firstAt = 'first_at';
+const _lastAt = 'last_at';
+const _lowest = 'lowest';
+const _average = 'average';
+const _highest = 'highest';
+const _invalid = 'invalid';
+
+/// Deletes the oldest readings. Its variable is how many.
+const _deleteOldestSql =
+    'DELETE FROM readings WHERE $_id IN (SELECT $_id FROM readings '
+    'ORDER BY $_measuredAt, $_id LIMIT ?)';
+
+/// Each minute's lowest, average and highest heart rate. Its variables are
+/// the longest time between readings that isn't a gap, the start and end
+/// times, the highest valid heart rate, and a minute's length.
+///
+/// `run` goes up by one at each reading that comes after a gap, so grouping
+/// by it as well as the minute splits a minute at its gaps.
+const _heartRateByMinuteSql =
+    '''
+WITH measured AS (
+  SELECT $_id, $_measuredAt, $_beatsPerMinute,
+    $_measuredAt - LAG($_measuredAt) OVER (ORDER BY $_measuredAt, $_id) > ?
+      AS $_followsGap
+  FROM readings
+  WHERE $_measuredAt >= ? AND $_measuredAt < ?
+    AND $_beatsPerMinute BETWEEN 1 AND ?
+), runs AS (
+  SELECT $_measuredAt, $_beatsPerMinute,
+    -- The first reading follows nothing, so its $_followsGap is null.
+    SUM(COALESCE($_followsGap, 0)) OVER (
+      ORDER BY $_measuredAt, $_id ROWS UNBOUNDED PRECEDING
+    ) AS $_run
+  FROM measured
+)
+SELECT MIN($_measuredAt) AS $_firstAt, MAX($_measuredAt) AS $_lastAt,
+  MIN($_beatsPerMinute) AS $_lowest, AVG($_beatsPerMinute) AS $_average,
+  MAX($_beatsPerMinute) AS $_highest
+FROM runs
+GROUP BY $_run, $_measuredAt / ?
+ORDER BY $_firstAt''';
+
+/// How many readings have a heart rate that isn't valid. Its variables are
+/// the start and end times, and the highest valid heart rate.
+const _countInvalidSql =
+    'SELECT COUNT(*) AS $_invalid FROM readings '
+    'WHERE $_measuredAt >= ? AND $_measuredAt < ? '
+    'AND $_beatsPerMinute NOT BETWEEN 1 AND ?';
 
 /// A [ReadingStore] in PulseLink's SQLite database, through drift.
 ///
@@ -202,8 +266,7 @@ class DriftReadingStore implements ReadingStore {
       // Their RR intervals, and any demo marks, go with them, through the
       // cascade.
       deleted = await _database.customUpdate(
-        'DELETE FROM readings WHERE id IN (SELECT id FROM readings '
-        'ORDER BY measured_at, id LIMIT ?)',
+        _deleteOldestSql,
         variables: [Variable.withInt(_makeRoomBatch)],
         updates: {_database.readings, _database.rrIntervals},
         updateKind: UpdateKind.delete,
@@ -294,6 +357,37 @@ class DriftReadingStore implements ReadingStore {
     ];
     _reportInvalid(rows.length - stored.length, 'readings');
     return stored;
+  });
+
+  @override
+  Future<ReadingStoreQuery<HeartRateSpan>> heartRateByMinute({
+    required DateTime from,
+    required DateTime to,
+  }) => _query('read the heart rate by minute', () async {
+    final start = Variable.withInt(from.microsecondsSinceEpoch);
+    final end = Variable.withInt(to.microsecondsSinceEpoch);
+    const highest = Variable<int>(BeatsPerMinute.max);
+    final (rows, invalid) = await _database.transaction(() async {
+      final rows = await _database
+          .customSelect(
+            _heartRateByMinuteSql,
+            variables: [
+              Variable.withInt(readingGapThreshold.inMicroseconds),
+              start,
+              end,
+              highest,
+              Variable.withInt(Duration.microsecondsPerMinute),
+            ],
+          )
+          .get();
+      final invalid = await _database
+          .customSelect(_countInvalidSql, variables: [start, end, highest])
+          .map((row) => row.read<int>(_invalid))
+          .getSingle();
+      return (rows, invalid);
+    });
+    _reportInvalid(invalid, 'readings');
+    return [for (final row in rows) ?_span(row)];
   });
 
   @override
@@ -528,6 +622,24 @@ class DriftReadingStore implements ReadingStore {
       return null;
     }
     return HeartRateSample.unavailable(timestamp: timestamp, reason: reason);
+  }
+
+  /// The span [row] holds, or null if its heart rates aren't valid, which
+  /// [heartRateByMinute]'s query rules out.
+  static HeartRateSpan? _span(QueryRow row) {
+    final lowest = BeatsPerMinute.tryFrom(row.read<int>(_lowest));
+    final average = AverageHeartRate.tryFrom(row.read<double>(_average));
+    final highest = BeatsPerMinute.tryFrom(row.read<int>(_highest));
+    if (lowest == null || average == null || highest == null) {
+      return null;
+    }
+    return HeartRateSpan(
+      firstAt: _utc(row.read<int>(_firstAt)),
+      lastAt: _utc(row.read<int>(_lastAt)),
+      lowest: lowest,
+      average: average,
+      highest: highest,
+    );
   }
 
   /// The connection event [row] holds, or null if it isn't a valid one.
