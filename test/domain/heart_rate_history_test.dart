@@ -7,6 +7,7 @@ import 'package:pulselink/domain/heart_rate_history.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/stored_reading.dart';
 
+import '../helpers/average_heart_rate.dart';
 import '../helpers/beats_per_minute.dart';
 
 DateTime _at(int seconds) =>
@@ -16,7 +17,7 @@ HeartRateSpan _span(int first, [int? last]) => HeartRateSpan(
   firstAt: _at(first),
   lastAt: _at(last ?? first),
   lowest: beatsPerMinuteOf(70),
-  average: 72.5,
+  average: averageHeartRateOf(72.5),
   highest: beatsPerMinuteOf(75),
 );
 
@@ -39,7 +40,7 @@ void main() {
         firstAt: _at(3),
         lastAt: _at(3),
         lowest: beatsPerMinuteOf(72),
-        average: 72,
+        average: averageHeartRateOf(72),
         highest: beatsPerMinuteOf(72),
       ),
     );

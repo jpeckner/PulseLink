@@ -17,8 +17,7 @@ mixin _$HeartRateSpan {
 
 /// When the stretch's first reading was measured.
  DateTime get firstAt;/// When its last reading was measured: [firstAt], if it has only one.
- DateTime get lastAt; BeatsPerMinute get lowest;/// The mean of its readings, in beats per minute.
- double get average; BeatsPerMinute get highest;
+ DateTime get lastAt; BeatsPerMinute get lowest; AverageHeartRate get average; BeatsPerMinute get highest;
 /// Create a copy of HeartRateSpan
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -54,7 +53,7 @@ abstract mixin class $HeartRateSpanCopyWith<$Res>  {
   factory $HeartRateSpanCopyWith(HeartRateSpan value, $Res Function(HeartRateSpan) _then) = _$HeartRateSpanCopyWithImpl;
 @useResult
 $Res call({
- DateTime firstAt, DateTime lastAt, BeatsPerMinute lowest, double average, BeatsPerMinute highest
+ DateTime firstAt, DateTime lastAt, BeatsPerMinute lowest, AverageHeartRate average, BeatsPerMinute highest
 });
 
 
@@ -77,7 +76,7 @@ firstAt: null == firstAt ? _self.firstAt : firstAt // ignore: cast_nullable_to_n
 as DateTime,lastAt: null == lastAt ? _self.lastAt : lastAt // ignore: cast_nullable_to_non_nullable
 as DateTime,lowest: null == lowest ? _self.lowest : lowest // ignore: cast_nullable_to_non_nullable
 as BeatsPerMinute,average: null == average ? _self.average : average // ignore: cast_nullable_to_non_nullable
-as double,highest: null == highest ? _self.highest : highest // ignore: cast_nullable_to_non_nullable
+as AverageHeartRate,highest: null == highest ? _self.highest : highest // ignore: cast_nullable_to_non_nullable
 as BeatsPerMinute,
   ));
 }
@@ -163,7 +162,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( DateTime firstAt,  DateTime lastAt,  BeatsPerMinute lowest,  double average,  BeatsPerMinute highest)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( DateTime firstAt,  DateTime lastAt,  BeatsPerMinute lowest,  AverageHeartRate average,  BeatsPerMinute highest)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _HeartRateSpan() when $default != null:
 return $default(_that.firstAt,_that.lastAt,_that.lowest,_that.average,_that.highest);case _:
@@ -184,7 +183,7 @@ return $default(_that.firstAt,_that.lastAt,_that.lowest,_that.average,_that.high
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( DateTime firstAt,  DateTime lastAt,  BeatsPerMinute lowest,  double average,  BeatsPerMinute highest)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( DateTime firstAt,  DateTime lastAt,  BeatsPerMinute lowest,  AverageHeartRate average,  BeatsPerMinute highest)  $default,) {final _that = this;
 switch (_that) {
 case _HeartRateSpan():
 return $default(_that.firstAt,_that.lastAt,_that.lowest,_that.average,_that.highest);case _:
@@ -204,7 +203,7 @@ return $default(_that.firstAt,_that.lastAt,_that.lowest,_that.average,_that.high
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( DateTime firstAt,  DateTime lastAt,  BeatsPerMinute lowest,  double average,  BeatsPerMinute highest)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( DateTime firstAt,  DateTime lastAt,  BeatsPerMinute lowest,  AverageHeartRate average,  BeatsPerMinute highest)?  $default,) {final _that = this;
 switch (_that) {
 case _HeartRateSpan() when $default != null:
 return $default(_that.firstAt,_that.lastAt,_that.lowest,_that.average,_that.highest);case _:
@@ -227,8 +226,7 @@ class _HeartRateSpan implements HeartRateSpan {
 /// When its last reading was measured: [firstAt], if it has only one.
 @override final  DateTime lastAt;
 @override final  BeatsPerMinute lowest;
-/// The mean of its readings, in beats per minute.
-@override final  double average;
+@override final  AverageHeartRate average;
 @override final  BeatsPerMinute highest;
 
 /// Create a copy of HeartRateSpan
@@ -263,7 +261,7 @@ abstract mixin class _$HeartRateSpanCopyWith<$Res> implements $HeartRateSpanCopy
   factory _$HeartRateSpanCopyWith(_HeartRateSpan value, $Res Function(_HeartRateSpan) _then) = __$HeartRateSpanCopyWithImpl;
 @override @useResult
 $Res call({
- DateTime firstAt, DateTime lastAt, BeatsPerMinute lowest, double average, BeatsPerMinute highest
+ DateTime firstAt, DateTime lastAt, BeatsPerMinute lowest, AverageHeartRate average, BeatsPerMinute highest
 });
 
 
@@ -286,7 +284,7 @@ firstAt: null == firstAt ? _self.firstAt : firstAt // ignore: cast_nullable_to_n
 as DateTime,lastAt: null == lastAt ? _self.lastAt : lastAt // ignore: cast_nullable_to_non_nullable
 as DateTime,lowest: null == lowest ? _self.lowest : lowest // ignore: cast_nullable_to_non_nullable
 as BeatsPerMinute,average: null == average ? _self.average : average // ignore: cast_nullable_to_non_nullable
-as double,highest: null == highest ? _self.highest : highest // ignore: cast_nullable_to_non_nullable
+as AverageHeartRate,highest: null == highest ? _self.highest : highest // ignore: cast_nullable_to_non_nullable
 as BeatsPerMinute,
   ));
 }

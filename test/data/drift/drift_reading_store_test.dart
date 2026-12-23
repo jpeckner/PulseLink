@@ -15,6 +15,7 @@ import 'package:pulselink/domain/heart_rate_history.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/stored_reading.dart';
 
+import '../../helpers/average_heart_rate.dart';
 import '../../helpers/beats_per_minute.dart';
 import '../../helpers/recording_reading_store.dart';
 import '../../helpers/recording_tracker_service.dart';
@@ -141,7 +142,7 @@ void main() {
       firstAt: _at(first),
       lastAt: _at(last),
       lowest: beatsPerMinuteOf(lowest),
-      average: average,
+      average: averageHeartRateOf(average),
       highest: beatsPerMinuteOf(highest),
     );
 

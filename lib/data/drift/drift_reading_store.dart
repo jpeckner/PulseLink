@@ -14,6 +14,7 @@ import 'package:pulselink/data/drift/pulselink_database.dart';
 import 'package:pulselink/data/drift/row_marker.dart';
 import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/data/tracker_service.dart';
+import 'package:pulselink/domain/average_heart_rate.dart';
 import 'package:pulselink/domain/beats_per_minute.dart';
 import 'package:pulselink/domain/heart_rate_history.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
@@ -594,15 +595,16 @@ ORDER BY first_at''',
   /// [heartRateByMinute]'s query rules out.
   static HeartRateSpan? _span(QueryRow row) {
     final lowest = BeatsPerMinute.tryFrom(row.read<int>('lowest'));
+    final average = AverageHeartRate.tryFrom(row.read<double>('average'));
     final highest = BeatsPerMinute.tryFrom(row.read<int>('highest'));
-    if (lowest == null || highest == null) {
+    if (lowest == null || average == null || highest == null) {
       return null;
     }
     return HeartRateSpan(
       firstAt: _utc(row.read<int>('first_at')),
       lastAt: _utc(row.read<int>('last_at')),
       lowest: lowest,
-      average: row.read<double>('average'),
+      average: average,
       highest: highest,
     );
   }

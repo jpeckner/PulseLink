@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for the full license text.
 
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:pulselink/domain/average_heart_rate.dart';
 import 'package:pulselink/domain/beats_per_minute.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/stored_reading.dart';
@@ -25,9 +26,7 @@ abstract class HeartRateSpan with _$HeartRateSpan {
     /// When its last reading was measured: [firstAt], if it has only one.
     required DateTime lastAt,
     required BeatsPerMinute lowest,
-
-    /// The mean of its readings, in beats per minute.
-    required double average,
+    required AverageHeartRate average,
     required BeatsPerMinute highest,
   }) = _HeartRateSpan;
 
@@ -36,7 +35,7 @@ abstract class HeartRateSpan with _$HeartRateSpan {
     firstAt: sample.timestamp,
     lastAt: sample.timestamp,
     lowest: sample.beatsPerMinute,
-    average: sample.beatsPerMinute.value.toDouble(),
+    average: AverageHeartRate.of(sample.beatsPerMinute),
     highest: sample.beatsPerMinute,
   );
 }
