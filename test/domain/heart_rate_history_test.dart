@@ -53,7 +53,8 @@ void main() {
         events: [_event(0, ConnectionEventKind.lost)],
       );
 
-      expect(history, const HeartRateHistory(runs: [], gaps: []));
+      expect(history.runs, isEmpty);
+      expect(history.gaps, isEmpty);
     });
 
     test('keeps readings up to 10 seconds apart in one run', () {
@@ -61,7 +62,8 @@ void main() {
 
       final history = HeartRateHistory.between(spans: spans, events: []);
 
-      expect(history, HeartRateHistory(runs: [spans], gaps: []));
+      expect(history.runs, [spans]);
+      expect(history.gaps, isEmpty);
     });
 
     test('splits where readings are more than 10 seconds apart, measuring '
@@ -71,22 +73,17 @@ void main() {
         events: [],
       );
 
-      expect(
-        history,
-        HeartRateHistory(
-          runs: [
-            [_span(0, 40)],
-            [_span(51), _span(52)],
-          ],
-          gaps: [
-            HeartRateGap(
-              start: _at(40),
-              end: _at(51),
-              reason: HeartRateGapReason.unknown,
-            ),
-          ],
+      expect(history.runs, [
+        [_span(0, 40)],
+        [_span(51), _span(52)],
+      ]);
+      expect(history.gaps, [
+        HeartRateGap(
+          start: _at(40),
+          end: _at(51),
+          reason: HeartRateGapReason.unknown,
         ),
-      );
+      ]);
     });
 
     for (final (what, events, reason) in [

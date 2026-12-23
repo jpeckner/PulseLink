@@ -70,9 +70,19 @@ abstract class HeartRateGap with _$HeartRateGap {
 
 /// The heart rate over a range of time, split wherever there's a gap, so a
 /// gap can never be drawn as if it were readings.
-@freezed
+///
+/// The only way to get one is [HeartRateHistory.between], so [runs] and
+/// [gaps] always match. That's why it has no copyWith, which could change
+/// one without the other.
+@Freezed(
+  copyWith: false,
+  // With one case they'd add nothing, and freezed can't generate them for a
+  // private constructor.
+  map: FreezedMapOptions.none,
+  when: FreezedWhenOptions.none,
+)
 abstract class HeartRateHistory with _$HeartRateHistory {
-  const factory({
+  const factory _({
     /// Stretches with no gap in them, oldest first. None is empty.
     required List<List<HeartRateSpan>> runs,
 
@@ -110,7 +120,7 @@ abstract class HeartRateHistory with _$HeartRateHistory {
     if (run.isNotEmpty) {
       runs.add(run);
     }
-    return HeartRateHistory(runs: runs, gaps: gaps);
+    return HeartRateHistory._(runs: runs, gaps: gaps);
   }
 
   /// What the first event from [start] to [end] that ended the readings

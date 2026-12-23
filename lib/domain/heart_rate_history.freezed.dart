@@ -572,11 +572,6 @@ mixin _$HeartRateHistory {
 /// Stretches with no gap in them, oldest first. None is empty.
  List<List<HeartRateSpan>> get runs;/// The gaps between [runs], oldest first: one fewer than there are runs.
  List<HeartRateGap> get gaps;
-/// Create a copy of HeartRateHistory
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$HeartRateHistoryCopyWith<HeartRateHistory> get copyWith => _$HeartRateHistoryCopyWithImpl<HeartRateHistory>(this as HeartRateHistory, _$identity);
 
 
 
@@ -602,168 +597,9 @@ String toString() {
 
 }
 
-/// @nodoc
-abstract mixin class $HeartRateHistoryCopyWith<$Res>  {
-  factory $HeartRateHistoryCopyWith(HeartRateHistory value, $Res Function(HeartRateHistory) _then) = _$HeartRateHistoryCopyWithImpl;
-@useResult
-$Res call({
- List<List<HeartRateSpan>> runs, List<HeartRateGap> gaps
-});
 
 
 
-
-}
-/// @nodoc
-class _$HeartRateHistoryCopyWithImpl<$Res>
-    implements $HeartRateHistoryCopyWith<$Res> {
-  _$HeartRateHistoryCopyWithImpl(this._self, this._then);
-
-  final HeartRateHistory _self;
-  final $Res Function(HeartRateHistory) _then;
-
-/// Create a copy of HeartRateHistory
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? runs = null,Object? gaps = null,}) {
-  return _then(HeartRateHistory(
-runs: null == runs ? _self.runs : runs // ignore: cast_nullable_to_non_nullable
-as List<List<HeartRateSpan>>,gaps: null == gaps ? _self.gaps : gaps // ignore: cast_nullable_to_non_nullable
-as List<HeartRateGap>,
-  ));
-}
-
-}
-
-
-/// Adds pattern-matching-related methods to [HeartRateHistory].
-extension HeartRateHistoryPatterns on HeartRateHistory {
-/// A variant of `map` that fallback to returning `orElse`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _HeartRateHistory value)?  $default,{required TResult orElse(),}){
-final _that = this;
-switch (_that) {
-case _HeartRateHistory() when $default != null:
-return $default(_that);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// Callbacks receives the raw object, upcasted.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case final Subclass2 value:
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _HeartRateHistory value)  $default,){
-final _that = this;
-switch (_that) {
-case _HeartRateHistory():
-return $default(_that);case _:
-  throw StateError('Unexpected subclass');
-
-}
-}
-/// A variant of `map` that fallback to returning `null`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _HeartRateHistory value)?  $default,){
-final _that = this;
-switch (_that) {
-case _HeartRateHistory() when $default != null:
-return $default(_that);case _:
-  return null;
-
-}
-}
-/// A variant of `when` that fallback to an `orElse` callback.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<List<HeartRateSpan>> runs,  List<HeartRateGap> gaps)?  $default,{required TResult orElse(),}) {final _that = this;
-switch (_that) {
-case _HeartRateHistory() when $default != null:
-return $default(_that.runs,_that.gaps);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// As opposed to `map`, this offers destructuring.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case Subclass2(:final field2):
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<List<HeartRateSpan>> runs,  List<HeartRateGap> gaps)  $default,) {final _that = this;
-switch (_that) {
-case _HeartRateHistory():
-return $default(_that.runs,_that.gaps);case _:
-  throw StateError('Unexpected subclass');
-
-}
-}
-/// A variant of `when` that fallback to returning `null`
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<List<HeartRateSpan>> runs,  List<HeartRateGap> gaps)?  $default,) {final _that = this;
-switch (_that) {
-case _HeartRateHistory() when $default != null:
-return $default(_that.runs,_that.gaps);case _:
-  return null;
-
-}
-}
-
-}
 
 /// @nodoc
 
@@ -791,11 +627,6 @@ class _HeartRateHistory implements HeartRateHistory {
 }
 
 
-/// Create a copy of HeartRateHistory
-/// with the given fields replaced by the non-null parameter values.
-@override @JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-_$HeartRateHistoryCopyWith<_HeartRateHistory> get copyWith => __$HeartRateHistoryCopyWithImpl<_HeartRateHistory>(this, _$identity);
 
 
 
@@ -812,43 +643,13 @@ int get hashCode {
 
 @override
 String toString() {
-    return 'HeartRateHistory(runs: $runs, gaps: $gaps)';
+    return 'HeartRateHistory._(runs: $runs, gaps: $gaps)';
 }
 
 
 }
 
-/// @nodoc
-abstract mixin class _$HeartRateHistoryCopyWith<$Res> implements $HeartRateHistoryCopyWith<$Res> {
-  factory _$HeartRateHistoryCopyWith(_HeartRateHistory value, $Res Function(_HeartRateHistory) _then) = __$HeartRateHistoryCopyWithImpl;
-@override @useResult
-$Res call({
- List<List<HeartRateSpan>> runs, List<HeartRateGap> gaps
-});
 
 
-
-
-}
-/// @nodoc
-class __$HeartRateHistoryCopyWithImpl<$Res>
-    implements _$HeartRateHistoryCopyWith<$Res> {
-  __$HeartRateHistoryCopyWithImpl(this._self, this._then);
-
-  final _HeartRateHistory _self;
-  final $Res Function(_HeartRateHistory) _then;
-
-/// Create a copy of HeartRateHistory
-/// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? runs = null,Object? gaps = null,}) {
-  return _then(_HeartRateHistory(
-runs: null == runs ? _self._runs : runs // ignore: cast_nullable_to_non_nullable
-as List<List<HeartRateSpan>>,gaps: null == gaps ? _self._gaps : gaps // ignore: cast_nullable_to_non_nullable
-as List<HeartRateGap>,
-  ));
-}
-
-
-}
 
 // dart format on
