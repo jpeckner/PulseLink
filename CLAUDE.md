@@ -335,7 +335,23 @@ without touching the widgets.
   since release builds drop it. Where a literal truly isn't text for the
   user, ignore the lint with a comment saying why.
 
-The watch app's SwiftUI text isn't covered yet.
+The watch app's text goes in its string catalog,
+`ios/PulseLinkWatch/Localizable.xcstrings`, the same way. Read it through the
+symbols Xcode generates from the catalog, as `Text(.noStrapTitle)` or
+`.updatedAt(time: time)`, so a missing or misspelled string is a compile
+error here too.
+
+- Give every string a comment, for whoever translates it, and set it to be
+  managed manually (`"extractionState" : "manual"`): Xcode generates symbols
+  only for those. Where the phone shows the same text, use the same name as
+  in `app_en.arb`.
+- Use named placeholders (`%(time)@`, `%(beatsPerMinute)lld`) and plural
+  variations rather than building text in Swift.
+- SwiftLint's `no_hardcoded_watch_text` rule flags any string literal in
+  `ios/PulseLinkWatch/UI`, other than SF Symbol and preview names. For one
+  that isn't text to translate, use `Text(verbatim:)` with a comment saying
+  why. Demo-data text must do that: the catalog ships in release builds,
+  which never mention demo data.
 
 ## Changelog and releases
 
