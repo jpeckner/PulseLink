@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/blocs/storage_warning/storage_warning_cubit.dart';
 import 'package:pulselink/blocs/storage_warning/storage_warning_state.dart';
+import 'package:pulselink/data/low_storage_monitor.dart';
 import 'package:pulselink/data/reading_recorder.dart';
 import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
@@ -16,11 +17,14 @@ import '../helpers/beats_per_minute.dart';
 import '../helpers/english.dart';
 import '../helpers/recording_reading_store.dart';
 import '../helpers/recording_tracker_service.dart';
+import '../helpers/stub_device_storage.dart';
 
 void main() {
   group('StorageWarningBanner', () {
     late RecordingReadingStore store;
     late ReadingRecorder recorder;
+    late StubDeviceStorage deviceStorage;
+    late LowStorageMonitor lowStorage;
     late StorageWarningCubit cubit;
 
     setUp(() {
@@ -31,7 +35,13 @@ void main() {
         tracker: RecordingTrackerService(),
         params: const ReadingRecorderParams(maxUnsaved: 8),
       );
-      cubit = StorageWarningCubit(recorder: recorder)..start();
+      deviceStorage = StubDeviceStorage();
+      lowStorage = LowStorageMonitor(
+        storage: deviceStorage,
+        saves: store.addResults,
+      );
+      cubit = StorageWarningCubit(recorder: recorder, lowStorage: lowStorage)
+        ..start();
     });
 
     /// A test of the banner, which closes the recorder at its end: that
@@ -75,7 +85,8 @@ void main() {
     /// When the readings not saved start, by the cubit's state.
     DateTime since() => switch (cubit.state) {
       StorageWarningNotSaving(:final since) => since.toLocal(),
-      StorageWarningNone() => fail('No warning'),
+      StorageWarningNone() ||
+      StorageWarningNearlyFull() => fail('No warning of readings not saved'),
     };
 
     testBanner('takes no space with nothing to say', (tester) async {
@@ -127,6 +138,23 @@ void main() {
       await record(tester, count: 2);
       expect(find.text(english.unsavedLimitNear), findsNothing);
       expect(find.text(english.unsavedLimitReached), findsOneWidget);
+    });
+
+    testBanner('warns when the phone is nearly full, with only Dismiss', (
+      tester,
+    ) async {
+      await pumpBanner(tester);
+      deviceStorage.bytes = 100 * 1000 * 1000;
+      lowStorage.check();
+      await tester.runAsync(pumpEventQueue);
+      await tester.pump();
+
+      expect(find.text(english.storageNearlyFullBanner), findsOneWidget);
+      expect(find.text(english.retryNowButton), findsNothing);
+
+      await tester.tap(find.text(english.dismissButton));
+      await tester.pump();
+      expect(find.byType(MaterialBanner), findsNothing);
     });
 
     testBanner('Dismiss hides it', (tester) async {

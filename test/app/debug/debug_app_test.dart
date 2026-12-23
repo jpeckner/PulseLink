@@ -23,6 +23,7 @@ import '../../helpers/fake_watch_bridge.dart';
 import '../../helpers/recording_reading_store.dart';
 import '../../helpers/recording_tracker_service.dart';
 import '../../helpers/stub_app_settings.dart';
+import '../../helpers/stub_device_storage.dart';
 import '../../helpers/stub_strap_data_source.dart';
 import '../../helpers/stub_strap_scanner.dart';
 
@@ -34,6 +35,7 @@ void main() {
     late FakeDemoWatch demoWatch;
     late int demoWatchesMade;
     late RecordingReadingStore store;
+    late StubDeviceStorage deviceStorage;
     late List<RowMarker?> markers;
 
     setUp(() {
@@ -44,6 +46,7 @@ void main() {
       demoWatch = FakeDemoWatch();
       demoWatchesMade = 0;
       store = RecordingReadingStore();
+      deviceStorage = StubDeviceStorage();
     });
 
     /// [withWatchApp] false stands for a platform with no watch app, such
@@ -63,6 +66,7 @@ void main() {
               markers.add(marker);
               return store;
             },
+            deviceStorage: deviceStorage,
             tracker: RecordingTrackerService(),
             createStrapSource: (_) => strap,
           ),
@@ -184,14 +188,25 @@ void main() {
       ]);
     });
 
-    testWidgets('faking a full disk shows the storage banner, while the '
-        'heart rate carries on, and saves once it ends', (tester) async {
+    testWidgets('faking a nearly full, then a full disk shows the storage '
+        'banner, while the heart rate carries on, and saves once it ends', (
+      tester,
+    ) async {
       await pumpDebugApp(tester);
       await pickStrap(tester);
       await showOverride(tester);
+      expect(find.byType(MaterialBanner), findsNothing);
+
+      // Close to full: a warning, though readings still save.
       await tester.tap(find.text('Disk space override: None'));
       await tester.pump();
+      await tester.pump();
+      expect(find.text(english.storageNearlyFullBanner), findsOneWidget);
 
+      // Full: nothing saves, and that warning takes its place.
+      await tester.tap(find.text('Disk space override: Close to full'));
+      await tester.pump();
+      final savedBefore = store.readings.length;
       strap.emit(
         HeartRateSample.measured(
           beatsPerMinute: beatsPerMinuteOf(72),
@@ -203,16 +218,16 @@ void main() {
       await tester.pump();
 
       expect(find.text('72'), findsOneWidget);
-      expect(find.byType(MaterialBanner), findsOneWidget);
       expect(find.textContaining('Phone storage is full'), findsOneWidget);
-      expect(store.batches, isEmpty);
+      expect(find.text(english.storageNearlyFullBanner), findsNothing);
+      expect(store.readings, hasLength(savedBefore));
 
-      // Back to the real disk: the next try, 5 seconds after the failure,
-      // saves the reading, and the banner goes.
+      // Back to the real disk, which has room: the next try, 5 seconds
+      // after the failure, saves the reading, and the banner goes.
       await tester.tap(find.text('Disk space override: Full'));
       await tester.pump(const Duration(seconds: 5));
       await tester.pump();
-      expect(store.readings, hasLength(1));
+      expect(store.readings, hasLength(savedBefore + 1));
       expect(find.byType(MaterialBanner), findsNothing);
 
       // Lets the reading go stale, so no timer outlives the test.
@@ -238,7 +253,13 @@ void main() {
         }
       }
 
-      await tester.tap(find.text('Disk space override: None'));
+      Future<void> fakeFullDisk() async {
+        await tester.tap(find.text('Disk space override: None'));
+        await tester.pump();
+        await tester.tap(find.text('Disk space override: Close to full'));
+      }
+
+      await fakeFullDisk();
       // Fails at once and 5 seconds later, so the next try on its own is 10
       // seconds after that.
       await samplesFor(12);
@@ -250,9 +271,9 @@ void main() {
       await samplesFor(1);
       expect(store.readings, isNotEmpty);
 
-      await tester.tap(find.text('Disk space override: None'));
+      await fakeFullDisk();
       await samplesFor(1);
-      expect(find.byType(MaterialBanner), findsOneWidget);
+      expect(find.textContaining('Phone storage is full'), findsOneWidget);
 
       // Saves what's waiting and lets the reading go stale, so no timer
       // outlives the test.

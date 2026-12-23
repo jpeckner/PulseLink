@@ -56,11 +56,12 @@ extension StorageWarningStatePatterns on StorageWarningState {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( StorageWarningNone value)?  none,TResult Function( StorageWarningNotSaving value)?  notSaving,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( StorageWarningNone value)?  none,TResult Function( StorageWarningNearlyFull value)?  nearlyFull,TResult Function( StorageWarningNotSaving value)?  notSaving,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case StorageWarningNone() when none != null:
-return none(_that);case StorageWarningNotSaving() when notSaving != null:
+return none(_that);case StorageWarningNearlyFull() when nearlyFull != null:
+return nearlyFull(_that);case StorageWarningNotSaving() when notSaving != null:
 return notSaving(_that);case _:
   return orElse();
 
@@ -79,11 +80,12 @@ return notSaving(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( StorageWarningNone value)  none,required TResult Function( StorageWarningNotSaving value)  notSaving,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( StorageWarningNone value)  none,required TResult Function( StorageWarningNearlyFull value)  nearlyFull,required TResult Function( StorageWarningNotSaving value)  notSaving,}){
 final _that = this;
 switch (_that) {
 case StorageWarningNone():
-return none(_that);case StorageWarningNotSaving():
+return none(_that);case StorageWarningNearlyFull():
+return nearlyFull(_that);case StorageWarningNotSaving():
 return notSaving(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
@@ -98,11 +100,12 @@ return notSaving(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( StorageWarningNone value)?  none,TResult? Function( StorageWarningNotSaving value)?  notSaving,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( StorageWarningNone value)?  none,TResult? Function( StorageWarningNearlyFull value)?  nearlyFull,TResult? Function( StorageWarningNotSaving value)?  notSaving,}){
 final _that = this;
 switch (_that) {
 case StorageWarningNone() when none != null:
-return none(_that);case StorageWarningNotSaving() when notSaving != null:
+return none(_that);case StorageWarningNearlyFull() when nearlyFull != null:
+return nearlyFull(_that);case StorageWarningNotSaving() when notSaving != null:
 return notSaving(_that);case _:
   return null;
 
@@ -120,10 +123,11 @@ return notSaving(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  none,TResult Function( ReadingStorageProblem problem,  DateTime since,  UnsavedLimit limit)?  notSaving,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  none,TResult Function()?  nearlyFull,TResult Function( ReadingStorageProblem problem,  DateTime since,  UnsavedLimit limit)?  notSaving,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case StorageWarningNone() when none != null:
-return none();case StorageWarningNotSaving() when notSaving != null:
+return none();case StorageWarningNearlyFull() when nearlyFull != null:
+return nearlyFull();case StorageWarningNotSaving() when notSaving != null:
 return notSaving(_that.problem,_that.since,_that.limit);case _:
   return orElse();
 
@@ -142,10 +146,11 @@ return notSaving(_that.problem,_that.since,_that.limit);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  none,required TResult Function( ReadingStorageProblem problem,  DateTime since,  UnsavedLimit limit)  notSaving,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  none,required TResult Function()  nearlyFull,required TResult Function( ReadingStorageProblem problem,  DateTime since,  UnsavedLimit limit)  notSaving,}) {final _that = this;
 switch (_that) {
 case StorageWarningNone():
-return none();case StorageWarningNotSaving():
+return none();case StorageWarningNearlyFull():
+return nearlyFull();case StorageWarningNotSaving():
 return notSaving(_that.problem,_that.since,_that.limit);}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -160,10 +165,11 @@ return notSaving(_that.problem,_that.since,_that.limit);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  none,TResult? Function( ReadingStorageProblem problem,  DateTime since,  UnsavedLimit limit)?  notSaving,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  none,TResult? Function()?  nearlyFull,TResult? Function( ReadingStorageProblem problem,  DateTime since,  UnsavedLimit limit)?  notSaving,}) {final _that = this;
 switch (_that) {
 case StorageWarningNone() when none != null:
-return none();case StorageWarningNotSaving() when notSaving != null:
+return none();case StorageWarningNearlyFull() when nearlyFull != null:
+return nearlyFull();case StorageWarningNotSaving() when notSaving != null:
 return notSaving(_that.problem,_that.since,_that.limit);case _:
   return null;
 
@@ -196,6 +202,38 @@ int get hashCode => runtimeType.hashCode;
 @override
 String toString() {
     return 'StorageWarningState.none()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class StorageWarningNearlyFull implements StorageWarningState {
+  const StorageWarningNearlyFull();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is StorageWarningNearlyFull);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'StorageWarningState.nearlyFull()';
 }
 
 

@@ -21,6 +21,7 @@ import '../helpers/fake_watch_bridge.dart';
 import '../helpers/recording_reading_store.dart';
 import '../helpers/recording_tracker_service.dart';
 import '../helpers/stub_app_settings.dart';
+import '../helpers/stub_device_storage.dart';
 import '../helpers/stub_strap_data_source.dart';
 import '../helpers/stub_strap_scanner.dart';
 
@@ -30,6 +31,7 @@ void main() {
     late FakeWatchBridge watch;
     late StubStrapDataSource strap;
     late RecordingReadingStore store;
+    late StubDeviceStorage deviceStorage;
     late List<StrapBleIdentifier> created;
     late List<RowMarker?> markers;
 
@@ -38,6 +40,7 @@ void main() {
       watch = FakeWatchBridge();
       strap = StubStrapDataSource();
       store = RecordingReadingStore();
+      deviceStorage = StubDeviceStorage();
       created = [];
       markers = [];
     });
@@ -54,6 +57,7 @@ void main() {
               markers.add(marker);
               return store;
             },
+            deviceStorage: deviceStorage,
             tracker: RecordingTrackerService(),
             createStrapSource: (strapId) {
               created.add(strapId);
@@ -70,6 +74,16 @@ void main() {
       await pumpReleaseApp(tester);
 
       expect(markers, [null]);
+    });
+
+    testWidgets('checks the free space at launch, and warns when the phone '
+        'is nearly full', (tester) async {
+      deviceStorage.bytes = 100 * 1000 * 1000;
+      await pumpReleaseApp(tester);
+      await tester.pump();
+
+      expect(deviceStorage.calls, 1);
+      expect(find.text(english.storageNearlyFullBanner), findsOneWidget);
     });
 
     testWidgets("shows the platform's app version", (tester) async {
@@ -215,6 +229,38 @@ void main() {
       await tester.pump();
 
       expect(store.readings, hasLength(1));
+    });
+  });
+  group('watchedFreeSpace', () {
+    testWidgets('checks at launch, as a save finds storage full, and as '
+        'the app comes back to the foreground', (tester) async {
+      final storage = StubDeviceStorage();
+      final store = RecordingReadingStore()
+        ..result = ReadingStoreResult.storageFull;
+      watchedFreeSpace(storage, store);
+      await tester.pump();
+      expect(storage.calls, 1);
+
+      final _ = await store.addReading(
+        StoredReading(
+          sample: HeartRateSample.measured(
+            beatsPerMinute: beatsPerMinuteOf(72),
+            timestamp: clock.now(),
+            skinContact: SkinContact.detected,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(storage.calls, 2);
+
+      [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ].forEach(tester.binding.handleAppLifecycleStateChanged);
+      await tester.pump();
+      expect(storage.calls, 3);
     });
   });
 }

@@ -56,15 +56,16 @@ class DebugOverrideCubit extends Cubit<DebugOverrideState> {
     }
   }
 
-  /// Moves to the next disk space to fake: none, then full. Does nothing
-  /// while hidden.
+  /// Moves to the next disk space to fake: none, close to full, then full.
+  /// Does nothing while hidden.
   void cycleDiskSpace() {
     switch (state) {
       case final DebugOverrideShown shown:
         _apply(
           shown.copyWith(
             diskSpace: switch (shown.diskSpace) {
-              DiskSpaceOverride.none => DiskSpaceOverride.full,
+              DiskSpaceOverride.none => DiskSpaceOverride.closeToFull,
+              DiskSpaceOverride.closeToFull => DiskSpaceOverride.full,
               DiskSpaceOverride.full => DiskSpaceOverride.none,
             },
           ),
@@ -110,7 +111,7 @@ class DebugOverrideCubit extends Cubit<DebugOverrideState> {
   }
 
   static bool _isFull(DiskSpaceOverride diskSpace) => switch (diskSpace) {
-    DiskSpaceOverride.none => false,
+    DiskSpaceOverride.none || DiskSpaceOverride.closeToFull => false,
     DiskSpaceOverride.full => true,
   };
 }

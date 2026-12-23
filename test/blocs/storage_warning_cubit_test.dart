@@ -9,6 +9,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pulselink/blocs/storage_warning/storage_warning_cubit.dart';
 import 'package:pulselink/blocs/storage_warning/storage_warning_state.dart';
+import 'package:pulselink/data/low_storage_monitor.dart';
 import 'package:pulselink/data/reading_recorder.dart';
 import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/data/unsaved_queue.dart';
@@ -18,8 +19,11 @@ import 'package:pulselink/domain/stored_reading.dart';
 import '../helpers/beats_per_minute.dart';
 import '../helpers/recording_reading_store.dart';
 import '../helpers/recording_tracker_service.dart';
+import '../helpers/stub_device_storage.dart';
 
 final _now = DateTime.utc(2026, 12, 18, 9);
+
+const int _mb = 1000 * 1000;
 
 HeartRateSample _sample() => HeartRateSample.measured(
   beatsPerMinute: beatsPerMinuteOf(70),
@@ -36,6 +40,8 @@ StorageWarningState _notSaving(
 void main() {
   late RecordingReadingStore store;
   late ReadingRecorder recorder;
+  late StubDeviceStorage deviceStorage;
+  late LowStorageMonitor lowStorage;
   late StorageWarningCubit cubit;
   late List<StorageWarningState> states;
 
@@ -49,7 +55,13 @@ void main() {
         tracker: RecordingTrackerService(),
         params: const ReadingRecorderParams(maxUnsaved: 8),
       );
-      cubit = StorageWarningCubit(recorder: recorder)..start();
+      deviceStorage = StubDeviceStorage();
+      lowStorage = LowStorageMonitor(
+        storage: deviceStorage,
+        saves: store.addResults,
+      );
+      cubit = StorageWarningCubit(recorder: recorder, lowStorage: lowStorage)
+        ..start();
       states = [];
       cubit.stream.listen(states.add);
       body(async);
@@ -206,6 +218,100 @@ void main() {
     });
   });
 
+  group('a nearly full phone', () {
+    const nearlyFull = StorageWarningState.nearlyFull();
+
+    /// Has the phone report [bytes] free, and lets the check finish.
+    void freeSpace(FakeAsync async, int bytes) {
+      deviceStorage.bytes = bytes;
+      lowStorage.check();
+      async.flushMicrotasks();
+    }
+
+    test('is warned about until space is freed', () {
+      inFakeTime((async) {
+        freeSpace(async, 100 * _mb);
+        expect(cubit.state, nearlyFull);
+
+        freeSpace(async, 800 * _mb);
+        expect(cubit.state, const StorageWarningState.none());
+        expect(states, [nearlyFull, const StorageWarningState.none()]);
+      });
+    });
+
+    test('is outranked by readings not being saved', () {
+      inFakeTime((async) {
+        freeSpace(async, 100 * _mb);
+        store.result = ReadingStoreResult.storageFull;
+        record(async);
+        expect(cubit.state, _notSaving(ReadingStorageProblem.full));
+
+        store.result = ReadingStoreResult.done;
+        async.elapse(const Duration(seconds: 5));
+        expect(cubit.state, nearlyFull);
+      });
+    });
+
+    test('stays hidden once dismissed, while it goes on', () {
+      inFakeTime((async) {
+        freeSpace(async, 100 * _mb);
+        cubit.dismiss();
+        freeSpace(async, 90 * _mb);
+        record(async);
+        async.elapse(const Duration(minutes: 59));
+
+        expect(cubit.state, const StorageWarningState.none());
+      });
+    });
+
+    test('comes back once dismissed when readings stop being saved', () {
+      inFakeTime((async) {
+        freeSpace(async, 100 * _mb);
+        cubit.dismiss();
+        store.result = ReadingStoreResult.storageFull;
+        record(async);
+
+        expect(cubit.state, _notSaving(ReadingStorageProblem.full));
+      });
+    });
+
+    test('comes back once dismissed when space is freed, then runs low '
+        'again', () {
+      inFakeTime((async) {
+        freeSpace(async, 100 * _mb);
+        cubit.dismiss();
+        freeSpace(async, 800 * _mb);
+        freeSpace(async, 100 * _mb);
+
+        expect(cubit.state, nearlyFull);
+      });
+    });
+
+    test('comes back an hour after it was dismissed', () {
+      inFakeTime((async) {
+        freeSpace(async, 100 * _mb);
+        cubit.dismiss();
+        async.elapse(const Duration(hours: 1));
+
+        expect(cubit.state, nearlyFull);
+      });
+    });
+
+    test('shows when saving works again after a dismissed warning that '
+        "readings weren't saved", () {
+      inFakeTime((async) {
+        freeSpace(async, 100 * _mb);
+        store.result = ReadingStoreResult.storageFull;
+        record(async);
+        cubit.dismiss();
+        store.result = ReadingStoreResult.done;
+        async.elapse(const Duration(seconds: 5));
+
+        expect(cubit.state, nearlyFull);
+      });
+    });
+  });
+
   test('dismissing does nothing with no warning showing', () {
     inFakeTime((async) {
       cubit.dismiss();
@@ -224,6 +330,7 @@ void main() {
     )..record(_sample());
     final realCubit = StorageWarningCubit(
       recorder: realRecorder,
+      lowStorage: roomyMonitor(),
       remindAfter: const Duration(milliseconds: 10),
     )..start();
     final seen = <StorageWarningState>[];
@@ -246,8 +353,10 @@ void main() {
     final failing = StreamController<ReadingSaveStatus>();
     addTearDown(failing.close);
     final failingRecorder = _FailingStatusesRecorder(failing.stream);
-    final failingCubit = StorageWarningCubit(recorder: failingRecorder)
-      ..start();
+    final failingCubit = StorageWarningCubit(
+      recorder: failingRecorder,
+      lowStorage: roomyMonitor(),
+    )..start();
     failing.onCancel = () => Future<void>.error(StateError('cancel failed'));
 
     await expectLater(failingCubit.close(), throwsStateError);

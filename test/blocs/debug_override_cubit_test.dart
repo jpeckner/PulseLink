@@ -182,19 +182,39 @@ void main() {
 
     group('disk space', () {
       blocTest<DebugOverrideCubit, DebugOverrideState>(
-        'cycles none and full, and the store fakes it',
+        'cycles none, close to full and full, and the store fakes it',
         build: build,
         act: (cubit) => cubit
           ..toggleVisibility()
+          ..cycleDiskSpace()
           ..cycleDiskSpace(),
         skip: 1,
         expect: () => [
+          DebugOverrideState.shown(
+            _detecting(DetectingStrapCondition.normal),
+            diskSpace: DiskSpaceOverride.closeToFull,
+          ),
           DebugOverrideState.shown(
             _detecting(DetectingStrapCondition.normal),
             diskSpace: DiskSpaceOverride.full,
           ),
         ],
         verify: (_) => expect(settings.diskSpace, DiskSpaceOverride.full),
+      );
+
+      blocTest<DebugOverrideCubit, DebugOverrideState>(
+        'goes from full back to none',
+        build: build,
+        act: (cubit) => cubit
+          ..toggleVisibility()
+          ..cycleDiskSpace()
+          ..cycleDiskSpace()
+          ..cycleDiskSpace(),
+        skip: 3,
+        expect: () => [
+          DebugOverrideState.shown(_detecting(DetectingStrapCondition.normal)),
+        ],
+        verify: (_) => expect(settings.diskSpace, DiskSpaceOverride.none),
       );
 
       blocTest<DebugOverrideCubit, DebugOverrideState>(
@@ -209,7 +229,7 @@ void main() {
         expect: () => [
           DebugOverrideState.shown(
             _nonDetecting(NonDetectingStrapCondition.stale),
-            diskSpace: DiskSpaceOverride.full,
+            diskSpace: DiskSpaceOverride.closeToFull,
           ),
         ],
       );
@@ -231,6 +251,8 @@ void main() {
         final cubit = build()
           ..toggleVisibility()
           ..cycleCondition()
+          // Close to full, then full.
+          ..cycleDiskSpace()
           ..cycleDiskSpace()
           ..cycleCondition();
         expect(timesFreed, 0);
@@ -239,6 +261,14 @@ void main() {
         expect(timesFreed, 1);
 
         cubit
+          ..cycleDiskSpace()
+          ..cycleDiskSpace()
+          ..toggleVisibility();
+        expect(timesFreed, 2);
+
+        // Hidden while only close to full: nothing was freed.
+        cubit
+          ..toggleVisibility()
           ..cycleDiskSpace()
           ..toggleVisibility();
         expect(timesFreed, 2);
