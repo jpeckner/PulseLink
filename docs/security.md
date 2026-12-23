@@ -225,6 +225,11 @@ so nothing that reaches a tracker may be health data.
   attestations, which `gh attestation verify --repo simolus3/sqlite3.dart
   <file>` checks; the files are under
   `.dart_tool/hooks_runner/shared/sqlite3/`.
+- **A privacy manifest.** `ios/Runner/PrivacyInfo.xcprivacy` tells Apple
+  that the app collects no data and tracks no one, and why it uses two APIs
+  Apple asks about: the free space, for the nearly full warning, and file
+  metadata, which the database library reads. Code that starts using
+  another of Apple's "required reason" APIs adds it there.
 - **No secrets in the repository.** The app needs no API keys. The
   pre-merge checks look for keys, tokens and signing files in every
   branch's diff.

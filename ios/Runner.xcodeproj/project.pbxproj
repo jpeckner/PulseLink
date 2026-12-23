@@ -42,6 +42,7 @@
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		8E2B61D04C7F4A19B3D5A0C1 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8E2B61D14C7F4A19B3D5A0C1 /* PrivacyInfo.xcprivacy */; };
 		99A8324873D9D928B11E03E4 /* HeartRateSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5B1FF10782EEEB116481ABB /* HeartRateSnapshotTests.swift */; };
 		B12F6825EB3D786BC02B3805 /* PhoneConnectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F249F8E86C0F2E31238CAFAE /* PhoneConnectionTests.swift */; };
 		B660308905DEB0EEA1F8A4AD /* BeatsPerMinute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08B45B5F653289FF922714D7 /* BeatsPerMinute.swift */; };
@@ -144,6 +145,7 @@
 		97C146EE1CF9000F007C117D /* Runner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Runner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		97C146FB1CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		8E2B61D14C7F4A19B3D5A0C1 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		9B57008B8A630FC3F22822B2 /* PulseLinkWatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PulseLinkWatchApp.swift; sourceTree = "<group>"; };
@@ -342,6 +344,7 @@
 				97C146FD1CF9000F007C117D /* Assets.xcassets */,
 				97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */,
 				97C147021CF9000F007C117D /* Info.plist */,
+				8E2B61D14C7F4A19B3D5A0C1 /* PrivacyInfo.xcprivacy */,
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
@@ -542,6 +545,7 @@
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				7A1C0E5E2F1B4A6000C0FFEE /* AppIcon.icon in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
+				8E2B61D04C7F4A19B3D5A0C1 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
