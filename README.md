@@ -96,15 +96,15 @@ need a real phone, strap or watch.
 ## Tech stack
 
 Flutter (iOS + Android), Material 3 via `material_ui`, `flutter_bloc` for state,
-`freezed` for immutable models and states, gen-l10n for text,
-`very_good_analysis` for lints. iOS
-native dependencies use Swift Package Manager only; no CocoaPods. The watchOS
+`go_router` for navigation, `freezed` for immutable models and states,
+gen-l10n for text, `very_good_analysis` for lints. iOS native dependencies
+use Swift Package Manager only; no CocoaPods. The watchOS
 app is native SwiftUI. The phone talks to it over WatchConnectivity, in Swift,
 which Dart calls through Pigeon.
 
 ```
 lib/
-  app/      app root, theme, Bloc observer
+  app/      app root, routes, theme, Bloc observer
   ui/       widgets only; render state and send events
   blocs/    Blocs and Cubits
   domain/   plain Dart models and the heart-rate packet parser

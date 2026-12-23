@@ -28,7 +28,7 @@ class LiveHeartRateScreen extends StatelessWidget {
     required this.cubit,
     required this.batteryCubit,
     required this.appSettings,
-    required this.buildStrapPicker,
+    required this.openStrapPicker,
     required this.onStrapSelected,
     required this.appVersion,
     this.storageWarning,
@@ -47,8 +47,8 @@ class LiveHeartRateScreen extends StatelessWidget {
   /// Bluetooth permission being denied.
   final AppSettings appSettings;
 
-  /// Builds the screen that finds a strap, opened from the app bar.
-  final WidgetBuilder buildStrapPicker;
+  /// Opens the strap picker, and returns the strap picked there, or null.
+  final Future<DiscoveredStrap?> Function(BuildContext context) openStrapPicker;
 
   /// Called with the strap picked in the strap picker, if any.
   final ValueChanged<DiscoveredStrap> onStrapSelected;
@@ -169,8 +169,7 @@ class LiveHeartRateScreen extends StatelessWidget {
   /// Opens the strap picker, and passes on the strap picked there, if any.
   /// Closing the picker without picking one changes nothing.
   Future<void> _findStrap(BuildContext context) async {
-    final strap = await Navigator.of(context)
-        .push(MaterialPageRoute<DiscoveredStrap>(builder: buildStrapPicker));
+    final strap = await openStrapPicker(context);
     if (strap case final picked?) {
       onStrapSelected(picked);
     }

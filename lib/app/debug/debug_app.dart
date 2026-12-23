@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/app.dart';
 import 'package:pulselink/app/composition.dart';
+import 'package:pulselink/app/router.dart';
 import 'package:pulselink/blocs/debug/demo_selection.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
@@ -91,7 +92,8 @@ Widget debugApp(
         : createDemoWatch(platform.tracker),
   );
   demo = selection;
-  return PulseLinkApp(
+  // Never disposed: like the cubits, it lives as long as the app.
+  final router = pulseLinkRouter(
     liveHeartRateCubit: cubit,
     strapBatteryCubit: batteryCubit,
     storageWarningCubit: storageWarning,
@@ -110,6 +112,7 @@ Widget debugApp(
     debugBadge: DemoBadge(heartRateSource: selection),
     onTitleLongPress: overrideCubit.toggleVisibility,
   );
+  return PulseLinkApp(router: router);
 }
 
 DemoWatch _pigeonDemoWatch(TrackerService tracker) =>

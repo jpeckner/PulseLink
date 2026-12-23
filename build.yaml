@@ -2,6 +2,12 @@
 targets:
   $default:
     builders:
+      # Only this file declares routes. Elsewhere it fails on the lint
+      # package's tests (tool/pulselink_lints), whose imports don't resolve
+      # from here.
+      go_router_builder:
+        generate_for:
+          - lib/app/routes.dart
       # Only the database's own folder declares drift tables; elsewhere
       # drift's builder only slows the build down.
       drift_dev:

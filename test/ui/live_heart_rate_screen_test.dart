@@ -62,7 +62,12 @@ LiveHeartRateState _unavailable(
 );
 
 /// For tests that never open the strap picker.
-Widget _noPicker(BuildContext context) => const SizedBox.shrink();
+Future<DiscoveredStrap?> _noPicker(BuildContext context) async => null;
+
+/// Opens [picker] as the strap picker.
+Future<DiscoveredStrap?> _open(BuildContext context, WidgetBuilder picker) =>
+    Navigator.of(context)
+        .push(MaterialPageRoute<DiscoveredStrap>(builder: picker));
 
 /// For tests that never pick a strap.
 void _noSelection(DiscoveredStrap strap) {}
@@ -97,7 +102,7 @@ void main() {
             cubit: cubit,
             batteryCubit: battery,
             appSettings: settings,
-            buildStrapPicker: _noPicker,
+            openStrapPicker: _noPicker,
             onStrapSelected: _noSelection,
             appVersion: appVersion,
             debugBadge: debugBadge,
@@ -177,7 +182,8 @@ void main() {
               cubit: cubit,
               batteryCubit: battery,
               appSettings: settings,
-              buildStrapPicker: (_) => const Text('strap picker'),
+              openStrapPicker: (context) =>
+                  _open(context, (_) => const Text('strap picker')),
               onStrapSelected: _noSelection,
               appVersion: null,
             ),
@@ -473,7 +479,8 @@ void main() {
             cubit: cubit,
             batteryCubit: battery,
             appSettings: settings,
-            buildStrapPicker: (_) => const Text('strap picker'),
+            openStrapPicker: (context) =>
+                _open(context, (_) => const Text('strap picker')),
             onStrapSelected: _noSelection,
             appVersion: null,
           ),
@@ -555,9 +562,12 @@ void main() {
               batteryCubit: battery,
               appSettings: settings,
               // A stand-in picker that closes with pickedStrap.
-              buildStrapPicker: (context) => TextButton(
-                onPressed: () => Navigator.of(context).pop(pickedStrap),
-                child: const Text('close picker'),
+              openStrapPicker: (context) => _open(
+                context,
+                (context) => TextButton(
+                  onPressed: () => Navigator.of(context).pop(pickedStrap),
+                  child: const Text('close picker'),
+                ),
               ),
               onStrapSelected: selected.add,
               appVersion: null,
@@ -625,7 +635,7 @@ void main() {
             cubit: cubit,
             batteryCubit: battery,
             appSettings: settings,
-            buildStrapPicker: _noPicker,
+            openStrapPicker: _noPicker,
             onStrapSelected: _noSelection,
             appVersion: null,
           ),
@@ -682,7 +692,7 @@ void main() {
               cubit: cubit,
               batteryCubit: battery,
               appSettings: settings,
-              buildStrapPicker: _noPicker,
+              openStrapPicker: _noPicker,
               onStrapSelected: _noSelection,
               appVersion: null,
               debugControls: const Text('debug controls'),
@@ -704,7 +714,7 @@ void main() {
                 cubit: cubit,
                 batteryCubit: battery,
                 appSettings: settings,
-                buildStrapPicker: _noPicker,
+                openStrapPicker: _noPicker,
                 onStrapSelected: _noSelection,
                 appVersion: null,
                 debugControls: debugControls,
@@ -756,7 +766,7 @@ void main() {
                   cubit: cubit,
                   batteryCubit: battery,
                   appSettings: settings,
-                  buildStrapPicker: _noPicker,
+                  openStrapPicker: _noPicker,
                   onStrapSelected: _noSelection,
                   appVersion: appVersionOf('1.0.0', '2'),
                   storageWarning: SizedBox(height: bannerHeight),
@@ -809,7 +819,7 @@ void main() {
               cubit: cubit,
               batteryCubit: battery,
               appSettings: settings,
-              buildStrapPicker: _noPicker,
+              openStrapPicker: _noPicker,
               onStrapSelected: _noSelection,
               appVersion: null,
               onTitleLongPress: () => longPresses++,

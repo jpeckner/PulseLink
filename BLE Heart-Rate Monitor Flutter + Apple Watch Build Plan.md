@@ -68,7 +68,7 @@ Flutter can't build watchOS apps, so the watch app is native SwiftUI. It talks t
 | Storage | `drift` (SQLite), through `drift_flutter` | Every reading, kept 30 days, and sessions as named time ranges over them (Milestone 9; see the storage plan under Milestones) |
 | Screen | `wakelock_plus` | Keeps the screen on while a session records, until Milestone 7's background streaming (Milestone 9) |
 | Charts | `fl_chart` | Session history graphs |
-| Navigation | `Navigator` for now; `go_router` with `go_router_builder` in Milestone 9 | Two screens and one typed push don't need a router; tabs and session links do (see the navigation plan under Milestones) |
+| Navigation | `go_router`, with typed routes from `go_router_builder` | Tabs and session links need a router; the first two screens didn't (see the navigation plan under Milestones) |
 | Watch app | SwiftUI, watchOS | Embedded in the iOS Runner project |
 | Phone-watch bridge | WatchConnectivity in Swift, called from Dart through Pigeon (`pigeons/watch_api.dart`) | Written by hand for learning, rather than the `watch_connectivity` package |
 | Text | gen-l10n (`flutter_localizations`, `intl`) | Every string in `lib/l10n/app_en.arb`, read through the generated, typed `AppLocalizations`; the watch app's in a string catalog, through the symbols Xcode generates |
@@ -194,24 +194,25 @@ Feature branches, in order, each merged into `epic/Milestone9_SessionsAndHistory
 13. `feat/Milestone9_DiskSpaceOverride`: debug builds' Disk space override button fakes a full disk (None and Full), without deleting real readings.
 14. `feat/Milestone9_LowStorage`: the banner also warns when the phone is nearly full, under 500 MB free, clearing above 750 MB, from a platform call (iOS's `volumeAvailableCapacityForImportantUsage`, Android's `StatFs`), checked at launch, on returning to the foreground, as soon as a save finds storage full, and otherwise at most every 15 minutes as readings are saved; and the Disk space override button gains Close to full.
 15. `feat/Milestone9_WatchStorage`: the watch keeps showing the heart rate, with a small "Not saving" line while the phone can't save readings.
-16. `feat/Milestone9_Navigation`: `go_router`, with Live and History tabs.
-17. `feat/Milestone9_ReadingsChart`: the History tab's chart of every stored reading, read back from the database, with the per-minute query for long ranges.
-18. `feat/Milestone9_Sessions`: starting and stopping a session, the recording indicator, and keeping the screen on.
-19. `feat/Milestone9_History`: the history list, and session detail with its stats and the same chart over the session's range.
-20. `feat/Milestone9_WatchControls`: the watch's start and stop buttons, a new message `kind` answered by the phone, and the watch start/stop diagram in `docs/architecture.md`.
-21. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, readings shown but not saved, the save queue lost on a crash, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
+16. `feat/Milestone9_Router`: no change the user sees: today's two screens move behind `go_router`, with typed routes.
+17. `feat/Milestone9_Navigation`: Live and History tabs, each keeping its own back stack, with a placeholder in History until the chart.
+18. `feat/Milestone9_ReadingsChart`: the History tab's chart of every stored reading, read back from the database, with the per-minute query for long ranges.
+19. `feat/Milestone9_Sessions`: starting and stopping a session, the recording indicator, and keeping the screen on.
+20. `feat/Milestone9_History`: the history list, and session detail with its stats and the same chart over the session's range.
+21. `feat/Milestone9_WatchControls`: the watch's start and stop buttons, a new message `kind` answered by the phone, and the watch start/stop diagram in `docs/architecture.md`.
+22. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, readings shown but not saved, the save queue lost on a crash, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
 
 Navigation plan (Milestone 9):
 
-Until then, `MaterialApp(home:)` and one `Navigator.push` of the strap picker, which returns the picked `DiscoveredStrap`, are enough, and already type-safe. Milestone 9 adds a Live and History tab bar and a session detail screen that's worth linking to, which is where `go_router` pays off.
+Before it, `MaterialApp(home:)` and one `Navigator.push` of the strap picker, which returned the picked `DiscoveredStrap`, were enough, and already type-safe. Milestone 9 adds a Live and History tab bar and a session detail screen that's worth linking to, which is where `go_router` pays off.
 
 - Typed routes only: `go_router_builder`'s `@TypedGoRoute` classes, pushed as `const StrapPickerRoute().push<DiscoveredStrap>(context)`. No path strings in app code, and no `state.extra`, which is an `Object?` that would need an unchecked cast.
-- A link is outside input, like a BLE packet: declare path parameters as `String` and parse them with a value type's `tryParse` (such as `SessionId.tryParse`), which returns `null` for a bad value. A bad session ID shows a "session not found" page; it never throws.
+- A link is outside input, like a BLE packet: declare path parameters as `String` and parse them with a value type's `tryParse` (such as `SessionId.tryParse`), which returns `null` for a bad value. A bad session ID is treated like an unknown path, below; it never throws.
 - Route tree: a `StatefulShellRoute` with Live (`/`) and History (`/sessions`) branches, so each tab keeps its own back stack; `/sessions/:id` for the session detail; the strap picker pushed over the Live branch, still returning a `DiscoveredStrap`.
-- `composition.dart` builds the `GoRouter`, with cubits and scanners captured in the route builders, as `buildStrapPicker` is today. `App` switches to `MaterialApp.router`. Screens keep constructor injection and never read the router themselves.
+- `composition.dart` creates the `GoRouter` through `pulseLinkRouter` (`lib/app/router.dart`), with cubits and scanners captured in the route builders. `PulseLinkApp` uses `MaterialApp.router`. Screens keep constructor injection and never read the router themselves; what they open is passed in as callbacks. The generated route classes (`lib/app/routes.dart`) give typed locations and pushes only: they'd have to look a screen's dependencies up through `BuildContext`, where a missing one fails at runtime. The router takes each path from its route class, and a test opens every route by its generated location, so the two can't come apart.
 - Debug-only routes and demo sessions live in `debug_*.dart` files, added only from `debugApp`, so the release-binary check still proves release builds leave them out.
-- `errorBuilder` shows a not-found page with its text in `app_en.arb`. An unknown path is an expected outcome: at most a `logInfo()`, never a reported error.
-- Tests: each route built with a fake ID; a malformed ID reaching the not-found page; the picker still returning a strap through the router; switching tabs keeping each tab's back stack.
+- A link to an unknown path only opens the app, with no not-found page: `onException` leaves what's showing as it is, or opens the live screen if the link launched the app. It's an expected outcome: at most a `logInfo()`, never a reported error.
+- Tests: each route built with a fake ID; an unknown path or malformed ID opening the live screen at launch, and changing nothing while the app is open; the picker still returning a strap through the router; switching tabs keeping each tab's back stack.
 - Order: first move today's two screens behind the router with no change in behavior, on its own branch; then add the History tab on top.
 
 ## BLE details
