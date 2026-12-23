@@ -91,7 +91,7 @@ Widget releaseApp(AppPlatform platform) {
   // it starts; a broadcast stream doesn't replay it to later listeners.
   final batteryCubit = StrapBatteryCubit(source: source);
   final cubit = startedCubit(source);
-  syncWatch(cubit, platform.watchBridge, platform.tracker);
+  syncWatch(cubit, recorder, platform.watchBridge, platform.tracker);
   final selection = StrapSelection(
     source: source,
     cubit: cubit,
@@ -167,11 +167,17 @@ LiveHeartRateCubit startedCubit(StrapDataSource source) {
 /// cubits, it lives as long as the app.
 void syncWatch(
   LiveHeartRateCubit cubit,
+  ReadingRecorder recorder,
   WatchBridge? bridge,
   TrackerService tracker,
 ) {
   if (bridge case final watch?) {
-    WatchSync(heartRate: cubit, bridge: watch, tracker: tracker).start();
+    WatchSync(
+      heartRate: cubit,
+      recorder: recorder,
+      bridge: watch,
+      tracker: tracker,
+    ).start();
   }
 }
 

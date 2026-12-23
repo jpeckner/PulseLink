@@ -198,6 +198,10 @@ the check says so.
   "No skin contact", "Strap connected, no heart rate yet" (0 bpm), "Strap
   reading out of range", or a stale reading for no data. **None** brings
   back the live bpm.
+- [ ] **Not saving:** on the phone, set **Disk space override** to **Full**.
+  Within a second or two, the watch shows "Not saving on iPhone" under the
+  heart rate, which keeps updating. Set it back to **None**: the line goes
+  within about 5 seconds.
 - [ ] **With a strap:** pick a strap on the phone. The watch's "Demo" tag
   goes, and it shows the strap's bpm. Take the strap's battery out: the
   watch shows "Strap disconnected" with the last reading dimmed.

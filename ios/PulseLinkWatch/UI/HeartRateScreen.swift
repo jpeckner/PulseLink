@@ -32,6 +32,12 @@ struct HeartRateScreen: View {
 
                 Readout(readout: display.readout)
                 StatusLines(status: display.status)
+
+                if display.showsNotSaving {
+                    Label("Not saving on iPhone", systemImage: "externaldrive.badge.exclamationmark")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
             }
             .frame(maxWidth: .infinity)
             .multilineTextAlignment(.center)
@@ -238,10 +244,16 @@ private let previewNow = Date()
 private func previewDisplay(
     status: HeartRateStatus,
     reading: HeartRateReading?,
-    phoneUnreachableSince: Date? = nil
+    phoneUnreachableSince: Date? = nil,
+    saveStatus: ReadingsSaveStatus = .saving
 ) -> WatchHeartRateDisplay {
     WatchHeartRateDisplay(
-        snapshot: HeartRateSnapshot(sentAt: previewNow, status: status, latestReading: reading),
+        snapshot: HeartRateSnapshot(
+            sentAt: previewNow,
+            status: status,
+            latestReading: reading,
+            saveStatus: saveStatus
+        ),
         phoneUnreachableSince: phoneUnreachableSince,
         now: previewNow
     )
@@ -285,6 +297,16 @@ private func previewMeasured(
 #Preview("Strap disconnected") {
     HeartRateScreen(
         display: previewDisplay(status: .failed(.connectionLost), reading: previewMeasured(value: 72, secondsAgo: 20))
+    )
+}
+
+#Preview("Not saving") {
+    HeartRateScreen(
+        display: previewDisplay(
+            status: .receiving,
+            reading: previewMeasured(value: 72, secondsAgo: 1),
+            saveStatus: .notSaving
+        )
     )
 }
 

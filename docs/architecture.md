@@ -39,7 +39,7 @@ flowchart TB
     storageWarning["StorageWarningCubit<br/>none · nearlyFull · notSaving with reason, since and limit<br/>dismissed until worse, back, or an hour on"]
     pickerCubit["StrapPickerCubit<br/>scanning with straps found · failed"]
     selection["StrapSelection<br/>switches to the picked strap,<br/>restarts the live cubit"]
-    sync["WatchSync<br/>iOS only · not a Cubit<br/>sends each change to the watch"]
+    sync["WatchSync<br/>iOS only · not a Cubit<br/>sends each change to the watch,<br/>with whether readings are saved"]
   end
 
   subgraph DATA["Data · lib/data, behind interfaces"]
@@ -88,6 +88,7 @@ flowchart TB
   battery --> switchable
   pickerCubit --> scanner
   sync -- "follows state" --> lhr
+  sync -- "follows its ReadingRecorder" --> switchable
   sync --> bridge
   retention -- "follows saves, deletes" --> store
   store -- "database key" --> secrets
@@ -126,7 +127,7 @@ flowchart TB
 | State | `StorageWarningCubit` | What the storage banner says, from `ReadingRecorder`'s status and `LowStorageMonitor`: readings not being saved (storage full, or another failure), and whether the earliest will soon be, or are being, lost; or, while they're saved, that the phone is nearly full. Dismissing hides the warning showing now; it comes back when it gets worse, clears and returns, or an hour later if it goes on. Retry now asks the recorder to save. `StorageWarningBanner`, a `MaterialBanner` above the heart rate, shows it. |
 | State | `StrapBatteryCubit` | The strap's battery level, kept apart so a battery update doesn't redraw the readout. |
 | State | `StrapSelection` | Switches the switchable source to the picked strap, then restarts the live cubit. Release builds only; debug and profile builds use `DemoSelection` (`lib/blocs/debug/`), which also switches to demo data and back to no strap, and holds the `HeartRateSource` that labels demo data. |
-| State | `WatchSync` | Sends a snapshot of the live state to the watch at start and on each change (section 3). |
+| State | `WatchSync` | Sends a snapshot of the live state to the watch at start and on each change (section 3), with whether `ReadingRecorder` is saving readings. |
 | Data | `SwitchableStrapDataSource` | Owns whichever `StrapDataSource` is current, so the cubits never change source themselves. Starts with none, reporting no strap until one is picked. Where readings enter the store: hands every sample from the current source to `ReadingRecorder`, and records when samples are lost, stop or switch. In debug and profile builds it wraps each source in the debug override first, so what that fakes is stored and shown like real data. |
 | Data | `ReadingRecorder` | Stores each sample, and when readings start, are lost or stop, without holding up the screen, which shows samples as they arrive. What can't be stored waits in memory, in order, in an `UnsavedQueue` (at most 4 hours' worth), and is stored a batch at a time: one save at a time, tried again 5 seconds after a failure, doubling to once a minute, and as the app leaves or comes back to the foreground, never within 5 seconds of a failure. `statuses` says whether it's keeping up. Never says where a sample came from: in debug and profile builds, the store's `DebugDemoMarker` notes demo data as each sample arrives, through `ReadingStore.pendingReading`. |
 | Data | `LowStorageMonitor` | Whether the phone is nearly full: under 500 MB free, and not again until over 750 MB, so the warning doesn't flicker. Checks at launch, as the app returns to the foreground, as soon as a save finds storage full, and otherwise at most every 15 minutes as readings are saved, following `ReadingStore.addResults`, with no timer. One check at a time. |
@@ -304,9 +305,11 @@ What the watch shows for each case, worked out by `WatchHeartRateDisplay`:
 | failed | any or none | last bpm dimmed, or `--` | the phone's title: Bluetooth is off, Can't reach the strap, Strap disconnected… |
 
 On top of any of these: a "Demo" tag in demo mode (debug and profile builds
-only, see below), and an "iPhone not
-reachable" banner once WatchConnectivity has reported the iPhone unreachable
-for 5 seconds in a row. It reports that for a moment whenever the app wakes,
+only, see below), a "Not saving on iPhone" line while the phone can't save
+readings (the snapshot's `saveStatus` is `notSaving`; the heart rate still
+shows, as on the phone), and an "iPhone not reachable" banner once
+WatchConnectivity has reported the iPhone unreachable for 5 seconds in a
+row. It reports that for a moment whenever the app wakes,
 such as on raising the wrist, and the grace period keeps the banner from
 flashing. A reading stamped ahead of the watch's clock counts as 0 seconds
 old.
@@ -356,7 +359,7 @@ sequenceDiagram
   end
 
   Cubit->>Sync: new LiveHeartRateState
-  Note over Sync: build a snapshot, keep the last reading,<br/>skip it if only sentAt or staleness changed
+  Note over Sync: build a snapshot, keep the last reading,<br/>add whether readings are saved,<br/>skip it if only sentAt or staleness changed
   par live message
     Sync->>Bridge: sendLiveSnapshot
     Bridge->>WLink: Pigeon WatchHeartRateSnapshot

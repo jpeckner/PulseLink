@@ -20,10 +20,16 @@ private func bpm(value: Int) throws -> BeatsPerMinute {
 private func display(
     status: HeartRateStatus,
     reading: HeartRateReading?,
-    phoneUnreachableSince: Date? = nil
+    phoneUnreachableSince: Date? = nil,
+    saveStatus: ReadingsSaveStatus = .saving
 ) -> WatchHeartRateDisplay {
     WatchHeartRateDisplay(
-        snapshot: HeartRateSnapshot(sentAt: now, status: status, latestReading: reading),
+        snapshot: HeartRateSnapshot(
+            sentAt: now,
+            status: status,
+            latestReading: reading,
+            saveStatus: saveStatus
+        ),
         phoneUnreachableSince: phoneUnreachableSince,
         now: now
     )
@@ -165,4 +171,33 @@ struct WatchHeartRateDisplayTests {
         #expect(display.showsPhoneNotReachable)
         #expect(display.status == .noSnapshotYet)
     }
+
+    @Test
+    func showsNotSavingWhileThePhoneCantSaveWithTheHeartRateStillCurrent() throws {
+        let display = display(
+            status: .receiving,
+            reading: .measured(try bpm(value: 72), measuredAt: secondsAgo(seconds: 1)),
+            saveStatus: .notSaving
+        )
+
+        #expect(display.showsNotSaving)
+        #expect(display.readout == .current(try bpm(value: 72)))
+    }
+
+    @Test
+    func showsNothingAboutSavingWhileThePhoneSaves() {
+        #expect(!display(status: .receiving, reading: nil, saveStatus: .saving).showsNotSaving)
+    }
+
+    @Test
+    func showsNothingAboutSavingBeforeTheFirstSnapshot() {
+        let display = WatchHeartRateDisplay(
+            snapshot: nil,
+            phoneUnreachableSince: nil,
+            now: now
+        )
+
+        #expect(!display.showsNotSaving)
+    }
+
 }

@@ -189,9 +189,8 @@ void main() {
     });
 
     testWidgets('faking a nearly full, then a full disk shows the storage '
-        'banner, while the heart rate carries on, and saves once it ends', (
-      tester,
-    ) async {
+        'banner, and tells the watch, while the heart rate carries on, and '
+        'saves once it ends', (tester) async {
       await pumpDebugApp(tester);
       await pickStrap(tester);
       await showOverride(tester);
@@ -221,6 +220,8 @@ void main() {
       expect(find.textContaining('Phone storage is full'), findsOneWidget);
       expect(find.text(english.storageNearlyFullBanner), findsNothing);
       expect(store.readings, hasLength(savedBefore));
+      // The watch keeps the heart rate, and says it isn't saved.
+      expect(watch.contexts.last.saveStatus, ReadingsSaveStatus.notSaving);
 
       // Back to the real disk, which has room: the next try, 5 seconds
       // after the failure, saves the reading, and the banner goes.
@@ -229,6 +230,7 @@ void main() {
       await tester.pump();
       expect(store.readings, hasLength(savedBefore + 1));
       expect(find.byType(MaterialBanner), findsNothing);
+      expect(watch.contexts.last.saveStatus, ReadingsSaveStatus.saving);
 
       // Lets the reading go stale, so no timer outlives the test.
       await tester.pump(const Duration(seconds: 11));

@@ -202,7 +202,8 @@ so nothing that reaches a tracker may be health data.
   for Flutter's tooling. The app has no networking code on either
   platform, no analytics and no ads.
 - **The only data that leaves the phone** is the current heart-rate
-  snapshot, sent to the user's own paired Apple Watch through
+  snapshot (the latest reading, the strap's status and whether readings
+  are being saved), sent to the user's own paired Apple Watch through
   WatchConnectivity, which Apple encrypts. The watch app writes nothing to
   disk itself; WatchConnectivity keeps the latest snapshot as the
   application context, in the watch's own protected storage.

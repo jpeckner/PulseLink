@@ -111,6 +111,10 @@ class PigeonWatchBridge implements WatchBridge {
           measuredAtMillis: timestamp.millisecondsSinceEpoch,
         ),
     },
+    saveStatus: switch (snapshot.saveStatus) {
+      ReadingsSaveStatus.saving => pigeon.WatchReadingsSaveStatus.saving,
+      ReadingsSaveStatus.notSaving => pigeon.WatchReadingsSaveStatus.notSaving,
+    },
   );
 
   static pigeon.WatchStrapFailure _failureFor(StrapConnectionFailure failure) =>
