@@ -44,7 +44,7 @@ fi
 
 step 'Checking generated code against git'
 # Only generated files, so your own uncommitted edits don't count.
-generated=('*.freezed.dart' 'lib/l10n/app_localizations*.dart' '*.pigeon.dart'
+generated=('*.freezed.dart' '*.g.dart' 'lib/l10n/app_localizations*.dart' '*.pigeon.dart'
   '*.pigeon.swift' '*.pigeon.kt')
 if [[ -n "$(git status --porcelain -- "${generated[@]}")" ]]; then
   git status --short -- "${generated[@]}"

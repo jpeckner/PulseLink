@@ -8,6 +8,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/app.dart';
+import 'package:pulselink/app/router.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
 import 'package:pulselink/blocs/storage_warning/storage_warning_cubit.dart';
@@ -49,13 +50,15 @@ void main() {
       unawaited(cubit.start());
       await tester.pumpWidget(
         PulseLinkApp(
-          liveHeartRateCubit: cubit,
-          strapBatteryCubit: batteryCubit,
-          storageWarningCubit: _noWarnings(),
-          strapScanner: StubStrapScanner(),
-          appSettings: StubAppSettings(),
-          onStrapSelected: (_) {},
-          appVersion: null,
+          router: pulseLinkRouter(
+            liveHeartRateCubit: cubit,
+            strapBatteryCubit: batteryCubit,
+            storageWarningCubit: _noWarnings(),
+            strapScanner: StubStrapScanner(),
+            appSettings: StubAppSettings(),
+            onStrapSelected: (_) {},
+            appVersion: null,
+          ),
         ),
       );
 
@@ -88,13 +91,15 @@ void main() {
       final scanner = StubStrapScanner();
       await tester.pumpWidget(
         PulseLinkApp(
-          liveHeartRateCubit: cubit,
-          strapBatteryCubit: batteryCubit,
-          storageWarningCubit: _noWarnings(),
-          strapScanner: scanner,
-          appSettings: StubAppSettings(),
-          onStrapSelected: (_) {},
-          appVersion: null,
+          router: pulseLinkRouter(
+            liveHeartRateCubit: cubit,
+            strapBatteryCubit: batteryCubit,
+            storageWarningCubit: _noWarnings(),
+            strapScanner: scanner,
+            appSettings: StubAppSettings(),
+            onStrapSelected: (_) {},
+            appVersion: null,
+          ),
         ),
       );
       await tester.tap(find.byTooltip('Find strap'));
@@ -134,19 +139,21 @@ void main() {
       unawaited(cubit.start());
       await tester.pumpWidget(
         PulseLinkApp(
-          liveHeartRateCubit: cubit,
-          strapBatteryCubit: batteryCubit,
-          storageWarningCubit: _noWarnings(),
-          strapScanner: StubStrapScanner(),
-          appSettings: StubAppSettings(),
-          onStrapSelected: (_) {},
-          appVersion: null,
-          debugControls: DebugOverrideButtons(
-            cubit: overrideCubit,
-            heartRateSource: StubHeartRateSource(),
-            onToggleDemoData: () {},
+          router: pulseLinkRouter(
+            liveHeartRateCubit: cubit,
+            strapBatteryCubit: batteryCubit,
+            storageWarningCubit: _noWarnings(),
+            strapScanner: StubStrapScanner(),
+            appSettings: StubAppSettings(),
+            onStrapSelected: (_) {},
+            appVersion: null,
+            debugControls: DebugOverrideButtons(
+              cubit: overrideCubit,
+              heartRateSource: StubHeartRateSource(),
+              onToggleDemoData: () {},
+            ),
+            onTitleLongPress: overrideCubit.toggleVisibility,
           ),
-          onTitleLongPress: overrideCubit.toggleVisibility,
         ),
       );
       HeartRateSample sample() => HeartRateSample.measured(

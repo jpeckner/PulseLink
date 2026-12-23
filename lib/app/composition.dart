@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/app.dart';
+import 'package:pulselink/app/router.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
 import 'package:pulselink/blocs/live_heart_rate/strap_selection.dart';
 import 'package:pulselink/blocs/storage_warning/storage_warning_cubit.dart';
@@ -97,7 +98,8 @@ Widget releaseApp(AppPlatform platform) {
     cubit: cubit,
     createSource: platform.createStrapSource,
   );
-  return PulseLinkApp(
+  // Never disposed: like the cubits, it lives as long as the app.
+  final router = pulseLinkRouter(
     liveHeartRateCubit: cubit,
     strapBatteryCubit: batteryCubit,
     storageWarningCubit: storageWarning,
@@ -110,6 +112,7 @@ Widget releaseApp(AppPlatform platform) {
     onStrapSelected: (strap) => unawaited(selection.select(strap)),
     appVersion: platform.appVersion,
   );
+  return PulseLinkApp(router: router);
 }
 
 /// Stores samples in [store], noting how storing goes to [tracker]. It lives

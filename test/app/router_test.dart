@@ -1,0 +1,141 @@
+// Copyright (c) 2026 Justin Peckner
+// SPDX-License-Identifier: MIT
+// See the LICENSE file in the project root for the full license text.
+
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pulselink/app/app.dart';
+import 'package:pulselink/app/router.dart';
+import 'package:pulselink/app/routes.dart';
+import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
+import 'package:pulselink/blocs/storage_warning/storage_warning_cubit.dart';
+import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
+import 'package:pulselink/domain/discovered_strap.dart';
+import 'package:pulselink/ui/live/live_heart_rate_screen.dart';
+import 'package:pulselink/ui/not_found/not_found_screen.dart';
+import 'package:pulselink/ui/picker/strap_picker_screen.dart';
+
+import '../helpers/discovered_strap.dart';
+import '../helpers/english.dart';
+import '../helpers/recording_reading_store.dart';
+import '../helpers/stub_app_settings.dart';
+import '../helpers/stub_device_storage.dart';
+import '../helpers/stub_strap_data_source.dart';
+import '../helpers/stub_strap_scanner.dart';
+
+void main() {
+  group('pulseLinkRouter', () {
+    late StubStrapScanner scanner;
+    late List<DiscoveredStrap> selected;
+
+    setUp(() {
+      scanner = StubStrapScanner();
+      selected = [];
+    });
+
+    /// Shows the app, and returns its router.
+    Future<GoRouter> pumpApp(WidgetTester tester) async {
+      final source = StubStrapDataSource();
+      final cubit = LiveHeartRateCubit(source: source);
+      final batteryCubit = StrapBatteryCubit(source: source);
+      final router = pulseLinkRouter(
+        liveHeartRateCubit: cubit,
+        strapBatteryCubit: batteryCubit,
+        storageWarningCubit: StorageWarningCubit(
+          recorder: recorderFor(RecordingReadingStore()),
+          lowStorage: roomyMonitor(),
+        ),
+        strapScanner: scanner,
+        appSettings: StubAppSettings(),
+        onStrapSelected: selected.add,
+        appVersion: null,
+      );
+      addTearDown(() {
+        router.dispose();
+        unawaited(cubit.close());
+        unawaited(batteryCubit.close());
+      });
+      await tester.pumpWidget(PulseLinkApp(router: router));
+      return router;
+    }
+
+    /// Lets a screen open or close. Not pumpAndSettle: the picker's progress
+    /// indicators never settle.
+    Future<void> settle(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('opens on the live screen', (tester) async {
+      final router = await pumpApp(tester);
+
+      expect(find.byType(LiveHeartRateScreen), findsOneWidget);
+      expect(router.state.uri.toString(), const LiveRoute().location);
+    });
+
+    testWidgets("each typed route's location opens its screen", (tester) async {
+      final router = await pumpApp(tester);
+
+      for (final (location, screen) in [
+        (const StrapPickerRoute().location, StrapPickerScreen),
+        (const LiveRoute().location, LiveHeartRateScreen),
+      ]) {
+        router.go(location);
+        await settle(tester);
+        expect(find.byType(screen), findsOneWidget, reason: location);
+        expect(find.byType(NotFoundScreen), findsNothing, reason: location);
+      }
+    });
+
+    testWidgets('the picker returns the strap picked, and closes', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.tap(find.byTooltip(english.findStrapTooltip));
+      await settle(tester);
+      expect(find.byType(StrapPickerScreen), findsOneWidget);
+
+      final strap = discoveredStrapOf('polar', 'Polar H10');
+      scanner.emit(.found(strap));
+      await tester.pump();
+      await tester.tap(find.text('Polar H10'));
+      await settle(tester);
+
+      expect(selected, [strap]);
+      expect(find.byType(StrapPickerScreen), findsNothing);
+      expect(find.byType(LiveHeartRateScreen), findsOneWidget);
+    });
+
+    testWidgets('going back from the picker picks nothing, and stops the '
+        'scan', (tester) async {
+      await pumpApp(tester);
+      await tester.tap(find.byTooltip(english.findStrapTooltip));
+      await settle(tester);
+      expect(scanner.isScanning, isTrue);
+
+      await tester.pageBack();
+      await settle(tester);
+
+      expect(selected, isEmpty);
+      expect(scanner.isScanning, isFalse);
+      expect(find.byType(LiveHeartRateScreen), findsOneWidget);
+    });
+
+    testWidgets('an unknown path shows the not-found page, which leads back '
+        'to the live screen', (tester) async {
+      final router = await pumpApp(tester);
+
+      router.go('/no-such-page');
+      await settle(tester);
+      expect(find.text(english.notFoundTitle), findsOneWidget);
+      expect(find.text(english.notFoundDetail), findsOneWidget);
+
+      await tester.tap(find.text(english.goToLiveButton));
+      await settle(tester);
+      expect(find.byType(NotFoundScreen), findsNothing);
+      expect(find.byType(LiveHeartRateScreen), findsOneWidget);
+    });
+  });
+}

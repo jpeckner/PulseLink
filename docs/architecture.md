@@ -25,7 +25,7 @@ flowchart TB
   end
 
   subgraph UI["Widgets · lib/app, lib/ui"]
-    app["PulseLinkApp<br/>MaterialApp"]
+    app["PulseLinkApp<br/>MaterialApp.router, with the GoRouter<br/>pulseLinkRouter makes: a typed route<br/>per screen, and a not-found page"]
     live["LiveHeartRateScreen<br/>No strap connected · Find strap<br/>bpm readout · Updated or stale<br/>skin-contact chip · battery"]
     problem["ProblemView<br/>why there's no heart rate,<br/>Try again · Open Settings"]
     disclaimer["DisclaimerBanner<br/>not a medical device"]
@@ -121,6 +121,7 @@ flowchart TB
 | Layer | Component | What it does |
 | --- | --- | --- |
 | Root | `main()` | Creates the app's one `TrackerService`, which it passes to everything that reports errors. Installs `UncaughtErrorReporter` first, which reports any error nothing else caught (a bug, never an expected failure) to `TrackerService` as fatal, while keeping Flutter's own handling. Then gathers the platform's pieces (`AppPlatform`), then builds the app once: `releaseApp` in release builds, or `debugApp` in debug and profile builds, which adds demo data and the debug override. Gives `WatchSync` a bridge on iOS only, through an exhaustive switch on the platform. |
+| Widgets | `pulseLinkRouter` | Makes the app's `GoRouter`, once, passing each screen its dependencies through its constructor and what it opens as callbacks, so screens never use the router. Paths and typed pushes come from the route classes in `lib/app/routes.dart`, through `go_router_builder`. An unknown path shows `NotFoundScreen`. |
 | Widgets | `LiveHeartRateScreen` | Shows the cubits' state. Holds no logic beyond choosing what to draw. |
 | Widgets | `StrapPickerScreen` | Lists straps while scanning. Its `BlocProvider` creates the picker cubit and closes it with the screen. |
 | State | `LiveHeartRateCubit` | Turns the source's samples, failures and connection drops into screen state. A timer marks a reading stale 10 seconds after its timestamp. |
