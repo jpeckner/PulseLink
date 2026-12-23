@@ -98,6 +98,7 @@ Widget debugApp(
     strapBatteryCubit: batteryCubit,
     storageWarningCubit: storageWarning,
     strapScanner: platform.strapScanner,
+    readingStore: store,
     appSettings: platform.appSettings,
     // Not awaited; see releaseApp.
     onStrapSelected: (strap) => unawaited(selection.select(strap)),

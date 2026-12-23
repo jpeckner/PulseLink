@@ -349,6 +349,23 @@ delete old readings, so launching it is enough to create the file.
   tab bar. Go back, by the back button and by swiping (iOS) or the system
   back gesture (Android): the Live tab shows, as it was.
 
+### Chart
+
+- [ ] **Follows new readings:** with a strap or demo data on, open
+  **History**. The hour's line grows by a reading a second at the right edge.
+- [ ] **Survives a restart:** force-quit the app and open it again. History
+  shows the readings from before, with nothing connected.
+- [ ] **Gaps:** take the strap out of range for a minute, then reconnect.
+  The line breaks, with nothing drawn across it but shading, and **Gaps**
+  lists **Connection lost** with the times.
+- [ ] **Ranges:** **Day** and **Week** show the same readings by the minute,
+  with a band around the line. The arrows go back in time and forward again,
+  stopping at now.
+- [ ] **Touch:** drag along the chart. The numbers and times follow your
+  finger, and scrolling up and down still works.
+- [ ] **Speed:** with days of readings stored, **Week** opens within a couple
+  of seconds, and the Live tab stays smooth meanwhile.
+
 ## Run log
 
 | Date | Build (commit) | Phone and OS | Strap | Result |

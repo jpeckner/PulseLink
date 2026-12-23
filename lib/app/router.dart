@@ -9,6 +9,7 @@ import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
 import 'package:pulselink/blocs/storage_warning/storage_warning_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/data/app_settings.dart';
+import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/data/strap_scanner.dart';
 import 'package:pulselink/domain/app_version.dart';
 import 'package:pulselink/domain/discovered_strap.dart';
@@ -37,6 +38,7 @@ GoRouter pulseLinkRouter({
   required StrapBatteryCubit strapBatteryCubit,
   required StorageWarningCubit storageWarningCubit,
   required StrapScanner strapScanner,
+  required ReadingStore readingStore,
   required AppSettings appSettings,
   required ValueChanged<DiscoveredStrap> onStrapSelected,
   required AppVersion? appVersion,
@@ -81,7 +83,8 @@ GoRouter pulseLinkRouter({
     HomeTab.history => [
       GoRoute(
         path: HistoryRoute.path,
-        builder: (_, _) => const HistoryScreen(),
+        builder: (_, _) =>
+            HistoryScreen(store: readingStore, appSettings: appSettings),
       ),
     ],
   };

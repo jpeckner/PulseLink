@@ -241,9 +241,145 @@ class AppLocalizationsEn extends AppLocalizations {
   String get historyTitle => 'History';
 
   @override
-  String get historyComingTitle => 'Your chart is coming here';
+  String get hourRange => 'Hour';
 
   @override
-  String get historyComingDetail =>
-      'PulseLink saves your readings on this phone for 30 days. This tab will show them.';
+  String get dayRange => 'Day';
+
+  @override
+  String get weekRange => 'Week';
+
+  @override
+  String get earlierTooltip => 'Earlier';
+
+  @override
+  String get laterTooltip => 'Later';
+
+  @override
+  String hourShown(DateTime date, DateTime from, DateTime to) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+    final intl.DateFormat fromDateFormat = intl.DateFormat.jm(localeName);
+    final String fromString = fromDateFormat.format(from);
+    final intl.DateFormat toDateFormat = intl.DateFormat.jm(localeName);
+    final String toString = toDateFormat.format(to);
+
+    return '$dateString, $fromString – $toString';
+  }
+
+  @override
+  String dayShown(DateTime from, DateTime to) {
+    final intl.DateFormat fromDateFormat = intl.DateFormat.MMMd(localeName)
+        .add_jm();
+    final String fromString = fromDateFormat.format(from);
+    final intl.DateFormat toDateFormat = intl.DateFormat.MMMd(localeName)
+        .add_jm();
+    final String toString = toDateFormat.format(to);
+
+    return '$fromString – $toString';
+  }
+
+  @override
+  String weekShown(DateTime from, DateTime to) {
+    final intl.DateFormat fromDateFormat = intl.DateFormat.MMMd(localeName);
+    final String fromString = fromDateFormat.format(from);
+    final intl.DateFormat toDateFormat = intl.DateFormat.MMMd(localeName);
+    final String toString = toDateFormat.format(to);
+
+    return '$fromString – $toString';
+  }
+
+  @override
+  String chartLabel(int lowest, int highest) {
+    return 'Heart-rate chart, from $lowest to $highest beats per minute';
+  }
+
+  @override
+  String chartHourTick(DateTime time) {
+    final intl.DateFormat timeDateFormat = intl.DateFormat.jm(localeName);
+    final String timeString = timeDateFormat.format(time);
+
+    return '$timeString';
+  }
+
+  @override
+  String chartDayTick(DateTime time) {
+    final intl.DateFormat timeDateFormat = intl.DateFormat.j(localeName);
+    final String timeString = timeDateFormat.format(time);
+
+    return '$timeString';
+  }
+
+  @override
+  String chartWeekTick(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.E(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return '$dayString';
+  }
+
+  @override
+  String chartReading(int beatsPerMinute, DateTime time) {
+    final intl.DateFormat timeDateFormat = intl.DateFormat.jms(localeName);
+    final String timeString = timeDateFormat.format(time);
+
+    return '$beatsPerMinute bpm\n$timeString';
+  }
+
+  @override
+  String chartMinute(int average, int lowest, int highest, DateTime time) {
+    final intl.DateFormat timeDateFormat = intl.DateFormat.MMMd(localeName)
+        .add_jm();
+    final String timeString = timeDateFormat.format(time);
+
+    return '$average bpm\n$lowest to $highest\n$timeString';
+  }
+
+  @override
+  String get gapsTitle => 'Gaps';
+
+  @override
+  String get gapConnectionLost => 'Connection lost';
+
+  @override
+  String get gapStopped => 'Strap changed';
+
+  @override
+  String get gapUnknown => 'No heart rate';
+
+  @override
+  String gapTimes(DateTime from, DateTime to) {
+    final intl.DateFormat fromDateFormat = intl.DateFormat.jms(localeName);
+    final String fromString = fromDateFormat.format(from);
+    final intl.DateFormat toDateFormat = intl.DateFormat.jms(localeName);
+    final String toString = toDateFormat.format(to);
+
+    return '$fromString – $toString';
+  }
+
+  @override
+  String gapTimesWithDate(DateTime from, DateTime to) {
+    final intl.DateFormat fromDateFormat = intl.DateFormat.MMMd(localeName)
+        .add_jm();
+    final String fromString = fromDateFormat.format(from);
+    final intl.DateFormat toDateFormat = intl.DateFormat.MMMd(localeName)
+        .add_jm();
+    final String toString = toDateFormat.format(to);
+
+    return '$fromString – $toString';
+  }
+
+  @override
+  String get noReadingsTitle => 'No saved readings';
+
+  @override
+  String get noReadingsDetail =>
+      'PulseLink saves your heart rate while a strap is connected, and keeps it for 30 days.';
+
+  @override
+  String get historyFailedTitle => 'Can\'t read your saved readings';
+
+  @override
+  String get historyFailedDetail =>
+      'Something went wrong reading them from this phone.';
 }

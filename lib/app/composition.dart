@@ -104,6 +104,7 @@ Widget releaseApp(AppPlatform platform) {
     strapBatteryCubit: batteryCubit,
     storageWarningCubit: storageWarning,
     strapScanner: platform.strapScanner,
+    readingStore: store,
     appSettings: platform.appSettings,
     // Not awaited: the screen shows how connecting goes through the cubit's
     // state. select() only throws if disposing the previous source fails;
