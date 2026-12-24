@@ -338,7 +338,7 @@ delete old readings, so launching it is enough to create the file.
   `readings` starting "Couldn't", and no "Deleted a database with no key":
   the key was found and fit the file.
 
-## Milestone 9: Sessions and history
+## Milestone 9: Stored readings and history
 
 ### Tabs
 

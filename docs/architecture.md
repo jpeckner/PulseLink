@@ -3,7 +3,7 @@
 How the phone app, the Apple Watch app and the link between them fit
 together, as of Milestone 8. Update it when a milestone changes a component
 or a message; Milestone 7 will add the connection state machine, and
-Milestone 9 the watch's start and stop commands.
+Milestone 11 the watch's start and stop commands.
 
 The diagrams show the live path: a real strap, the real platform channels and
 a real watch. Swap points, where a demo, debug or test component takes a live
@@ -336,7 +336,7 @@ old.
 ## 4. Phone to watch
 
 One-way for now: the phone sends snapshots and the watch only listens.
-Start and stop commands from the watch are planned for Milestone 9, and the
+Start and stop commands from the watch are planned for Milestone 11, and the
 message's `kind` field leaves room for them.
 
 Which app each component belongs to:

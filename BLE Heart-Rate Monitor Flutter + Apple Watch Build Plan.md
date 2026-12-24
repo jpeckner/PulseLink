@@ -65,9 +65,9 @@ Flutter can't build watchOS apps, so the watch app is native SwiftUI. It talks t
 | Phone UI | Flutter (iOS + Android) | Material 3; one codebase |
 | State | Bloc (flutter\_bloc) | Cubits for simple screens; a full Bloc for the connection state machine |
 | BLE | CoreBluetooth (iOS) and Android's BLE APIs, through Pigeon platform channels | Scan, connect, subscribe to notifications; written by hand for learning, with Dart, Swift and Kotlin generated from one contract in `pigeons/` |
-| Storage | `drift` (SQLite), through `drift_flutter` | Every reading, kept 30 days, and sessions as named time ranges over them (Milestone 9; see the storage plan under Milestones) |
-| Screen | `wakelock_plus` | Keeps the screen on while a session records, until Milestone 7's background streaming (Milestone 9) |
-| Charts | `fl_chart` | Session history graphs |
+| Storage | `drift` (SQLite), through `drift_flutter` | Every reading, kept 30 days (Milestone 9; see the storage plan under Milestones), and sessions as named time ranges over them (Milestone 11) |
+| Screen | `wakelock_plus` | Keeps the screen on while a session records, until Milestone 7's background streaming (Milestone 11) |
+| Charts | `fl_chart` | The History tab's chart, and later each session's |
 | Navigation | `go_router`, with typed routes from `go_router_builder` | Tabs and session links need a router; the first two screens didn't (see the navigation plan under Milestones) |
 | Watch app | SwiftUI, watchOS | Embedded in the iOS Runner project |
 | Phone-watch bridge | WatchConnectivity in Swift, called from Dart through Pigeon (`pigeons/watch_api.dart`) | Written by hand for learning, rather than the `watch_connectivity` package |
@@ -110,12 +110,15 @@ MVP (watch):
 - Live bpm with a stale-data indicator and connection status
 - Shows a clear "phone not reachable" state
 
-Nice-to-have (Milestone 9, Sessions and history):
+Nice-to-have (Milestone 9, Stored readings and history):
 
 - Store every reading from a connected strap (bpm or why there's none, skin contact, RR intervals, timestamp, and whether it's a strap's or demo data) as it arrives, and keep it for 30 days
-- A chart of every stored reading, in a session or not, with gaps shown as gaps; it's still there after the app is killed and restarted
+- A chart of every stored reading, with gaps shown as gaps; it's still there after the app is killed and restarted
+
+Nice-to-have (Milestone 11, Sessions):
+
 - Start and stop a session: a named time range over the stored readings, kept until it's deleted; the screen stays on while it records
-- History list and session detail: duration, average, min and max, and a chart, with gaps shown as gaps
+- Session list and session detail: duration, average, min and max, and a chart, with gaps shown as gaps
 - Start and stop session buttons on the watch that control the phone
 
 Stretch, in priority order:
@@ -147,30 +150,31 @@ Each milestone ends with something I can run on a device and a commit. Each one 
    - Done when: on an iPhone, I can walk out of range and back, toggle Bluetooth, background the app, and kill and reopen it, and it always recovers or explains itself; and on an Android phone, streaming carries on in the background.
 8. **Polish and portfolio** (nice-to-have). Done. Made the repo ready to walk through: the Swift reformatted to one checked style, with Bluetooth work moved onto `BleActor`, off the main thread (iOS 17 or later); portable guides to the project's conventions; a release process with `tool/release.py`, a changelog and skills, and the 1.0.0 release with a version label; demo GIFs and a watch screenshot in the README, with a 5-minute tour; the hazard table; the connect-and-stream diagram; and tests filled in, with the native Bluetooth decisions moved into pure, tested types and Swift coverage reported. The repo was already public. CI building the apps moved to Milestone 10.
    - Done when: I can walk through the repo in an interview in 5 minutes.
-9. **Sessions and history** (nice-to-have). Next, before Milestone 7. Every reading from a connected strap is stored in drift (SQLite) as it arrives and kept for 30 days; a session is a named time range over those readings, kept until it's deleted. Then a chart of every stored reading, a history list, session detail with chart and stats, and start and stop buttons on the watch that control the phone. Navigation moves to `go_router`, following the navigation plan below. Until Milestone 7, recording only runs while PulseLink is on screen, so a recording session keeps the screen on. See the storage plan below.
-   - Done when: a 20-minute session saves and charts correctly, with any gap shown as a gap; readings stored before the app was killed show in the chart after a restart, in a session or not; the watch can start and stop it; and readings older than 30 days, outside any session, are deleted.
+9. **Stored readings and history** (nice-to-have). In progress. Every reading from a connected strap is stored in drift (SQLite), encrypted, as it arrives and kept for 30 days, and a History tab charts them. The app says when readings can't be saved, or the phone is nearly full. Navigation moves to `go_router`, following the navigation plan below. See the storage plan below. Sessions, first planned here, moved to Milestone 11.
+   - Done when: 20 minutes of readings save and chart correctly, with any gap shown as a gap; readings stored before the app was killed show in the chart after a restart; and readings older than 30 days are deleted.
 10. **CI builds** (nice-to-have). CI builds the Android app on Ubuntu and the iOS app, with the watch app, on macOS (no code signing), and runs the Swift tests on macOS. Moved from Milestone 8. Until then, the pre-merge checks build both apps and run the Swift tests locally.
    - Done when: a push builds both apps and runs the Swift tests in CI, and a broken native build fails CI.
+11. **Sessions** (nice-to-have). Split from Milestone 9, in its own epic. A session is a named time range over the stored readings, kept, with its readings, until it's deleted. Start and stop one on the phone or the watch, then see it in a session list, with a detail screen of its stats and chart. Until Milestone 7, readings only arrive while PulseLink is on screen, so a recording session keeps the screen on. See the sessions plan below.
+   - Done when: a 20-minute session saves and charts correctly, with any gap shown as a gap; the watch can start and stop it; and its readings are kept past 30 days, until it's deleted.
 
-Milestones 7-10 are nice-to-haves: plan as if the project may be shown in interviews without them, so Milestones 1-6 must stand on their own. They're built in the order 8, 9, 7, 10: sessions come before reliability, so Milestone 9 works with what Milestone 7 hasn't built yet (no background streaming, no automatic reconnect) and records the gaps that leaves.
+Milestones 7-11 are nice-to-haves: plan as if the project may be shown in interviews without them, so Milestones 1-6 must stand on their own. They're built in the order 8, 9, 11, 7, 10: stored readings and sessions come before reliability, so Milestones 9 and 11 work with what Milestone 7 hasn't built yet (no background streaming, no automatic reconnect) and record the gaps that leaves.
 
 Then pick stretch items, starting with the watch complication.
 
 Storage plan (Milestone 9):
 
-Every reading is stored, not only those in a session, so nothing a strap sends is lost, and a session can be named after the fact.
+Every reading is stored, so nothing a strap sends is lost, and a session (Milestone 11) can be named after the fact.
 
 - **Tables:**
   - `readings`: when it was measured (UTC), measured or unavailable (with the reason), the bpm, and skin contact. One row per sample, about one a second while connected. Not the strap's ID: it only means something to this phone's Bluetooth stack, and nothing needs to tell straps apart yet.
   - `rr_intervals`: each reading's RR intervals, in order, so heart-rate variability can be worked out later.
   - `connection_events`: when a strap connected or dropped, so the history can say why there's a gap.
   - Debug and profile builds only: `demo_readings` and `demo_connection_events`, the IDs of rows that are demo data, each deleted with its row. They aren't in the schema: `DebugDemoMarker`, a debug-only file, creates them with the first demo row and is all that writes to them, so a release build's database never has them.
-  - `sessions`: a name, when it started and when it ended (none while recording). A session's readings are those measured in that range.
 - **Writing:** each reading is written as it arrives, so while writing works, a crash loses at most the one in flight. Writing belongs to the data layer: `SwitchableStrapDataSource` hands every sample from the current source to `ReadingRecorder`, after the debug override (in debug builds) has rewritten it, so what's stored is what's shown. Writing runs beside the live screen, never in its way: the screen and the watch show each sample as it arrives, from memory, so a failing database never stops the live bpm. The database is the source of truth for history; `ReadingRecorder`, holding what isn't stored yet, is the source of truth for what's live.
 - **Save queue:** what can't be written waits in memory, in order, until it can be: at most 4 hours of readings (about 14,400, a few MB), dropping the oldest past that. One save runs at a time, writing up to 100 in one transaction, so a backlog clears in seconds. After a failure it tries again in 5 seconds, doubling to once a minute, and when the app leaves or comes back to the foreground; whatever asks, it never tries again within 5 seconds of a failure, and new samples don't ask while it's behind. Its status (saving, or behind since a time, with why and whether some were dropped) drives the storage banner. The queue is lost if the app is killed while it's behind: writing it to a file would break the encryption rule, and wouldn't help on a full disk.
-- **Reading back:** the History tab's chart shows every stored reading, in a session or not. It queries the database for the time range on screen each time it opens, so what was stored before a restart is there with nothing loaded at launch. While it's open, `ReadingStore.addResults` tells it when more has been stored, and it fetches only what's new. Up to an hour is drawn from single readings; a longer range (a day is up to 86,400) uses a query giving each minute's minimum, average and maximum, worked out in SQL, with a minute split in two at any gap inside it, so gaps are as exact as with single readings. A failed query says so, with Try again, and never looks like an empty history. The live screen still starts with no reading: an old bpm is never shown as current.
+- **Reading back:** the History tab's chart shows every stored reading. It queries the database for the time range on screen each time it opens, so what was stored before a restart is there with nothing loaded at launch. While it's open, `ReadingStore.addResults` tells it when more has been stored, and it fetches only what's new. Up to an hour is drawn from single readings; a longer range (a day is up to 86,400) uses a query giving each minute's minimum, average and maximum, worked out in SQL, with a minute split in two at any gap inside it, so gaps are as exact as with single readings. A failed query says so, with Try again, and never looks like an empty history. The live screen still starts with no reading: an old bpm is never shown as current.
 - **Gaps:** a stretch of more than 10 seconds with no heart rate (the stale threshold) is a gap, even if the strap was sending without one, such as with no skin contact. Charts break the line there, with the reason from `connection_events` where there is one, and the stats leave it out, so a gap never looks like readings.
-- **Retention:** readings older than 30 days are deleted at launch, then at the first reading stored a day or more after the last deletion, unless a session covers them (from `feat/Milestone9_Sessions` on). Stored readings drive it rather than a timer: the store only grows as they're stored. It's in the data layer, following the store's own results, not what the app shows. A session keeps its readings until the session is deleted.
+- **Retention:** readings older than 30 days are deleted at launch, then at the first reading stored a day or more after the last deletion. Stored readings drive it rather than a timer: the store only grows as they're stored. It's in the data layer, following the store's own results, not what the app shows. Milestone 11 exempts readings in a session.
 - **Full disk:** when a reading doesn't fit, the store deletes the oldest hour of readings and tries again. Deleting needs journal space too, so 1 MB of it is set aside once the first reading is stored. It deletes one batch at most until a reading is stored again, so a full phone can't cost the whole history. If there's still no room, the store says storage is full.
 - **Demo data:** demo readings are stored too, marked as demo, so history can be tried without a strap; the history tags them as the live screen does. Release builds never produce any, and each build has its own bundle ID, so its own database.
 - **Privacy:** readings stay on the device and are never sent anywhere; cloud backup and restore is out of scope (see `docs/security.md` section 11). The database is encrypted with SQLite3MultipleCiphers, under a random key kept in the iOS Keychain or Android Keystore, this device only, and is left out of backups and transfers to a new phone. See [`docs/security.md`](docs/security.md).
@@ -199,18 +203,28 @@ Feature branches, in order, each merged into `epic/Milestone9_SessionsAndHistory
 18. `feat/Milestone9_ChartData`: no change the user sees: the per-minute query for long ranges, and splitting the heart rate at its gaps, with each gap's reason.
 19. `feat/Milestone9_ChartCubit`: no change the user sees: `ReadingsChartCubit`, which reads an hour, a day or a week at a time, and adds what's new as it's stored.
 20. `feat/Milestone9_ReadingsChart`: the History tab's chart of every stored reading, drawn with `fl_chart`.
-21. `feat/Milestone9_Sessions`: starting and stopping a session, the recording indicator, and keeping the screen on.
-22. `feat/Milestone9_History`: the history list, and session detail with its stats and the same chart over the session's range.
-23. `feat/Milestone9_WatchControls`: the watch's start and stop buttons, a new message `kind` answered by the phone, and the watch start/stop diagram in `docs/architecture.md`.
-24. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, readings shown but not saved, the save queue lost on a crash, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
+21. `docs/Milestone9_Wrapup`: the hazard table's rows for stored readings (gaps that look like readings, recording failing silently, readings shown but not saved, the save queue lost on a crash, storage full), the learning log, the test plan and the README.
 
-Navigation plan (Milestone 9):
+Sessions plan (Milestone 11):
 
-Before it, `MaterialApp(home:)` and one `Navigator.push` of the strap picker, which returned the picked `DiscoveredStrap`, were enough, and already type-safe. Milestone 9 adds a Live and History tab bar and a session detail screen that's worth linking to, which is where `go_router` pays off.
+- **Table:** `sessions`: a name, when it started and when it ended (none while recording). A session's readings are those measured in that range. It's a new schema version, with a migration and its test.
+- **Retention:** readings a session covers are kept past 30 days, until the session is deleted.
+- **Screens:** `/sessions/:id` for the session detail, in the History branch, following the navigation plan below.
+
+Feature branches, in order, each merged into `epic/Milestone11_Sessions`, which starts from `develop` once Milestone 9 has merged into it:
+
+1. `feat/Milestone11_Sessions`: starting and stopping a session, the recording indicator, and keeping the screen on.
+2. `feat/Milestone11_SessionHistory`: the session list, and session detail with its stats and the same chart over the session's range.
+3. `feat/Milestone11_WatchControls`: the watch's start and stop buttons, a new message `kind` answered by the phone, and the watch start/stop diagram in `docs/architecture.md`.
+4. `docs/Milestone11_Wrapup`: the hazard table's session rows (a session lost on a crash, the wrong session started or stopped from the watch), the learning log, the test plan and the README.
+
+Navigation plan (Milestones 9 and 11):
+
+Before it, `MaterialApp(home:)` and one `Navigator.push` of the strap picker, which returned the picked `DiscoveredStrap`, were enough, and already type-safe. Milestone 9 adds a Live and History tab bar, and Milestone 11 a session detail screen that's worth linking to, which is where `go_router` pays off.
 
 - Typed routes only: `go_router_builder`'s `@TypedGoRoute` classes, pushed as `const StrapPickerRoute().push<DiscoveredStrap>(context)`. No path strings in app code, and no `state.extra`, which is an `Object?` that would need an unchecked cast.
 - A link is outside input, like a BLE packet: declare path parameters as `String` and parse them with a value type's `tryParse` (such as `SessionId.tryParse`), which returns `null` for a bad value. A bad session ID is treated like an unknown path, below; it never throws.
-- Route tree: a `StatefulShellRoute` with Live (`/`) and History (`/sessions`) branches, so each tab keeps its own back stack; `/sessions/:id` for the session detail; the strap picker pushed from the Live branch over the tab bar, still returning a `DiscoveredStrap` (inside the branch, it would go on scanning while History shows).
+- Route tree: a `StatefulShellRoute` with Live (`/`) and History (`/sessions`) branches, so each tab keeps its own back stack; `/sessions/:id` for the session detail (Milestone 11); the strap picker pushed from the Live branch over the tab bar, still returning a `DiscoveredStrap` (inside the branch, it would go on scanning while History shows).
 - `composition.dart` creates the `GoRouter` through `pulseLinkRouter` (`lib/app/router.dart`), with cubits and scanners captured in the route builders. `PulseLinkApp` uses `MaterialApp.router`. Screens keep constructor injection and never read the router themselves; what they open is passed in as callbacks. The generated route classes (`lib/app/routes.dart`) give typed locations and pushes only: they'd have to look a screen's dependencies up through `BuildContext`, where a missing one fails at runtime. The router takes each path from its route class, and a test opens every route by its generated location, so the two can't come apart.
 - Debug-only routes and demo sessions live in `debug_*.dart` files, added only from `debugApp`, so the release-binary check still proves release builds leave them out.
 - A link to an unknown path only opens the app, with no not-found page: `onException` leaves what's showing as it is, or opens the live screen if the link launched the app. It's an expected outcome: at most a `logInfo()`, never a reported error.
@@ -271,8 +285,8 @@ CI (GitHub Actions): `flutter analyze`, `dart format --set-exit-if-changed`, `fl
 Docs to commit:
 
 - `README.md`: what it does, screenshots, demo GIF, how to run, demo mode, disclaimer.
-- `docs/architecture.md`: layers, the phone-watch design, and Mermaid sequence diagrams for connect-and-stream and watch start/stop. Started in Milestone 5 with the phone app, the watch app and the messages between them; connect-and-stream added in Milestone 8; watch start/stop comes with sessions in Milestone 9.
-- `docs/hazards.md`: a lightweight hazard table (hazard, cause, mitigation, remaining risk), such as stale bpm shown as current, or a session lost on crash. It mirrors how regulated teams think without claiming compliance. Added in Milestone 8, with each mitigation pointing to its code and test; sessions add their rows in Milestone 9.
+- `docs/architecture.md`: layers, the phone-watch design, and Mermaid sequence diagrams for connect-and-stream and watch start/stop. Started in Milestone 5 with the phone app, the watch app and the messages between them; connect-and-stream added in Milestone 8; watch start/stop comes with sessions in Milestone 11.
+- `docs/hazards.md`: a lightweight hazard table (hazard, cause, mitigation, remaining risk), such as stale bpm shown as current, or a session lost on crash. It mirrors how regulated teams think without claiming compliance. Added in Milestone 8, with each mitigation pointing to its code and test; stored readings add their rows in Milestone 9, and sessions in Milestone 11.
 - `docs/learning-log.md`: what I learned per milestone, with Flutter-vs-native notes. Useful interview material.
 - `docs/swift-vs-dart-safety.md`: where Swift's compiler is safer than Dart's, and how PulseLink makes up for each. Added in Milestone 6.
 - `docs/apple-developer-setup.md`: the App IDs, capabilities and provisioning profiles the Apple Developer account needs, generated from the Xcode project by `tool/apple_developer_setup.py`, which the pre-merge checks rerun.

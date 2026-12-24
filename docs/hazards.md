@@ -45,11 +45,10 @@ Paths are relative to the repository root.
 ## Not yet applicable
 
 - **A recorded session is lost on a crash,** or saved with gaps that look
-  like real readings. There are no sessions until Milestone 9, which should
-  add this table's rows for them: writing samples as they arrive, and
-  marking gaps as gaps.
+  like real readings. There are no sessions until Milestone 11, which should
+  add this table's rows for them.
 - **The watch's start and stop buttons act on the wrong session, or don't
-  act at all.** Also Milestone 9.
+  act at all.** Also Milestone 11.
 
 ## What a regulated team would add
 
