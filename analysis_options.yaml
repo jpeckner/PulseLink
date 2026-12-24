@@ -71,4 +71,7 @@ plugins:
       # typed AppLocalizations (context.l10n).
       no_hardcoded_ui_strings: true
       no_ignored_results: true
+      # An `if` or `for` directly inside a collection `for` can't have the
+      # braces that statements must have.
+      no_nested_collection_for: true
       use_switch_on_closed_types: true

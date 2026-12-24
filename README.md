@@ -253,6 +253,9 @@ Swift is safer than Dart and how the project makes up for it.
   Tests and debug-only code are exempt.
 - `no_ignored_results`: no thrown-away value of an enum or sealed type, such
   as a typed result. Discard one on purpose with `final _ = ...;`.
+- `no_nested_collection_for`: no `if` or `for` directly inside a `for` in a
+  list, set or map literal, where Dart has no braces for it. Use `where` or
+  `expand`. One on its own, such as `if (isStale) ...[`, is fine.
 - `use_switch_on_closed_types`: no `if (x case ...)`, `is` or `==` test that
   picks out some cases of an enum, `bool` or sealed type and skips the rest;
   use a switch. Null checks are fine.

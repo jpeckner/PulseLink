@@ -171,17 +171,17 @@ class ReadingsChartCubit extends Cubit<ReadingsChartState> {
         ReadingStoreLoaded(items: final newEvents),
       ):
         _spans = [
-          for (final span in _spans)
-            if (span.firstAt.isBefore(from) &&
-                !span.lastAt.isBefore(window.from))
-              span,
+          ..._spans.where((span) {
+            return span.firstAt.isBefore(from) &&
+                !span.lastAt.isBefore(window.from);
+          }),
           ...newSpans,
         ];
         _events = [
-          for (final event in _events)
-            if (event.occurredAt.isBefore(from) &&
-                !event.occurredAt.isBefore(window.from))
-              event,
+          ..._events.where((event) {
+            return event.occurredAt.isBefore(from) &&
+                !event.occurredAt.isBefore(window.from);
+          }),
           ...newEvents,
         ];
         final history = HeartRateHistory.between(

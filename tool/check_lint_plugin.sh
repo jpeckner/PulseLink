@@ -49,6 +49,11 @@ _Probe _probeResult() => _Probe.a;
 
 void noIgnoredResults() => _probeResult();
 
+List<int> noNestedCollectionFor(List<int> xs) => [
+  for (final x in xs)
+    if (x > 1) x,
+];
+
 void noDynamic(List<dynamic> values) {}
 
 const noHardcodedUiStrings = Text('Hello');

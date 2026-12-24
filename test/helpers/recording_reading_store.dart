@@ -128,12 +128,10 @@ class RecordingReadingStore implements ReadingStore {
   }) {
     queries.add((from: from, to: to));
     return _answer(
-      () => [
-        for (final reading in readings)
-          if (!reading.sample.timestamp.isBefore(from) &&
-              reading.sample.timestamp.isBefore(to))
-            reading,
-      ],
+      () => readings.where((reading) {
+        final timestamp = reading.sample.timestamp;
+        return !timestamp.isBefore(from) && timestamp.isBefore(to);
+      }).toList(),
     );
   }
 
@@ -149,11 +147,9 @@ class RecordingReadingStore implements ReadingStore {
   }) {
     queries.add((from: from, to: to));
     return _answer(
-      () => [
-        for (final minute in minutes)
-          if (!minute.firstAt.isBefore(from) && minute.firstAt.isBefore(to))
-            minute,
-      ],
+      () => minutes.where((minute) {
+        return !minute.firstAt.isBefore(from) && minute.firstAt.isBefore(to);
+      }).toList(),
     );
   }
 
@@ -162,11 +158,9 @@ class RecordingReadingStore implements ReadingStore {
     required DateTime from,
     required DateTime to,
   }) => _answer(
-    () => [
-      for (final event in events)
-        if (!event.occurredAt.isBefore(from) && event.occurredAt.isBefore(to))
-          event,
-    ],
+    () => events.where((event) {
+      return !event.occurredAt.isBefore(from) && event.occurredAt.isBefore(to);
+    }).toList(),
   );
 }
 
