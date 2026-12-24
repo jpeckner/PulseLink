@@ -44,6 +44,15 @@ class RecordingReadingStore implements ReadingStore {
   int inFlight = 0;
   int mostInFlight = 0;
 
+  /// Whether every query answers `failed`.
+  bool failsQueries = false;
+
+  /// If set, each query waits for it before answering.
+  Completer<void>? queryGate;
+
+  /// The range each query for heart rates asked for, in order.
+  final queries = <({DateTime from, DateTime to})>[];
+
   /// If set, unsubscribing from [addResults] fails with it.
   Object? cancelFailure;
 
@@ -116,31 +125,43 @@ class RecordingReadingStore implements ReadingStore {
   Future<ReadingStoreQuery<StoredReading>> readingsBetween({
     required DateTime from,
     required DateTime to,
-  }) async => ReadingStoreQuery.loaded([
-    for (final reading in readings)
-      if (!reading.sample.timestamp.isBefore(from) &&
-          reading.sample.timestamp.isBefore(to))
-        reading,
-  ]);
+  }) {
+    queries.add((from: from, to: to));
+    return _answer(
+      () => readings.where((reading) {
+        final timestamp = reading.sample.timestamp;
+        return !timestamp.isBefore(from) && timestamp.isBefore(to);
+      }).toList(),
+    );
+  }
+
+  Future<ReadingStoreQuery<T>> _answer<T>(List<T> Function() items) async {
+    await queryGate?.future;
+    return failsQueries ? const .failed() : .loaded(items());
+  }
 
   @override
   Future<ReadingStoreQuery<HeartRateSpan>> heartRateByMinute({
     required DateTime from,
     required DateTime to,
-  }) async => ReadingStoreQuery.loaded([
-    for (final minute in minutes)
-      if (!minute.firstAt.isBefore(from) && minute.firstAt.isBefore(to)) minute,
-  ]);
+  }) {
+    queries.add((from: from, to: to));
+    return _answer(
+      () => minutes.where((minute) {
+        return !minute.firstAt.isBefore(from) && minute.firstAt.isBefore(to);
+      }).toList(),
+    );
+  }
 
   @override
   Future<ReadingStoreQuery<ConnectionEvent>> connectionEventsBetween({
     required DateTime from,
     required DateTime to,
-  }) async => ReadingStoreQuery.loaded([
-    for (final event in events)
-      if (!event.occurredAt.isBefore(from) && event.occurredAt.isBefore(to))
-        event,
-  ]);
+  }) => _answer(
+    () => events.where((event) {
+      return !event.occurredAt.isBefore(from) && event.occurredAt.isBefore(to);
+    }).toList(),
+  );
 }
 
 /// Stores one reading or connection event at a time, as tests of a store

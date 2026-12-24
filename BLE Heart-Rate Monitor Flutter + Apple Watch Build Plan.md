@@ -197,11 +197,12 @@ Feature branches, in order, each merged into `epic/Milestone9_SessionsAndHistory
 16. `feat/Milestone9_Router`: no change the user sees: today's two screens move behind `go_router`, with typed routes.
 17. `feat/Milestone9_Navigation`: Live and History tabs, each keeping its own back stack, with a placeholder in History until the chart.
 18. `feat/Milestone9_ChartData`: no change the user sees: the per-minute query for long ranges, and splitting the heart rate at its gaps, with each gap's reason.
-19. `feat/Milestone9_ReadingsChart`: the History tab's chart of every stored reading, read back from the database.
-20. `feat/Milestone9_Sessions`: starting and stopping a session, the recording indicator, and keeping the screen on.
-21. `feat/Milestone9_History`: the history list, and session detail with its stats and the same chart over the session's range.
-22. `feat/Milestone9_WatchControls`: the watch's start and stop buttons, a new message `kind` answered by the phone, and the watch start/stop diagram in `docs/architecture.md`.
-23. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, readings shown but not saved, the save queue lost on a crash, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
+19. `feat/Milestone9_ChartCubit`: no change the user sees: `ReadingsChartCubit`, which reads an hour, a day or a week at a time, and adds what's new as it's stored.
+20. `feat/Milestone9_ReadingsChart`: the History tab's chart of every stored reading, drawn with `fl_chart`.
+21. `feat/Milestone9_Sessions`: starting and stopping a session, the recording indicator, and keeping the screen on.
+22. `feat/Milestone9_History`: the history list, and session detail with its stats and the same chart over the session's range.
+23. `feat/Milestone9_WatchControls`: the watch's start and stop buttons, a new message `kind` answered by the phone, and the watch start/stop diagram in `docs/architecture.md`.
+24. `docs/Milestone9_Wrapup`: the hazard table's session rows (a session lost on a crash, gaps that look like readings, recording failing silently, readings shown but not saved, the save queue lost on a crash, the wrong session started or stopped from the watch, storage full), the learning log, the test plan and the README.
 
 Navigation plan (Milestone 9):
 
