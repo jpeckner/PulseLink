@@ -13,6 +13,7 @@ import 'package:pulselink/app/routes.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
 import 'package:pulselink/blocs/storage_warning/storage_warning_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
+import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/domain/discovered_strap.dart';
 import 'package:pulselink/ui/history/history_screen.dart';
 import 'package:pulselink/ui/live/live_heart_rate_screen.dart';
@@ -30,10 +31,12 @@ void main() {
   group('pulseLinkRouter', () {
     late StubStrapScanner scanner;
     late List<DiscoveredStrap> selected;
+    late RecordingReadingStore store;
 
     setUp(() {
       scanner = StubStrapScanner();
       selected = [];
+      store = RecordingReadingStore();
     });
 
     /// Shows the app, and returns its router.
@@ -49,6 +52,7 @@ void main() {
           lowStorage: roomyMonitor(),
         ),
         strapScanner: scanner,
+        readingStore: store,
         appSettings: StubAppSettings(),
         onStrapSelected: selected.add,
         appVersion: null,
@@ -142,7 +146,7 @@ void main() {
 
       await tapTab(tester, english.historyTab);
       expect(find.byType(HistoryScreen), findsOneWidget);
-      expect(find.text(english.historyComingDetail), findsOneWidget);
+      expect(find.text(english.noReadingsTitle), findsOneWidget);
       expect(find.text(english.disclaimer), findsOneWidget);
       // Kept, but hidden.
       expect(find.byType(LiveHeartRateScreen), findsNothing);
@@ -152,6 +156,24 @@ void main() {
       expect(find.byType(HistoryScreen), findsNothing);
       expect(tester.element(find.byType(LiveHeartRateScreen)), same(live));
       expect(router.state.uri.toString(), const LiveRoute().location);
+    });
+
+    testWidgets('the History tab reads the store only while it shows', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      expect(store.queries, isEmpty);
+
+      await tapTab(tester, english.historyTab);
+      expect(store.queries, hasLength(1));
+
+      await tapTab(tester, english.liveTab);
+      expect(await store.addAll([]), ReadingStoreResult.done);
+      await settle(tester);
+      expect(store.queries, hasLength(1));
+
+      await tapTab(tester, english.historyTab);
+      expect(store.queries, hasLength(2));
     });
 
     testWidgets('tapping the showing tab stays on it', (tester) async {

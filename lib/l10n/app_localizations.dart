@@ -436,17 +436,149 @@ abstract class AppLocalizations {
   /// **'History'**
   String get historyTitle;
 
-  /// Placeholder title on the History tab, until it has a chart of stored readings.
+  /// Button: the chart shows an hour at a time.
   ///
   /// In en, this message translates to:
-  /// **'Your chart is coming here'**
-  String get historyComingTitle;
+  /// **'Hour'**
+  String get hourRange;
 
-  /// Placeholder text on the History tab, until it has a chart of stored readings.
+  /// Button: the chart shows a day at a time.
   ///
   /// In en, this message translates to:
-  /// **'PulseLink saves your readings on this phone for 30 days. This tab will show them.'**
-  String get historyComingDetail;
+  /// **'Day'**
+  String get dayRange;
+
+  /// Button: the chart shows a week at a time.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get weekRange;
+
+  /// Button that shows the hour, day or week before.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier'**
+  String get earlierTooltip;
+
+  /// Button that shows the hour, day or week after.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get laterTooltip;
+
+  /// The hour the chart shows.
+  ///
+  /// In en, this message translates to:
+  /// **'{date}, {from} – {to}'**
+  String hourShown(DateTime date, DateTime from, DateTime to);
+
+  /// The day the chart shows, which can start at any time.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to}'**
+  String dayShown(DateTime from, DateTime to);
+
+  /// The week the chart shows.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to}'**
+  String weekShown(DateTime from, DateTime to);
+
+  /// Screen reader label for the chart: the lowest and highest heart rates on it.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart-rate chart, from {lowest} to {highest} beats per minute'**
+  String chartLabel(int lowest, int highest);
+
+  /// Time under the chart of an hour, every 15 minutes. Short: there are four side by side.
+  ///
+  /// In en, this message translates to:
+  /// **'{time}'**
+  String chartHourTick(DateTime time);
+
+  /// Time under the chart of a day, every 6 hours. Short: there are four side by side.
+  ///
+  /// In en, this message translates to:
+  /// **'{time}'**
+  String chartDayTick(DateTime time);
+
+  /// Day under the chart of a week. Short: there are seven side by side.
+  ///
+  /// In en, this message translates to:
+  /// **'{day}'**
+  String chartWeekTick(DateTime day);
+
+  /// Shown while touching a reading on the chart of an hour.
+  ///
+  /// In en, this message translates to:
+  /// **'{beatsPerMinute} bpm\n{time}'**
+  String chartReading(int beatsPerMinute, DateTime time);
+
+  /// Shown while touching a minute on the chart of a day or a week: its average, lowest and highest heart rates.
+  ///
+  /// In en, this message translates to:
+  /// **'{average} bpm\n{lowest} to {highest}\n{time}'**
+  String chartMinute(int average, int lowest, int highest, DateTime time);
+
+  /// Heading of the list of times with no heart rate, under the chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Gaps'**
+  String get gapsTitle;
+
+  /// Why there's a gap in the readings: the strap dropped, or Bluetooth was turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection lost'**
+  String get gapConnectionLost;
+
+  /// Why there's a gap in the readings: the user switched to another strap.
+  ///
+  /// In en, this message translates to:
+  /// **'Strap changed'**
+  String get gapStopped;
+
+  /// Shown for a gap in the readings when nothing says why.
+  ///
+  /// In en, this message translates to:
+  /// **'No heart rate'**
+  String get gapUnknown;
+
+  /// When a gap started and ended.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to}'**
+  String gapTimes(DateTime from, DateTime to);
+
+  /// When a gap started and ended, on the chart of a day or a week.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to}'**
+  String gapTimesWithDate(DateTime from, DateTime to);
+
+  /// Shown in place of the chart when nothing was saved in the time it covers.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved readings'**
+  String get noReadingsTitle;
+
+  /// Under the 'no saved readings' title.
+  ///
+  /// In en, this message translates to:
+  /// **'PulseLink saves your heart rate while a strap is connected, and keeps it for 30 days.'**
+  String get noReadingsDetail;
+
+  /// Shown in place of the chart when the phone's storage couldn't be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t read your saved readings'**
+  String get historyFailedTitle;
+
+  /// Under the 'can't read your saved readings' title, above a Try again button.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong reading them from this phone.'**
+  String get historyFailedDetail;
 }
 
 class _AppLocalizationsDelegate

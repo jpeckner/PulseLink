@@ -47,6 +47,10 @@ class RecordingReadingStore implements ReadingStore {
   /// Whether every query answers `failed`.
   bool failsQueries = false;
 
+  /// Whether queries for connection events answer `failed`, even if
+  /// [failsQueries] is false.
+  bool failsEventQueries = false;
+
   /// If set, each query waits for it before answering.
   Completer<void>? queryGate;
 
@@ -135,9 +139,12 @@ class RecordingReadingStore implements ReadingStore {
     );
   }
 
-  Future<ReadingStoreQuery<T>> _answer<T>(List<T> Function() items) async {
+  Future<ReadingStoreQuery<T>> _answer<T>(
+    List<T> Function() items, {
+    bool fails = false,
+  }) async {
     await queryGate?.future;
-    return failsQueries ? const .failed() : .loaded(items());
+    return failsQueries || fails ? const .failed() : .loaded(items());
   }
 
   @override
@@ -161,6 +168,7 @@ class RecordingReadingStore implements ReadingStore {
     () => events.where((event) {
       return !event.occurredAt.isBefore(from) && event.occurredAt.isBefore(to);
     }).toList(),
+    fails: failsEventQueries,
   );
 }
 

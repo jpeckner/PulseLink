@@ -136,6 +136,30 @@ void main() {
       expect(cubit.state.from, now.subtract(const Duration(hours: 1)));
     });
 
+    chartTest("keeps a gap's reason as new readings are stored", () async {
+      final first = await storeNext();
+      final _ = await store.addConnectionEvent(
+        ConnectionEvent(occurredAt: now, kind: ConnectionEventKind.lost),
+      );
+      final second = await storeNext(after: const Duration(minutes: 1));
+      await act(cubit.show);
+      final third = await storeNext();
+
+      // Only what's new was read, so the event came from before.
+      expect(store.queries.last.from, second.firstAt);
+      expect(runs(), [
+        [first],
+        [second, third],
+      ]);
+      expect(history().gaps, [
+        HeartRateGap(
+          start: first.lastAt,
+          end: second.firstAt,
+          reason: HeartRateGapReason.connectionLost,
+        ),
+      ]);
+    });
+
     chartTest('drops readings as they pass the left edge', () async {
       final _ = await storeNext();
       await act(cubit.show);
@@ -291,6 +315,20 @@ void main() {
       cubit.tryAgain();
       expect(cubit.state.content, const ReadingsChartContent.loading());
       await pumpEventQueue();
+      expect(runs(), [
+        [reading],
+      ]);
+    });
+
+    chartTest('says so when only the connection events cannot be '
+        'read', () async {
+      final reading = await storeNext();
+      store.failsEventQueries = true;
+      await act(cubit.show);
+      expect(cubit.state.content, const ReadingsChartContent.failed());
+
+      store.failsEventQueries = false;
+      await act(cubit.tryAgain);
       expect(runs(), [
         [reading],
       ]);
