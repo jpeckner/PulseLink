@@ -23,14 +23,15 @@ class DemoBadge extends StatelessWidget {
       bloc: heartRateSource,
       builder: (context, source) => switch (source) {
         HeartRateSource.strap => const SizedBox.shrink(),
-        HeartRateSource.demo => const _DemoChip(),
+        HeartRateSource.demo => const DemoChip(),
       },
     );
   }
 }
 
-class _DemoChip extends StatelessWidget {
-  const new();
+/// The "Demo" label itself, for an app bar's actions.
+class DemoChip extends StatelessWidget {
+  const new({super.key});
 
   @override
   Widget build(BuildContext context) {

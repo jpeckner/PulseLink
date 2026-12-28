@@ -17,13 +17,22 @@ import 'package:pulselink/ui/widgets/problem_view.dart';
 /// The History tab: a chart of every stored reading, an hour, a day or a
 /// week at a time.
 class HistoryScreen extends StatelessWidget {
-  const new({required this.store, required this.appSettings, super.key});
+  const new({
+    required this.store,
+    required this.appSettings,
+    this.debugBadge,
+    super.key,
+  });
 
   /// Read only while this screen shows.
   final ReadingStore store;
 
   /// For [ProblemView]; a failure to read the store isn't fixed there.
   final AppSettings appSettings;
+
+  /// Shown at the end of the app bar, given what the chart shows: debug and
+  /// profile builds' demo label. Null in release builds.
+  final Widget Function(ReadingsChartState state)? debugBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +41,9 @@ class HistoryScreen extends StatelessWidget {
     // unsubscribe goes to the zone's error handler.
     return BlocProvider(
       create: (_) => ReadingsChartCubit(store: store),
-      child: _ShowWhileVisible(child: _HistoryView(appSettings: appSettings)),
+      child: _ShowWhileVisible(
+        child: _HistoryView(appSettings: appSettings, debugBadge: debugBadge),
+      ),
     );
   }
 }
@@ -67,9 +78,10 @@ class _ShowWhileVisibleState extends State<_ShowWhileVisible> {
 }
 
 class _HistoryView extends StatelessWidget {
-  const new({required this.appSettings});
+  const new({required this.appSettings, required this.debugBadge});
 
   final AppSettings appSettings;
+  final Widget Function(ReadingsChartState state)? debugBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +91,12 @@ class _HistoryView extends StatelessWidget {
       appBar: AppBar(
         title: Text(context.l10n.historyTitle),
         centerTitle: false,
+        actions: [
+          if (debugBadge case final badge?)
+            BlocBuilder<ReadingsChartCubit, ReadingsChartState>(
+              builder: (_, state) => badge(state),
+            ),
+        ],
       ),
       body: SafeArea(
         child: Padding(

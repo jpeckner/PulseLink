@@ -16,17 +16,20 @@ import 'package:pulselink/data/debug/debug_disk_space_store.dart';
 import 'package:pulselink/data/debug/fake_strap_data_source.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
 import 'package:pulselink/data/drift/debug/debug_demo_marker.dart';
+import 'package:pulselink/data/drift/debug/debug_demo_readings.dart';
 import 'package:pulselink/data/tracker_service.dart';
 import 'package:pulselink/data/watch/debug/demo_watch.dart';
 import 'package:pulselink/domain/debug/heart_rate_source.dart';
 import 'package:pulselink/ui/debug/debug_override_buttons.dart';
 import 'package:pulselink/ui/debug/demo_badge.dart';
+import 'package:pulselink/ui/debug/demo_history_badge.dart';
 
 /// The debug and profile app: the release app (see `releaseApp`), plus
 /// debug tooling. It also starts with no strap, on real data. Long-pressing
 /// the title shows the debug override buttons: the first switches between
 /// demo data and real data, and the others fake strap conditions on top of
-/// either. While demo data is on, the app bar, and the watch app, say so.
+/// either. While demo data is on, the app bar, and the watch app, say so, as
+/// does the History tab while its chart includes any.
 ///
 /// `createDemoWatch` makes what labels the watch app's heart rate, where
 /// there's a watch app; tests pass a fake.
@@ -40,6 +43,8 @@ Widget debugApp(
   // Set below, once the source it switches exists. Nothing is stored before
   // then: the source starts with none, and only `demo` switches it.
   DemoSelection? demo;
+  // Set as the store opens its database, which holds the demo marks.
+  DemoReadings? demoReadings;
   // Demo readings are stored too, so history can be tried without a strap,
   // and marked as demo, in tables of their own, so they're never mistaken
   // for a strap's.
@@ -50,9 +55,15 @@ Widget debugApp(
   final overrides = DebugOverrideSettings();
   final store = DebugDiskSpaceStore(
     platform.openReadingStore(
-      marker: DebugDemoMarker(
-        heartRateSource: () => demo?.state ?? HeartRateSource.strap,
-      ),
+      createMarker: (database) {
+        demoReadings = DebugDemoReadings(
+          database: database,
+          tracker: platform.tracker,
+        );
+        return DebugDemoMarker(
+          heartRateSource: () => demo?.state ?? HeartRateSource.strap,
+        );
+      },
     ),
     diskSpace: () => overrides.diskSpace,
   );
@@ -112,6 +123,13 @@ Widget debugApp(
     ),
     debugBadge: DemoBadge(heartRateSource: selection),
     onTitleLongPress: overrideCubit.toggleVisibility,
+    historyDebugBadge: switch (demoReadings) {
+      final readings? => (state) => DemoHistoryBadge(
+        demoReadings: readings,
+        state: state,
+      ),
+      null => null,
+    },
   );
   return PulseLinkApp(router: router);
 }

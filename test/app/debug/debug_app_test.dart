@@ -3,16 +3,19 @@
 // See the LICENSE file in the project root for the full license text.
 
 import 'package:clock/clock.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/composition.dart';
 import 'package:pulselink/app/debug/debug_app.dart';
 import 'package:pulselink/data/drift/debug/debug_demo_marker.dart';
+import 'package:pulselink/data/drift/pulselink_database.dart';
 import 'package:pulselink/data/drift/row_marker.dart';
 import 'package:pulselink/domain/debug/heart_rate_source.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/stored_reading.dart';
 import 'package:pulselink/domain/watch_heart_rate_snapshot.dart';
+import 'package:pulselink/ui/debug/demo_history_badge.dart';
 
 import '../../helpers/app_version.dart';
 import '../../helpers/beats_per_minute.dart';
@@ -37,9 +40,12 @@ void main() {
     late RecordingReadingStore store;
     late StubDeviceStorage deviceStorage;
     late List<RowMarker?> markers;
+    late PulseLinkDatabase database;
 
     setUp(() {
       markers = [];
+      // Opened only if something asks for the demo marks.
+      database = PulseLinkDatabase(NativeDatabase.memory());
       scanner = StubStrapScanner();
       watch = FakeWatchBridge();
       strap = StubStrapDataSource();
@@ -48,6 +54,8 @@ void main() {
       store = RecordingReadingStore();
       deviceStorage = StubDeviceStorage();
     });
+
+    tearDown(() => database.close());
 
     /// [withWatchApp] false stands for a platform with no watch app, such
     /// as Android.
@@ -62,8 +70,8 @@ void main() {
             appSettings: StubAppSettings(),
             watchBridge: withWatchApp ? watch : null,
             appVersion: appVersionOf('1.0.0', '2'),
-            openReadingStore: ({marker}) {
-              markers.add(marker);
+            openReadingStore: ({createMarker}) {
+              markers.add(createMarker?.call(database));
               return store;
             },
             deviceStorage: deviceStorage,
@@ -289,6 +297,17 @@ void main() {
 
       expect(markers.single, isA<DebugDemoMarker>());
       expect(markers.single?.forReading(), isNull);
+    });
+
+    testWidgets('the History tab has the demo label for its chart', (
+      tester,
+    ) async {
+      await pumpDebugApp(tester);
+      await tester.tap(find.text(english.historyTitle));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(DemoHistoryBadge), findsOneWidget);
     });
 
     testWidgets('picking a strap replaces demo data', (tester) async {
