@@ -63,13 +63,13 @@ void _startApp(TrackerService tracker, AppVersion? appVersion) {
     createStrapSource: (strapId) =>
         BleStrapDataSource(strapId: strapId, tracker: tracker),
     appVersion: appVersion,
-    openReadingStore: ({marker}) => DriftReadingStore(
+    openReadingStore: ({createMarker}) {
       // Encrypted, with its key in the Keychain or Keystore, in the app's
       // private Application Support folder (docs/security.md). Each build
       // has its own bundle ID, so its own database and key. It opens on
       // first use, on a background isolate, so a failure to open comes back
       // as the store's typed result.
-      database: PulseLinkDatabase(
+      final database = PulseLinkDatabase(
         EncryptedDatabase(
           keys: DatabaseKeys(
             secrets: PlatformSecretStore(tracker: tracker),
@@ -77,10 +77,13 @@ void _startApp(TrackerService tracker, AppVersion? appVersion) {
             tracker: tracker,
           ),
         ),
-      ),
-      tracker: tracker,
-      marker: marker,
-    ),
+      );
+      return DriftReadingStore(
+        database: database,
+        tracker: tracker,
+        marker: createMarker?.call(database),
+      );
+    },
     deviceStorage: PlatformDeviceStorage(tracker: tracker),
     tracker: tracker,
   );

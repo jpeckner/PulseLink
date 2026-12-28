@@ -6,6 +6,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/composition.dart';
+import 'package:pulselink/data/drift/pulselink_database.dart';
 import 'package:pulselink/data/drift/row_marker.dart';
 import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
@@ -33,7 +34,7 @@ void main() {
     late RecordingReadingStore store;
     late StubDeviceStorage deviceStorage;
     late List<StrapBleIdentifier> created;
-    late List<RowMarker?> markers;
+    late List<RowMarker Function(PulseLinkDatabase)?> markers;
 
     setUp(() {
       scanner = StubStrapScanner();
@@ -53,8 +54,8 @@ void main() {
             appSettings: StubAppSettings(),
             watchBridge: watch,
             appVersion: appVersionOf('1.0.0', '2'),
-            openReadingStore: ({marker}) {
-              markers.add(marker);
+            openReadingStore: ({createMarker}) {
+              markers.add(createMarker);
               return store;
             },
             deviceStorage: deviceStorage,

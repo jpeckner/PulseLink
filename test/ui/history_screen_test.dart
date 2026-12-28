@@ -333,6 +333,14 @@ void main() {
       });
     });
 
+    testWidgets('has no demo label unless given one, as in release '
+        'builds', (tester) async {
+      await inClock(() async {
+        await pumpScreen(tester);
+        expect(tester.widget<AppBar>(find.byType(AppBar)).actions, isEmpty);
+      });
+    });
+
     testWidgets("says so when the store can't be read, never that there's "
         'nothing, and tries again', (tester) async {
       await inClock(() async {

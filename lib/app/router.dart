@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pulselink/app/routes.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
+import 'package:pulselink/blocs/readings_chart/readings_chart_state.dart';
 import 'package:pulselink/blocs/storage_warning/storage_warning_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/data/app_settings.dart';
@@ -32,7 +33,8 @@ import 'package:pulselink/ui/picker/strap_picker_screen.dart';
 /// strap picker. [appVersion] is null if the platform couldn't say.
 ///
 /// [debugControls], [debugBadge] and [onTitleLongPress] are debug tooling
-/// for the live screen, only supplied in non-release builds.
+/// for the live screen, and [historyDebugBadge] for the History tab, given
+/// what its chart shows. They're only supplied in non-release builds.
 GoRouter pulseLinkRouter({
   required LiveHeartRateCubit liveHeartRateCubit,
   required StrapBatteryCubit strapBatteryCubit,
@@ -45,6 +47,7 @@ GoRouter pulseLinkRouter({
   Widget? debugControls,
   Widget? debugBadge,
   VoidCallback? onTitleLongPress,
+  Widget Function(ReadingsChartState state)? historyDebugBadge,
 }) {
   // The navigator above the tabs.
   final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -83,8 +86,11 @@ GoRouter pulseLinkRouter({
     HomeTab.history => [
       GoRoute(
         path: HistoryRoute.path,
-        builder: (_, _) =>
-            HistoryScreen(store: readingStore, appSettings: appSettings),
+        builder: (_, _) => HistoryScreen(
+          store: readingStore,
+          appSettings: appSettings,
+          debugBadge: historyDebugBadge,
+        ),
       ),
     ],
   };

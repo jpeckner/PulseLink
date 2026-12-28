@@ -14,6 +14,7 @@ import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/blocs/watch_sync/watch_sync.dart';
 import 'package:pulselink/data/app_settings.dart';
 import 'package:pulselink/data/device_storage.dart';
+import 'package:pulselink/data/drift/pulselink_database.dart';
 import 'package:pulselink/data/drift/row_marker.dart';
 import 'package:pulselink/data/low_storage_monitor.dart';
 import 'package:pulselink/data/reading_recorder.dart';
@@ -61,7 +62,13 @@ class AppPlatform {
   /// Opens the store where every reading is kept, on the device. Called
   /// once, by `releaseApp` with no marker, or by `debugApp` with one that
   /// marks demo data, so only debug code ever writes demo marks.
-  final ReadingStore Function({RowMarker? marker}) openReadingStore;
+  ///
+  /// `createMarker` is given the store's database, so debug code can read
+  /// its marks back too. It's called before the store is returned.
+  final ReadingStore Function({
+    RowMarker Function(PulseLinkDatabase database)? createMarker,
+  })
+  openReadingStore;
 
   /// The phone's free space, for warning before it's too full to save
   /// readings.

@@ -363,6 +363,10 @@ delete old readings, so launching it is enough to create the file.
   stopping at now.
 - [ ] **Touch:** drag along the chart. The numbers and times follow your
   finger, and scrolling up and down still works.
+- [ ] **Demo label (debug build):** with demo data on, **History** shows a
+  "Demo" badge. Go back to an hour with only a strap's readings, or none:
+  the badge goes. Turn demo data off: it stays while the chart still
+  includes demo readings.
 - [ ] **Speed:** with days of readings stored, **Week** opens within a couple
   of seconds, and the Live tab stays smooth meanwhile.
 
