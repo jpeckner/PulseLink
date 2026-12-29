@@ -90,8 +90,9 @@ need a real phone, strap or watch.
 - [x] 6. Hardening and Enhancements
 - [ ] 7. BLE Reliability (nice-to-have)
 - [x] 8. Polish and portfolio (nice-to-have)
-- [ ] 9. Sessions and history (nice-to-have)
+- [ ] 9. Stored readings and history (nice-to-have)
 - [ ] 10. CI builds (nice-to-have)
+- [ ] 11. Sessions (nice-to-have)
 
 ## Tech stack
 
