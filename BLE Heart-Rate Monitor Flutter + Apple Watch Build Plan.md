@@ -181,7 +181,7 @@ Every reading is stored, so nothing a strap sends is lost, and a session (Milest
 - **Errors:** the data layer returns typed results (`ReadingStoreResult` and the like), as for Bluetooth. Untrusted input applies here too: a row read back that doesn't make a valid domain value (such as a bpm outside 1 to 250) is skipped and reported, never shown.
 - **Tests:** drift runs in memory in unit tests, so the schema, writes, gaps, retention and every failure path are tested without a device. A schema version and migration tests from the first release of the schema on.
 
-Feature branches, in order, each merged into `epic/Milestone9_SessionsAndHistory`:
+Feature branches, in order, each merged into `epic/Milestone9_StorageAndHistory`:
 
 1. `feat/Milestone9_Database`: the `ReadingStore` contract, what it stores and returns, and retention, with no database yet.
 2. `feat/Milestone9_DriftComponents`: drift and the database schema, used by nothing yet.
