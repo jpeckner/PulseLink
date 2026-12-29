@@ -370,6 +370,26 @@ delete old readings, so launching it is enough to create the file.
 - [ ] **Speed:** with days of readings stored, **Week** opens within a couple
   of seconds, and the Live tab stays smooth meanwhile.
 
+### A full phone
+
+The debug buttons only fake a full disk. This fills a real one, which is the
+only way to see the phone's own errors. Use a debug build with demo data
+rather than the app you wear a strap with: on a full phone, PulseLink
+deletes its oldest hour of readings to make room.
+
+- [ ] **Nearly full:** with demo data on and several minutes stored, fill the
+  phone with large files, such as videos, until under 500 MB is free. Leave
+  PulseLink and come back: the banner says the phone is nearly out of
+  storage, and **History** still grows.
+- [ ] **Full:** fill the rest. The banner says phone storage is full and since
+  when, the heart rate keeps updating, and the app doesn't crash. It can take
+  a while: PulseLink makes room for itself first.
+- [ ] **Catches up:** delete the files and come back to PulseLink. The banner
+  goes within a minute, and **History** shows the readings from while the
+  phone was full. The only gaps are from when PulseLink wasn't on screen.
+- [ ] **Relaunch while full:** fill the phone again, force-quit PulseLink and
+  open it. It opens, and **History** still shows what was stored before.
+
 ## Run log
 
 | Date | Build (commit) | Phone and OS | Strap | Result |

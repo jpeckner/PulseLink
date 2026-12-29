@@ -1,8 +1,10 @@
 # PulseLink
 
 A Flutter app that connects to a standard Bluetooth heart-rate chest strap, shows
-live heart rate on an iPhone (or Android phone) and on an Apple Watch.
-Recording workout sessions for later review is planned.
+live heart rate on an iPhone (or Android phone) and on an Apple Watch, and
+charts the last 30 days of it. Readings are kept encrypted on the phone, and
+never leave it except for the current one, sent to your own watch. Recording
+named workout sessions is planned.
 
 > **For learning and fitness use only. Not a medical device.**
 
@@ -20,7 +22,7 @@ Recording workout sessions for later review is planned.
 ## A 5-minute tour
 
 Where to look, in order, to see how the app works and how it's kept safe.
-Each stop takes about a minute.
+Each stop takes under a minute.
 
 1. **The shape of it.** [Architecture](docs/architecture.md), sections 1
    and 5: the four Dart layers, then one strap from picking it to a bpm on
@@ -54,7 +56,15 @@ Each stop takes about a minute.
    [`WatchHeartRateDisplay`](ios/PulseLinkWatch/UI/WatchHeartRateDisplay.swift).
    [`HeartRateSnapshot`](ios/Shared/HeartRateSnapshot.swift) decodes each
    message completely or rejects it.
-5. **Guardrails that run on every change.** The project's own lints
+5. **Every reading kept, and kept private.**
+   [`ReadingRecorder`](lib/data/reading_recorder.dart) stores each reading
+   without ever holding up the live screen, and queues and retries what
+   can't be saved ([diagram](docs/architecture.md#saving-and-trying-again)).
+   The database is [encrypted](docs/security.md) under a key in the Keychain
+   or Android Keystore. In the History tab,
+   [`HeartRateHistory`](lib/domain/heart_rate_history.dart) splits the chart
+   at each gap, so missing time never looks like readings.
+6. **Guardrails that run on every change.** The project's own lints
    ([`tool/pulselink_lints`](tool/pulselink_lints), SwiftLint and detekt)
    ban assertions, catch-all switches and ignored results in all three
    languages, so whole kinds of crashes, bugs, and unhandled cases can't
@@ -62,7 +72,7 @@ Each stop takes about a minute.
    [`tool/pre_merge.py`](tool/pre_merge.py) runs every check before a
    merge, including building the release apps and proving no demo or debug
    code is in them ([synopsis](docs/pre-merge-checks-synopsis.md)).
-6. **How it was built.** The
+7. **How it was built.** The
    [build plan](<BLE Heart-Rate Monitor Flutter + Apple Watch Build Plan.md>)
    splits the work into milestones, the
    [learning log](docs/learning-log.md) records what each taught and what a
@@ -73,7 +83,8 @@ Each stop takes about a minute.
 
 Version 1.0.0 covers Milestones 1-6, plus Milestone 8's version label; see
 the [changelog](CHANGELOG.md) for what it does, what it needs and its known
-limitations. Milestone 8 is now done too, and Milestones 9, 7 and 10 are
+limitations. Milestone 8 is done too, and Milestone 9's stored readings and
+history are built, ahead of the next release. Milestones 11, 7 and 10 are
 still to come, in that order, built one at a time. See the
 [build plan](<BLE Heart-Rate Monitor Flutter + Apple Watch Build Plan.md>), the
 [learning log](docs/learning-log.md), the
@@ -97,7 +108,8 @@ need a real phone, strap or watch.
 ## Tech stack
 
 Flutter (iOS + Android), Material 3 via `material_ui`, `flutter_bloc` for state,
-`go_router` for navigation, `freezed` for immutable models and states,
+`go_router` for navigation, `drift` for the encrypted SQLite database,
+`fl_chart` for the chart, `freezed` for immutable models and states,
 gen-l10n for text, `very_good_analysis` for lints. iOS native dependencies
 use Swift Package Manager only; no CocoaPods. The watchOS
 app is native SwiftUI. The phone talks to it over WatchConnectivity, in Swift,

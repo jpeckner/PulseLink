@@ -203,7 +203,8 @@ Feature branches, in order, each merged into `epic/Milestone9_StorageAndHistory`
 18. `feat/Milestone9_ChartData`: no change the user sees: the per-minute query for long ranges, and splitting the heart rate at its gaps, with each gap's reason.
 19. `feat/Milestone9_ChartCubit`: no change the user sees: `ReadingsChartCubit`, which reads an hour, a day or a week at a time, and adds what's new as it's stored.
 20. `feat/Milestone9_ReadingsChart`: the History tab's chart of every stored reading, drawn with `fl_chart`.
-21. `docs/Milestone9_Wrapup`: the hazard table's rows for stored readings (gaps that look like readings, recording failing silently, readings shown but not saved, the save queue lost on a crash, storage full), the learning log, the test plan and the README.
+21. `feat/Milestone9_DemoHistory`: debug and profile builds only: the Demo badge in the History tab while its chart includes demo readings.
+22. `docs/Milestone9_Wrapup`: the hazard table's rows for stored readings (gaps that look like readings, recording failing silently, readings shown but not saved, the save queue lost on a crash, storage full), the learning log, the test plan and the README.
 
 Sessions plan (Milestone 11):
 
