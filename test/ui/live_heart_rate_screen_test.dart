@@ -62,7 +62,12 @@ LiveHeartRateState _unavailable(
 );
 
 /// For tests that never open the strap picker.
-Widget _noPicker(BuildContext context) => const SizedBox.shrink();
+Future<DiscoveredStrap?> _noPicker(BuildContext context) async => null;
+
+/// Opens [picker] as the strap picker.
+Future<DiscoveredStrap?> _open(BuildContext context, WidgetBuilder picker) =>
+    Navigator.of(context)
+        .push(MaterialPageRoute<DiscoveredStrap>(builder: picker));
 
 /// For tests that never pick a strap.
 void _noSelection(DiscoveredStrap strap) {}
@@ -97,7 +102,7 @@ void main() {
             cubit: cubit,
             batteryCubit: battery,
             appSettings: settings,
-            buildStrapPicker: _noPicker,
+            openStrapPicker: _noPicker,
             onStrapSelected: _noSelection,
             appVersion: appVersion,
             debugBadge: debugBadge,
@@ -177,7 +182,8 @@ void main() {
               cubit: cubit,
               batteryCubit: battery,
               appSettings: settings,
-              buildStrapPicker: (_) => const Text('strap picker'),
+              openStrapPicker: (context) =>
+                  _open(context, (_) => const Text('strap picker')),
               onStrapSelected: _noSelection,
               appVersion: null,
             ),
@@ -473,7 +479,8 @@ void main() {
             cubit: cubit,
             batteryCubit: battery,
             appSettings: settings,
-            buildStrapPicker: (_) => const Text('strap picker'),
+            openStrapPicker: (context) =>
+                _open(context, (_) => const Text('strap picker')),
             onStrapSelected: _noSelection,
             appVersion: null,
           ),
@@ -555,9 +562,12 @@ void main() {
               batteryCubit: battery,
               appSettings: settings,
               // A stand-in picker that closes with pickedStrap.
-              buildStrapPicker: (context) => TextButton(
-                onPressed: () => Navigator.of(context).pop(pickedStrap),
-                child: const Text('close picker'),
+              openStrapPicker: (context) => _open(
+                context,
+                (context) => TextButton(
+                  onPressed: () => Navigator.of(context).pop(pickedStrap),
+                  child: const Text('close picker'),
+                ),
               ),
               onStrapSelected: selected.add,
               appVersion: null,
@@ -625,7 +635,7 @@ void main() {
             cubit: cubit,
             batteryCubit: battery,
             appSettings: settings,
-            buildStrapPicker: _noPicker,
+            openStrapPicker: _noPicker,
             onStrapSelected: _noSelection,
             appVersion: null,
           ),
@@ -682,7 +692,7 @@ void main() {
               cubit: cubit,
               batteryCubit: battery,
               appSettings: settings,
-              buildStrapPicker: _noPicker,
+              openStrapPicker: _noPicker,
               onStrapSelected: _noSelection,
               appVersion: null,
               debugControls: const Text('debug controls'),
@@ -694,7 +704,8 @@ void main() {
         expect(controls.dy, lessThan(disclaimer.dy));
       });
 
-      testWidgets('debug controls never move the readout', (tester) async {
+      testWidgets('debug controls leave the readout where it is when there is '
+          'room', (tester) async {
         when(() => cubit.state).thenReturn(_reading());
         Future<Offset> readoutCenter(Widget? debugControls) async {
           await tester.pumpWidget(
@@ -703,7 +714,7 @@ void main() {
                 cubit: cubit,
                 batteryCubit: battery,
                 appSettings: settings,
-                buildStrapPicker: _noPicker,
+                openStrapPicker: _noPicker,
                 onStrapSelected: _noSelection,
                 appVersion: null,
                 debugControls: debugControls,
@@ -724,6 +735,79 @@ void main() {
         expect(shown, release);
       });
 
+      for (final (name, size, bannerHeight) in [
+        ('a phone', const Size(402, 874), 0.0),
+        ('a phone with the storage banner', const Size(402, 874), 200.0),
+        ('a small phone', const Size(375, 667), 0.0),
+        ('a 320 px wide screen', const Size(320, 640), 0.0),
+      ]) {
+        testWidgets('debug controls never overlap the content on $name', (
+          tester,
+        ) async {
+          tester.view
+            ..physicalSize = size
+            ..devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          const controls = Key('controls');
+
+          for (final state in [
+            const LiveHeartRateState.noStrap(),
+            const LiveHeartRateState.waiting(),
+            _reading(),
+            _reading(isStale: true),
+            for (final failure in allStrapConnectionFailures)
+              LiveHeartRateState.connectionFailed(failure: failure),
+          ]) {
+            when(() => cubit.state).thenReturn(state);
+            await tester.pumpWidget(
+              MaterialApp(
+                home: LiveHeartRateScreen(
+                  key: UniqueKey(),
+                  cubit: cubit,
+                  batteryCubit: battery,
+                  appSettings: settings,
+                  openStrapPicker: _noPicker,
+                  onStrapSelected: _noSelection,
+                  appVersion: appVersionOf('1.0.0', '2'),
+                  storageWarning: SizedBox(height: bannerHeight),
+                  // About the size of the four debug buttons.
+                  debugControls: const SizedBox(
+                    key: controls,
+                    width: 300,
+                    height: 228,
+                  ),
+                ),
+              ),
+            );
+            expect(tester.takeException(), isNull, reason: '$state');
+            final layout = find.ancestor(
+              of: find.byKey(controls),
+              matching: find.byType(CustomMultiChildLayout),
+            );
+            final area = tester.getRect(layout.first);
+            final main = tester.getRect(
+              find
+                  .descendant(of: layout.first, matching: find.byType(Column))
+                  .first,
+            );
+            // As drawn, including any shrinking.
+            final shown = tester.getRect(find.byKey(controls));
+            expect(main.top, greaterThanOrEqualTo(area.top), reason: '$state');
+            expect(
+              shown.top,
+              greaterThanOrEqualTo(main.bottom),
+              reason: '$state',
+            );
+            expect(
+              shown.bottom,
+              lessThanOrEqualTo(area.bottom + 0.01),
+              reason: '$state',
+            );
+            expect(shown.height, greaterThan(0), reason: '$state');
+          }
+        });
+      }
+
       testWidgets('long-pressing the title calls onTitleLongPress', (
         tester,
       ) async {
@@ -735,7 +819,7 @@ void main() {
               cubit: cubit,
               batteryCubit: battery,
               appSettings: settings,
-              buildStrapPicker: _noPicker,
+              openStrapPicker: _noPicker,
               onStrapSelected: _noSelection,
               appVersion: null,
               onTitleLongPress: () => longPresses++,

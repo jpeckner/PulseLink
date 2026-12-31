@@ -8,9 +8,11 @@ import 'package:pulselink/data/strap_data_source.dart';
 import 'package:pulselink/data/switchable_strap_data_source.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/stored_reading.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 
 import '../helpers/beats_per_minute.dart';
+import '../helpers/recording_reading_store.dart';
 import '../helpers/stub_strap_data_source.dart';
 
 HeartRateSample _sample(int beatsPerMinute) => HeartRateSample.measured(
@@ -32,7 +34,10 @@ void main() {
     setUp(() {
       demo = StubStrapDataSource();
       strap = StubStrapDataSource();
-      source = SwitchableStrapDataSource(demo);
+      source = SwitchableStrapDataSource(
+        demo,
+        recorder: recorderFor(RecordingReadingStore()),
+      );
       levels = [];
       source.batteryLevel.listen(levels.add);
     });
@@ -70,7 +75,10 @@ void main() {
     setUp(() {
       demo = StubStrapDataSource();
       strap = StubStrapDataSource();
-      source = SwitchableStrapDataSource(demo);
+      source = SwitchableStrapDataSource(
+        demo,
+        recorder: recorderFor(RecordingReadingStore()),
+      );
       lost = [];
       source.connectionLost.listen(lost.add);
     });
@@ -101,7 +109,10 @@ void main() {
     setUp(() {
       demo = StubStrapDataSource();
       strap = StubStrapDataSource();
-      source = SwitchableStrapDataSource(demo);
+      source = SwitchableStrapDataSource(
+        demo,
+        recorder: recorderFor(RecordingReadingStore()),
+      );
       samples = [];
       source.samples.listen(samples.add);
     });
@@ -209,7 +220,11 @@ void main() {
   group('SwitchableStrapDataSource.empty', () {
     late SwitchableStrapDataSource source;
 
-    setUp(() => source = SwitchableStrapDataSource.empty());
+    setUp(
+      () => source = SwitchableStrapDataSource.empty(
+        recorder: recorderFor(RecordingReadingStore()),
+      ),
+    );
 
     tearDown(() => source.dispose());
 
@@ -278,9 +293,142 @@ void main() {
       expect(strap.isDisposed, isTrue);
     });
   });
+
+  group('SwitchableStrapDataSource stores', () {
+    late RecordingReadingStore store;
+    late StubStrapDataSource first;
+    late SwitchableStrapDataSource source;
+
+    setUp(() {
+      store = RecordingReadingStore();
+      first = StubStrapDataSource();
+      source = SwitchableStrapDataSource(first, recorder: recorderFor(store));
+    });
+
+    tearDown(() => source.dispose());
+
+    List<ConnectionEventKind> kinds() => [
+      for (final event in store.events) event.kind,
+    ];
+
+    test('each sample from the current source, and when samples start and '
+        'stop as it switches', () async {
+      final fromFirst = _sample(60);
+      final fromStrap = _sample(70);
+      first.emit(fromFirst);
+      final strap = StubStrapDataSource();
+      await source.switchTo(strap);
+      strap.emit(fromStrap);
+      await pumpEventQueue();
+
+      expect(store.readings, [
+        StoredReading(sample: fromFirst),
+        StoredReading(sample: fromStrap),
+      ]);
+      expect(kinds(), [
+        ConnectionEventKind.receiving,
+        ConnectionEventKind.stopped,
+        ConnectionEventKind.receiving,
+      ]);
+    });
+
+    test('when a connection is lost', () async {
+      first
+        ..emit(_sample(60))
+        ..loseConnection(const StrapConnectionFailure.connectionLost());
+      await pumpEventQueue();
+
+      expect(kinds(), [
+        ConnectionEventKind.receiving,
+        ConnectionEventKind.lost,
+      ]);
+    });
+
+    for (final (description, stopping) in [
+      ('stopping', (SwitchableStrapDataSource source) => source.stop()),
+      ('clearing', (SwitchableStrapDataSource source) => source.clear()),
+      ('disposing', (SwitchableStrapDataSource source) => source.dispose()),
+    ]) {
+      test('that samples stopped, on $description', () async {
+        first.emit(_sample(60));
+        await stopping(source);
+        await pumpEventQueue();
+
+        expect(kinds(), [
+          ConnectionEventKind.receiving,
+          ConnectionEventKind.stopped,
+        ]);
+      });
+    }
+
+    test('samples as wrap rewrote them, for the initial source and each one '
+        'switched to', () async {
+      HeartRateSample doubled(HeartRateSample sample) => switch (sample) {
+        MeasuredHeartRateSample(:final beatsPerMinute) => _sample(
+          beatsPerMinute.value * 2,
+        ),
+        UnavailableHeartRateSample() => sample,
+      };
+      final wrappedStore = RecordingReadingStore();
+      final initial = StubStrapDataSource();
+      final wrapped = SwitchableStrapDataSource(
+        initial,
+        recorder: recorderFor(wrappedStore),
+        wrap: (inner) => _MappedSource(inner, doubled),
+      );
+      addTearDown(wrapped.dispose);
+      final passedOn = <HeartRateSample>[];
+      wrapped.samples.listen(passedOn.add);
+
+      initial.emit(_sample(25));
+      final firstStrap = StubStrapDataSource();
+      await wrapped.switchTo(firstStrap);
+      firstStrap.emit(_sample(30));
+      final secondStrap = StubStrapDataSource();
+      await wrapped.switchTo(secondStrap);
+      secondStrap.emit(_sample(40));
+      await pumpEventQueue();
+
+      int? bpm(HeartRateSample sample) => switch (sample) {
+        MeasuredHeartRateSample(:final beatsPerMinute) => beatsPerMinute.value,
+        UnavailableHeartRateSample() => null,
+      };
+      expect(
+        [for (final reading in wrappedStore.readings) bpm(reading.sample)],
+        [50, 60, 80],
+      );
+      expect(passedOn.map(bpm), [50, 60, 80]);
+    });
+  });
 }
 
 int? _beatsPerMinute(HeartRateSample sample) => switch (sample) {
   MeasuredHeartRateSample(:final beatsPerMinute) => beatsPerMinute.value,
   UnavailableHeartRateSample() => null,
 };
+
+/// [_inner], with each sample mapped through [_map].
+class _MappedSource implements StrapDataSource {
+  new(this._inner, this._map);
+
+  final StrapDataSource _inner;
+  final HeartRateSample Function(HeartRateSample sample) _map;
+
+  @override
+  Stream<HeartRateSample> get samples => _inner.samples.map(_map);
+
+  @override
+  Stream<StrapConnectionFailure> get connectionLost => _inner.connectionLost;
+
+  @override
+  Stream<BatteryLevel?> get batteryLevel => _inner.batteryLevel;
+
+  @override
+  Future<StrapDataSourceStartResult> start() => _inner.start();
+
+  @override
+  Future<void> stop() => _inner.stop();
+
+  @override
+  Future<void> dispose() => _inner.dispose();
+}

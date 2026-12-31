@@ -14,6 +14,30 @@ Every branch that changes what the app's user sees adds a line under
 
 ## [Unreleased]
 
+### Added
+
+- **A History tab with a chart of your heart rate.** PulseLink keeps your
+  readings for 30 days, and shows them an hour, a day or a week at a time.
+  Touch the chart to see the numbers. Times with no heart rate are left
+  blank, and listed below with the reason, if PulseLink knows it.
+- **A warning when readings can't be saved.** Your heart rate keeps
+  showing if your phone runs out of space, or saving fails for another
+  reason, and PulseLink keeps the readings until it can save them, trying
+  again on its own. A banner says so, with Retry now; if you dismiss it, it
+  comes back if things get worse or an hour later. PulseLink keeps up to
+  about 4 hours of readings waiting, and says if it had to let the earliest
+  go.
+- **"Not saving on iPhone" on the watch.** While the phone can't save
+  readings, the watch says so under the heart rate, which keeps showing.
+- **A warning when your phone is nearly full.** Under 500 MB free, a
+  banner suggests freeing space before readings stop being saved.
+
+### Security
+
+- **Readings are encrypted on your phone,** with a key that never leaves
+  it, and are left out of phone backups and transfers to a new phone. A
+  new phone starts with no readings.
+
 ## [1.0.0] - 2026-12-08
 
 The first release: Milestones 1-6 of the

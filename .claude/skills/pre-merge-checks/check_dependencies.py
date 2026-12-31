@@ -26,6 +26,7 @@ import sys
 GENERATED_BY = {
     "build_runner": (".freezed.dart", ".g.dart"),
     "freezed": (".freezed.dart",),
+    "go_router_builder": (".g.dart",),
     "json_serializable": (".g.dart",),
     "pigeon": (".pigeon.dart",),
 }

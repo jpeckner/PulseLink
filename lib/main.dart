@@ -13,6 +13,12 @@ import 'package:pulselink/data/app_settings/platform_app_settings.dart';
 import 'package:pulselink/data/app_version/platform_app_version_source.dart';
 import 'package:pulselink/data/ble/ble_strap_data_source.dart';
 import 'package:pulselink/data/ble/ble_strap_scanner.dart';
+import 'package:pulselink/data/device_storage/platform_device_storage.dart';
+import 'package:pulselink/data/drift/database_key.dart';
+import 'package:pulselink/data/drift/drift_reading_store.dart';
+import 'package:pulselink/data/drift/encrypted_database.dart';
+import 'package:pulselink/data/drift/pulselink_database.dart';
+import 'package:pulselink/data/secret_store/platform_secret_store.dart';
 import 'package:pulselink/data/tracker_service.dart';
 import 'package:pulselink/data/watch/pigeon_watch_bridge.dart';
 import 'package:pulselink/data/watch_bridge.dart';
@@ -57,6 +63,28 @@ void _startApp(TrackerService tracker, AppVersion? appVersion) {
     createStrapSource: (strapId) =>
         BleStrapDataSource(strapId: strapId, tracker: tracker),
     appVersion: appVersion,
+    openReadingStore: ({createMarker}) {
+      // Encrypted, with its key in the Keychain or Keystore, in the app's
+      // private Application Support folder (docs/security.md). Each build
+      // has its own bundle ID, so its own database and key. It opens on
+      // first use, on a background isolate, so a failure to open comes back
+      // as the store's typed result.
+      final database = PulseLinkDatabase(
+        EncryptedDatabase(
+          keys: DatabaseKeys(
+            secrets: PlatformSecretStore(tracker: tracker),
+            databasePath: pulseLinkDatabasePath,
+            tracker: tracker,
+          ),
+        ),
+      );
+      return DriftReadingStore(
+        database: database,
+        tracker: tracker,
+        marker: createMarker?.call(database),
+      );
+    },
+    deviceStorage: PlatformDeviceStorage(tracker: tracker),
     tracker: tracker,
   );
   if (kReleaseMode) {

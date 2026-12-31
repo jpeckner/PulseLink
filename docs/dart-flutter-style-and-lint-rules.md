@@ -286,6 +286,7 @@ plugins:
       no_dynamic: true
       no_hardcoded_ui_strings: true
       no_ignored_results: true
+      no_nested_collection_for: true
       use_switch_on_closed_types: true
 ```
 
@@ -324,6 +325,7 @@ directories, and the UI-strings rule also skips debug-only files.
 | `use_switch_on_closed_types` | A partial test of a closed type: `if (x case P)` where `P` doesn't match every non-null value; `x is T` / `x is! T` where `T` doesn't cover every value; `x == c` / `x != c` where `c` is one case (an enum constant or `const` instance). Null checks and comparing two variables are fine. |
 | `no_dynamic` | Every written `dynamic`: parameters, return types, variables, type arguments, typedefs, casts, type tests. |
 | `no_ignored_results` | A value of an enum or sealed type thrown away: an expression statement, the body of a `void` arrow function, or the future passed to `unawaited`. `bool` is exempt; `final _ = ...;` discards on purpose. |
+| `no_nested_collection_for` | An `if` or `for` directly inside a `for` in a list, set or map literal, where Dart has no braces for it. Use `where` or `expand`. One on its own is fine. |
 | `no_hardcoded_ui_strings` | A string literal shown to the user: the text of `Text` or `SelectableText`, or a named argument that's user-facing by convention (`tooltip:`, `semanticLabel:`, `label:`, `title:`), including interpolated strings, fallbacks (`name ?? 'Unnamed'`) and either branch of `? :`. Empty strings are fine. |
 | `keep_pigeon_imports_local` | An import of a generated platform-channel library (`*.pigeon.dart`) from outside its own folder, and any export of one. |
 

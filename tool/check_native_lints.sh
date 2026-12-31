@@ -25,7 +25,8 @@ cd "$(dirname "$0")/.."
 
 swift_probe=ios/Runner/NativeLintProbe.swift
 # Different names, so each probe's findings can be told apart.
-watch_swift_probe=ios/PulseLinkWatch/WatchNativeLintProbe.swift
+# In UI/, the only folder no_hardcoded_watch_text checks.
+watch_swift_probe=ios/PulseLinkWatch/UI/WatchNativeLintProbe.swift
 shared_swift_probe=ios/Shared/SharedNativeLintProbe.swift
 kotlin_probe=android/app/src/main/kotlin/com/jpeckner/pulselink/NativeLintProbe.kt
 for probe in "$swift_probe" "$watch_swift_probe" "$shared_swift_probe" "$kotlin_probe"; do
@@ -132,6 +133,11 @@ func probeMultilineParametersBrackets(first: Int,
     first + second
 }
 
+// Text not in the string catalog.
+func probeNoHardcodedWatchText() -> String {
+    "probe"
+}
+
 // Not inside #if DEBUG.
 #Preview {
     Text("probe")
@@ -212,6 +218,10 @@ check() {
   for probe in "$@"; do
     probe_name=$(basename "$probe")
     for rule in $rules; do
+      # Only for the watch app's UI, so the other probes can't report it.
+      if [[ "$rule" == no_hardcoded_watch_text && "$probe" != "$watch_swift_probe" ]]; then
+        continue
+      fi
       # The name starts the line or follows a slash, so one probe's name
       # doesn't match inside another's, and the rule's name ends where the
       # match does, so multiline_parameters_brackets doesn't count for

@@ -882,3 +882,90 @@ team would also:
 - trace each hazard to requirements, and keep signed evidence of each
   manual test run;
 - record each release's verification as part of the release itself.
+
+## Milestone 9: Stored readings and history (2026-12-16 to 2026-12-31)
+
+Built: every reading from the strap is now stored on the phone, encrypted,
+for 30 days, and a History tab charts it by the hour, day or week, with
+gaps shown as gaps. When readings can't be saved, a banner and the watch
+say so, and the app keeps trying. Navigation moved to `go_router`, and the
+watch's text into a string catalog. Sessions, first planned here, became
+Milestone 11, since storing and charting were a milestone of their own. 684
+Dart tests, 119 Swift tests, 48 Kotlin tests and 154 lint plugin tests.
+
+### Storing readings
+
+- **drift is closer to Room than to Core Data.** Tables are Dart classes,
+  queries are checked against them, and `build_runner` generates the row
+  types. It runs SQLite on a background isolate, as Room runs queries off
+  the main thread, but an isolate shares no memory, so an error comes back
+  wrapped, sometimes twice, and has to be unwrapped to see what happened.
+- **A full disk breaks more than the write.** SQLite ends the transaction
+  itself, so drift's rollback fails too. Deleting rows to make room needs
+  journal space of its own, which a full disk doesn't have. The store sets
+  aside 1 MB in advance, by filling the journal's file with zeros; growing
+  it through SQL left the database unusable on a full APFS disk.
+- **Live data never waits for storage.** The screen shows a reading as it
+  arrives, and `ReadingRecorder` stores it alongside. What can't be stored
+  waits in memory, up to 4 hours, with one save at a time and longer waits
+  after each failure.
+- **A sealed class made the retries readable.** The recorder began as
+  several timers and flags, whose combinations weren't all valid. As one
+  state (idle, saving, cooling down, waiting to retry or closed), each
+  holding only what it needs, those combinations can't be written, and it
+  can't be left with nothing set to try again. It's Swift's enum with
+  associated values.
+
+### Keeping them private
+
+- **The key is the hard part of encryption.** Turning on
+  SQLite3MultipleCiphers took one pragma. Most of the work was the key:
+  the Keychain can be locked until the phone's first unlock, and a restored
+  backup can bring a database without its key. "Can't read the key now" and
+  "the key is gone" must be different answers, because only the second may
+  delete the database.
+- **Errors can carry health data.** SQLite's exceptions list the values of
+  the statement that failed, heart rate included, so the store strips them
+  before anything is reported. Bloc's state changes are logged by type
+  only, for the same reason.
+- **A lint can close off SQL injection.** If every statement must be
+  constant text, no value can get into one. The rule applies in tests too.
+
+### History
+
+- **Let SQL do the summarizing.** A day can hold 86,400 readings, so longer
+  ranges ask SQLite for each minute's lowest, average and highest. Window
+  functions (`LAG`, then a running `SUM`) number the stretches between
+  gaps, so a minute with a gap in it becomes two.
+- **A gap has to be in the data model, not the drawing.** Chart libraries
+  join the points they're given. `HeartRateHistory` splits readings into
+  runs, and its only public constructor works out the gaps from those same
+  readings, so the two can't disagree.
+- **A tab that isn't showing is still alive.** `StatefulShellRoute` keeps
+  each tab's widgets, much as `UITabBarController` keeps its view
+  controllers, but there's no `viewWillDisappear`. `TickerMode` says
+  whether a tab shows, and the chart reads the database only while it does.
+- **Generated routes can't check dependencies.** `go_router_builder` types
+  a route's path and result, but its route classes would look up a screen's
+  dependencies at runtime. So they're used only for locations and pushes,
+  and the router passes dependencies through constructors.
+
+### Working in small branches
+
+- **Split before building, not after.** Branches of about 1,700 lines were
+  too big to review well. The epic ended up as more than 20, several with
+  no change the user sees, such as a query with nothing using it yet.
+- **Demo data in a real database needs its own marks.** They're in tables
+  only debug code creates, so a release database can't even describe demo
+  data, and the History tab's Demo badge reads them back.
+
+Regulated-app notes: the hazard table gained a section on losing stored
+readings, and says plainly what can still be lost: up to 4 hours of unsaved
+readings in a crash, and the oldest readings on a full phone. A silent gap
+in a record is worse than a visible one, so every failure to save, and
+every gap, is shown. A regulated team would also:
+- keep an audit trail of deleted readings, rather than a line in the log;
+- have the encryption and key handling reviewed independently;
+- validate the chart's per-minute figures against a reference data set;
+- agree with clinicians how long readings must be kept, and what may be
+  deleted to make room.

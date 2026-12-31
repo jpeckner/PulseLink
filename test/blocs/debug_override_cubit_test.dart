@@ -6,6 +6,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_state.dart';
+import 'package:pulselink/data/debug/debug_disk_space_store.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 
@@ -23,15 +24,20 @@ DebugOverrideState _shown(ReadingOverride readingOverride) =>
 void main() {
   group('DebugOverrideCubit', () {
     late StubStrapDataSource inner;
-    late DebugOverrideStrapDataSource source;
+    late DebugOverrideSettings settings;
+    late int timesFreed;
 
     setUp(() {
       inner = StubStrapDataSource();
-      source = DebugOverrideStrapDataSource(inner);
-      source.samples.listen((_) {});
+      settings = DebugOverrideSettings();
+      timesFreed = 0;
+      settings.wrap(inner).samples.listen((_) {});
     });
 
-    DebugOverrideCubit build() => DebugOverrideCubit(source: source);
+    DebugOverrideCubit build() => DebugOverrideCubit(
+      settings: settings,
+      onDiskSpaceFreed: () => timesFreed++,
+    );
 
     void emitMeasured(SkinContact skinContact) => inner.emit(
       HeartRateSample.measured(
@@ -43,7 +49,7 @@ void main() {
 
     test('starts hidden, with no override', () {
       expect(build().state, const DebugOverrideState.hidden());
-      expect(source.readingOverride, isNull);
+      expect(settings.readingOverride, isNull);
     });
 
     group('revealing matches the strap, so nothing on screen changes', () {
@@ -86,7 +92,7 @@ void main() {
           DetectingStrapCondition.normal,
         ]) {
           cubit.cycleCondition();
-          expect(source.readingOverride, _detecting(condition));
+          expect(settings.readingOverride, _detecting(condition));
         }
       },
       skip: 1,
@@ -134,7 +140,7 @@ void main() {
         _shown(_detecting(DetectingStrapCondition.stale)),
       ],
       verify: (_) => expect(
-        source.readingOverride,
+        settings.readingOverride,
         _detecting(DetectingStrapCondition.stale),
       ),
     );
@@ -161,7 +167,7 @@ void main() {
         ..toggleVisibility(),
       skip: 3,
       expect: () => [const DebugOverrideState.hidden()],
-      verify: (_) => expect(source.readingOverride, isNull),
+      verify: (_) => expect(settings.readingOverride, isNull),
     );
 
     blocTest<DebugOverrideCubit, DebugOverrideState>(
@@ -171,8 +177,110 @@ void main() {
         ..cycleCondition()
         ..toggleSkinContactDetection(),
       expect: () => <DebugOverrideState>[],
-      verify: (_) => expect(source.readingOverride, isNull),
+      verify: (_) => expect(settings.readingOverride, isNull),
     );
+
+    group('disk space', () {
+      blocTest<DebugOverrideCubit, DebugOverrideState>(
+        'cycles none, close to full and full, and the store fakes it',
+        build: build,
+        act: (cubit) => cubit
+          ..toggleVisibility()
+          ..cycleDiskSpace()
+          ..cycleDiskSpace(),
+        skip: 1,
+        expect: () => [
+          DebugOverrideState.shown(
+            _detecting(DetectingStrapCondition.normal),
+            diskSpace: DiskSpaceOverride.closeToFull,
+          ),
+          DebugOverrideState.shown(
+            _detecting(DetectingStrapCondition.normal),
+            diskSpace: DiskSpaceOverride.full,
+          ),
+        ],
+        verify: (_) => expect(settings.diskSpace, DiskSpaceOverride.full),
+      );
+
+      blocTest<DebugOverrideCubit, DebugOverrideState>(
+        'goes from full back to none',
+        build: build,
+        act: (cubit) => cubit
+          ..toggleVisibility()
+          ..cycleDiskSpace()
+          ..cycleDiskSpace()
+          ..cycleDiskSpace(),
+        skip: 3,
+        expect: () => [
+          DebugOverrideState.shown(_detecting(DetectingStrapCondition.normal)),
+        ],
+        verify: (_) => expect(settings.diskSpace, DiskSpaceOverride.none),
+      );
+
+      blocTest<DebugOverrideCubit, DebugOverrideState>(
+        'stays as the other buttons change the strap',
+        build: build,
+        act: (cubit) => cubit
+          ..toggleVisibility()
+          ..cycleDiskSpace()
+          ..cycleCondition()
+          ..toggleSkinContactDetection(),
+        skip: 3,
+        expect: () => [
+          DebugOverrideState.shown(
+            _nonDetecting(NonDetectingStrapCondition.stale),
+            diskSpace: DiskSpaceOverride.closeToFull,
+          ),
+        ],
+      );
+
+      blocTest<DebugOverrideCubit, DebugOverrideState>(
+        'goes back to none when the buttons are hidden',
+        build: build,
+        act: (cubit) => cubit
+          ..toggleVisibility()
+          ..cycleDiskSpace()
+          ..toggleVisibility(),
+        skip: 2,
+        expect: () => [const DebugOverrideState.hidden()],
+        verify: (_) => expect(settings.diskSpace, DiskSpaceOverride.none),
+      );
+
+      test('says space was freed only when it stops being full, by the '
+          'button or by hiding the buttons', () {
+        final cubit = build()
+          ..toggleVisibility()
+          ..cycleCondition()
+          // Close to full, then full.
+          ..cycleDiskSpace()
+          ..cycleDiskSpace()
+          ..cycleCondition();
+        expect(timesFreed, 0);
+
+        cubit.cycleDiskSpace();
+        expect(timesFreed, 1);
+
+        cubit
+          ..cycleDiskSpace()
+          ..cycleDiskSpace()
+          ..toggleVisibility();
+        expect(timesFreed, 2);
+
+        // Hidden while only close to full: nothing was freed.
+        cubit
+          ..toggleVisibility()
+          ..cycleDiskSpace()
+          ..toggleVisibility();
+        expect(timesFreed, 2);
+      });
+
+      blocTest<DebugOverrideCubit, DebugOverrideState>(
+        'does nothing while hidden',
+        build: build,
+        act: (cubit) => cubit.cycleDiskSpace(),
+        expect: () => <DebugOverrideState>[],
+      );
+    });
 
     test('does nothing after close', () async {
       final cubit = build();
@@ -182,7 +290,7 @@ void main() {
         ..toggleSkinContactDetection()
         ..cycleCondition();
       expect(cubit.state, const DebugOverrideState.hidden());
-      expect(source.readingOverride, isNull);
+      expect(settings.readingOverride, isNull);
     });
   });
 }

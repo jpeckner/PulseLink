@@ -4,9 +4,11 @@
 
 import 'dart:async';
 
+import 'package:pulselink/data/reading_recorder.dart';
 import 'package:pulselink/data/strap_data_source.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
+import 'package:pulselink/domain/stored_reading.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
 
 /// A [StrapDataSource] that passes on whichever source is current: none at
@@ -17,25 +19,32 @@ import 'package:pulselink/domain/strap_connection_failure.dart';
 ///
 /// It owns the current source, and disposes it when switching away or when
 /// it's disposed itself.
+///
+/// It's where readings enter the store: it hands every sample from the
+/// current source to `recorder`, along with when samples are lost or stop,
+/// including on a switch. The app shows only what's stored.
+///
+/// `wrap`, if given, wraps each source as it becomes current, before its
+/// samples are stored: in debug builds, the debug override, so what it
+/// fakes is stored and shown like real data.
 class SwitchableStrapDataSource implements StrapDataSource {
-  /// Starts with [initial] as the current source.
-  new(StrapDataSource initial) : _current = initial {
-    _forwarding = initial.samples.listen(_samples.add);
-    _forwardingLost = initial.connectionLost.listen(_connectionLost.add);
-    _forwardingBattery = initial.batteryLevel.listen(_batteryLevel.add);
+  /// Starts with [initial], wrapped, as the current source.
+  new(StrapDataSource initial, {required this._recorder, this._wrap}) {
+    _forward(_wrapped(initial));
   }
 
   /// Starts with no source: [start] reports [StrapDataSourceNoStrap] until
   /// [switchTo] gives it one.
-  new empty() : _current = null;
+  new empty({required this._recorder, this._wrap});
 
-  /// The source passed on; null until one is switched to.
+  final ReadingRecorder _recorder;
+  final StrapDataSource Function(StrapDataSource source)? _wrap;
+
+  /// The source passed on, wrapped; null until one is switched to.
   StrapDataSource? _current;
   final _samples = StreamController<HeartRateSample>.broadcast();
   final _connectionLost = StreamController<StrapConnectionFailure>.broadcast();
   final _batteryLevel = StreamController<BatteryLevel?>.broadcast();
-  // No onError where these are set: neither of a source's streams carries
-  // errors.
   StreamSubscription<HeartRateSample>? _forwarding;
   StreamSubscription<StrapConnectionFailure>? _forwardingLost;
   StreamSubscription<BatteryLevel?>? _forwardingBattery;
@@ -69,9 +78,13 @@ class SwitchableStrapDataSource implements StrapDataSource {
   }
 
   @override
-  Future<void> stop() => _current?.stop() ?? Future.value();
+  Future<void> stop() {
+    _recorder.stopReceiving(ConnectionEventKind.stopped);
+    return _current?.stop() ?? Future.value();
+  }
 
-  /// Makes [next] the current source, and disposes the previous one, which
+  /// Makes [next], wrapped, the current source, and disposes the previous
+  /// one, which
   /// cancels a start still in progress on it. [next] isn't started: callers
   /// start it, such as with `LiveHeartRateCubit.restart()`.
   ///
@@ -81,7 +94,7 @@ class SwitchableStrapDataSource implements StrapDataSource {
       await next.dispose();
       return;
     }
-    await _replace(next);
+    await _replace(_wrapped(next));
   }
 
   /// Goes back to no source, as at launch, and disposes the current one:
@@ -98,17 +111,21 @@ class SwitchableStrapDataSource implements StrapDataSource {
   /// source.
   Future<void> _replace(StrapDataSource? next) async {
     final previous = _current;
+    _recorder.stopReceiving(ConnectionEventKind.stopped);
     // Cancelled and replaced before awaiting, so nothing from the previous
-    // source is passed on after this call.
+    // source is passed on, or stored, after this call.
     final cancelling = [
       ?_forwarding?.cancel(),
       ?_forwardingLost?.cancel(),
       ?_forwardingBattery?.cancel(),
     ];
-    _current = next;
-    _forwarding = next?.samples.listen(_samples.add);
-    _forwardingLost = next?.connectionLost.listen(_connectionLost.add);
-    _forwardingBattery = next?.batteryLevel.listen(_batteryLevel.add);
+    _forwarding = null;
+    _forwardingLost = null;
+    _forwardingBattery = null;
+    _current = null;
+    if (next != null) {
+      _forward(next);
+    }
     // The previous source's level no longer applies.
     _batteryLevel.add(null);
     try {
@@ -121,12 +138,35 @@ class SwitchableStrapDataSource implements StrapDataSource {
     }
   }
 
+  /// Makes [source] current, storing and passing on what it sends.
+  void _forward(StrapDataSource source) {
+    _current = source;
+    // No onError: a source's streams never carry errors.
+    _forwarding = source.samples.listen(_onSample);
+    _forwardingLost = source.connectionLost.listen(_onConnectionLost);
+    _forwardingBattery = source.batteryLevel.listen(_batteryLevel.add);
+  }
+
+  StrapDataSource _wrapped(StrapDataSource source) =>
+      _wrap?.call(source) ?? source;
+
+  void _onSample(HeartRateSample sample) {
+    _recorder.record(sample);
+    _samples.add(sample);
+  }
+
+  void _onConnectionLost(StrapConnectionFailure failure) {
+    _recorder.stopReceiving(ConnectionEventKind.lost);
+    _connectionLost.add(failure);
+  }
+
   @override
   Future<void> dispose() async {
     if (_isDisposed) {
       return;
     }
     _isDisposed = true;
+    _recorder.stopReceiving(ConnectionEventKind.stopped);
     try {
       final cancelling = [
         ?_forwarding?.cancel(),

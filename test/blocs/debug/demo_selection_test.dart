@@ -12,6 +12,7 @@ import 'package:pulselink/domain/strap_ble_identifier.dart';
 
 import '../../helpers/discovered_strap.dart';
 import '../../helpers/fake_demo_watch.dart';
+import '../../helpers/recording_reading_store.dart';
 import '../../helpers/stub_strap_data_source.dart';
 
 void main() {
@@ -28,7 +29,9 @@ void main() {
   late List<(HeartRateSource, {int demoStarts, bool demoDisposed})> labelled;
 
   setUp(() async {
-    source = SwitchableStrapDataSource.empty();
+    source = SwitchableStrapDataSource.empty(
+      recorder: recorderFor(RecordingReadingStore()),
+    );
     cubit = LiveHeartRateCubit(source: source);
     await cubit.start();
     strap = StubStrapDataSource();

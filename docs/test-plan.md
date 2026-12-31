@@ -29,10 +29,10 @@ and reopening it.
 
 - [ ] **Launch:** the app opens on real data: "No strap connected", with a
   **Find strap** button.
-- [ ] **Demo data:** long-press the title, then tap **Data: Real strap**,
-  the first of three buttons. The screen shows a "Demo" badge, a moving bpm,
+- [x] **Demo data:** long-press the title, then tap **Data source: Real strap**,
+  the first of four buttons. The screen shows a "Demo" badge, a moving bpm,
   the update time, and an 80% battery in the app bar, and the button reads
-  **Data: Demo**. Tap it again: back to "No strap connected".
+  **Data source: Demo**. Tap it again: back to "No strap connected".
 
 ### Finding a strap
 
@@ -86,8 +86,16 @@ and reopening it.
 ### Debug override
 
 - [ ] **On a real strap:** while connected, long-press the title and step
-  through **Override: …**. Each condition shows its warning, and **None**
+  through **Data override: …**. Each condition shows its warning, and **None**
   shows the strap's own reading again.
+- [x] **Disk space override:** tap **Disk space override: None** to make it
+  **Close to full**. A banner says the phone is nearly out of storage,
+  with only **Dismiss**; readings still save. Tap again for **Full**. The
+  banner now says phone storage is full, with the time readings stopped
+  being saved, while the heart rate keeps updating below it. Tap the button
+  back to **None**: within 5 seconds the banner goes. Tap it to **Full**
+  again, **Dismiss** the banner, tap to **None**, wait 5 seconds, then tap
+  through to **Full**: the banner comes back.
 
 ## Milestone 4: Real BLE on Android
 
@@ -157,7 +165,8 @@ the check says so.
   from Xcode. Each build's watch app talks only to the phone app of the
   same build (debug, profile or release).
 - Demo data is enough for every check except the last section: switch to
-  it on the phone first (long-press the title, then **Data: Real strap**).
+  it on the phone first (long-press the title, then
+  **Data source: Real strap**).
 
 ### Live data
 
@@ -189,6 +198,10 @@ the check says so.
   "No skin contact", "Strap connected, no heart rate yet" (0 bpm), "Strap
   reading out of range", or a stale reading for no data. **None** brings
   back the live bpm.
+- [x] **Not saving:** on the phone, set **Disk space override** to **Full**.
+  Within a second or two, the watch shows "Not saving on iPhone" under the
+  heart rate, which keeps updating. Set it back to **None**: the line goes
+  within about 5 seconds.
 - [ ] **With a strap:** pick a strap on the phone. The watch's "Demo" tag
   goes, and it shows the strap's bpm. Take the strap's battery out: the
   watch shows "Strap disconnected" with the last reading dimmed.
@@ -298,6 +311,88 @@ Android phone, with a debug build.
   built, shows under the disclaimer on the phone's live screen. The watch
   app has no version label.
 
+## Milestone 9: Database security
+
+What [docs/security.md](security.md) promises that only a device shows:
+the real file encrypted, and kept out of backups. Use a debug build, so the
+app's container can be read. The app opens the database at launch, to
+delete old readings, so launching it is enough to create the file.
+
+- [x] **iOS file encrypted:** launch the app, then download the app's container (Xcode > Window > Devices and
+  Simulators > the app > Download Container). In
+  `AppData/Library/Application Support/database/`, `pulselink.sqlite` exists
+  and doesn't open in `sqlite3` ("file is not a database"), and its first
+  bytes aren't "SQLite format 3".
+- [x] **iOS out of backups:** in the downloaded container, the `database`
+  folder is excluded from backup:
+  `xattr -l` on it lists `com.apple.metadata:com_apple_backup_excludeItem`.
+- [x] **Android file encrypted:** launch the app, then `adb exec-out run-as
+  com.jpeckner.pulselink.debug cat files/database/pulselink.sqlite >
+  pulselink.sqlite`, then `sqlite3 pulselink.sqlite .tables` fails with
+  "file is not a database".
+- [x] **Android no backups:** `adb shell bmgr backupnow
+  com.jpeckner.pulselink.debug` reports the package isn't eligible for
+  backup.
+- [x] **Reopens after a relaunch:** force-quit the app and open it again
+  with `flutter run` attached. DevTools' Logging view shows nothing under
+  `readings` starting "Couldn't", and no "Deleted a database with no key":
+  the key was found and fit the file.
+
+## Milestone 9: Stored readings and history
+
+### Tabs
+
+- [x] **Switching:** the app opens on **Live**. With demo data on, tap
+  **History**, wait a few seconds, then tap **Live**: the bpm is current,
+  and the demo data is still on.
+- [x] **Picker over the tabs:** tap **Find strap**. The picker covers the
+  tab bar. Go back, by the back button and by swiping (iOS) or the system
+  back gesture (Android): the Live tab shows, as it was.
+
+### Chart
+
+- [x] **Follows new readings:** with a strap or demo data on, open
+  **History**. The hour's line grows by a reading a second at the right edge.
+- [x] **20 minutes:** with a strap connected, keep PulseLink on screen for 20
+  minutes. **History** shows the whole time, with no gap unless the strap
+  dropped.
+- [x] **Survives a restart:** force-quit the app and open it again. History
+  shows the readings from before, with nothing connected.
+- [x] **Gaps:** take the strap out of range for a minute, then reconnect.
+  The line breaks, with nothing drawn across it but shading, and **Gaps**
+  lists **Connection lost** with the times.
+- [x] **Ranges:** **Day** and **Week** show the same readings by the minute,
+  with a band around the line. The arrows go back in time and forward again,
+  stopping at now.
+- [x] **Touch:** drag along the chart. The numbers and times follow your
+  finger, and scrolling up and down still works.
+- [x] **Demo label (debug build):** with demo data on, **History** shows a
+  "Demo" badge. Go back to an hour with only a strap's readings, or none:
+  the badge goes. Turn demo data off: it stays while the chart still
+  includes demo readings.
+- [ ] **Speed:** with days of readings stored, **Week** opens within a couple
+  of seconds, and the Live tab stays smooth meanwhile.
+
+### A full phone
+
+The debug buttons only fake a full disk. This fills a real one, which is the
+only way to see the phone's own errors. Use a debug build with demo data
+rather than the app you wear a strap with: on a full phone, PulseLink
+deletes its oldest hour of readings to make room.
+
+- [x] **Nearly full:** with demo data on and several minutes stored, fill the
+  phone with large files, such as videos, until under 500 MB is free. Leave
+  PulseLink and come back: the banner says the phone is nearly out of
+  storage, and **History** still grows.
+- [x] **Full:** fill the rest. The banner says phone storage is full and since
+  when, the heart rate keeps updating, and the app doesn't crash. It can take
+  a while: PulseLink makes room for itself first.
+- [x] **Catches up:** delete the files and come back to PulseLink. The banner
+  goes within a minute, and **History** shows the readings from while the
+  phone was full. The only gaps are from when PulseLink wasn't on screen.
+- [x] **Relaunch while full:** fill the phone again, force-quit PulseLink and
+  open it. It opens, and **History** still shows what was stored before.
+
 ## Run log
 
 | Date | Build (commit) | Phone and OS | Strap | Result |
@@ -309,3 +404,5 @@ Android phone, with a debug build.
 | 2026-11-24 | e8049da (Milestone 6 epic) | Samsung Galaxy A36 5G, Android 16 | COOSPO Armband Heart Rate Monitor | Pass: the Milestone 6 checks, including the three builds side by side, the Release build with a real strap, the themed icon, and the logs |
 | 2026-12-15 | d3a29f9 (Milestone 8 epic) | iPhone 17 Pro Max, iOS 27.0.1, with Apple Watch Series 9, watchOS 27.0.1 | COOSPO Armband Heart Rate Monitor | Pass: the Milestone 8 checks, connecting and streaming after the native Bluetooth refactors, the watch following along, and the version label, which shows on the phone only |
 | 2026-12-15 | d3a29f9 (Milestone 8 epic) | Samsung Galaxy A36 5G, Android 16 | COOSPO Armband Heart Rate Monitor | Pass: the Milestone 8 checks, connecting and streaming after the native Bluetooth refactors, and the version label |
+| 2026-12-31 | 47c0253 (Milestone 9 epic) | iPhone 17 Pro Max, iOS 27.2.1, with Apple Watch Series 9, watchOS 27.0.1 | COOSPO Armband Heart Rate Monitor | Pass: the Milestone 9 checks, including 20 minutes with a strap and a dropped connection shown as a gap, and "Not saving" on the watch. Not run: the chart's speed with days of readings |
+| 2026-12-31 | 47c0253 (Milestone 9 epic) | Samsung Galaxy A36 5G, Android 17 | COOSPO Armband Heart Rate Monitor | Pass: the Milestone 9 checks, including 20 minutes with a strap and a dropped connection shown as a gap. Not run: the chart's speed with days of readings |

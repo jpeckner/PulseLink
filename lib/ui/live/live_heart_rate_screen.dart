@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for the full license text.
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,9 +28,10 @@ class LiveHeartRateScreen extends StatelessWidget {
     required this.cubit,
     required this.batteryCubit,
     required this.appSettings,
-    required this.buildStrapPicker,
+    required this.openStrapPicker,
     required this.onStrapSelected,
     required this.appVersion,
+    this.storageWarning,
     this.debugControls,
     this.debugBadge,
     this.onTitleLongPress,
@@ -45,8 +47,8 @@ class LiveHeartRateScreen extends StatelessWidget {
   /// Bluetooth permission being denied.
   final AppSettings appSettings;
 
-  /// Builds the screen that finds a strap, opened from the app bar.
-  final WidgetBuilder buildStrapPicker;
+  /// Opens the strap picker, and returns the strap picked there, or null.
+  final Future<DiscoveredStrap?> Function(BuildContext context) openStrapPicker;
 
   /// Called with the strap picked in the strap picker, if any.
   final ValueChanged<DiscoveredStrap> onStrapSelected;
@@ -55,8 +57,12 @@ class LiveHeartRateScreen extends StatelessWidget {
   /// because the platform couldn't say.
   final AppVersion? appVersion;
 
-  /// Shown just above the disclaimer, overlaid so it takes no layout space.
-  /// Only supplied in non-release builds.
+  /// Shown across the top, above the heart rate rather than in its place:
+  /// the storage banner, which takes no space when there's nothing to say.
+  final Widget? storageWarning;
+
+  /// Shown just above the disclaimer, never over the heart rate: see
+  /// [_ContentLayout]. Only supplied in non-release builds.
   final Widget? debugControls;
 
   /// Shown at the end of the app bar: debug and profile builds' demo
@@ -98,70 +104,119 @@ class LiveHeartRateScreen extends StatelessWidget {
           ],
         ),
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                Expanded(
-                  // Debug controls float over the bottom of this area rather
-                  // than taking layout space, so the readout never moves when
-                  // they appear or disappear, and debug and release layouts
-                  // match.
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Center(
-                        child: switch (state) {
-                          LiveHeartRateNoStrap() => _NoStrapView(
-                            // Not awaited, as for the app bar's button.
-                            onFindStrap: () => unawaited(_findStrap(context)),
-                          ),
-                          LiveHeartRateWaiting() => const _WaitingView(),
-                          LiveHeartRateReading(:final sample, :final isStale) =>
-                            _ReadingView(sample: sample, isStale: isStale),
-                          LiveHeartRateConnectionFailed(:final failure) =>
-                            _ConnectionFailedView(
-                              failure: failure,
-                              appSettings: appSettings,
-                              // Not awaited: start() reports how it went by
-                              // changing the cubit's state, which this screen
-                              // already shows. It only throws on a bug in a
-                              // source, which is left to the zone's error
-                              // handler (see main.dart).
-                              onTryAgain: () => unawaited(cubit.start()),
-                            ),
-                        },
-                      ),
-                      if (debugControls case final controls?)
-                        Align(
-                          alignment: Alignment.bottomCenter,
-                          child: controls,
-                        ),
-                    ],
-                  ),
+          child: Column(
+            children: [
+              ?storageWarning,
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: _content(context, state),
                 ),
-                const DisclaimerBanner(),
-                if (appVersion case final version?) ...[
-                  const SizedBox(height: 4),
-                  AppVersionLabel(version: version),
-                ],
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
+  /// Everything below the storage banner: the heart rate, or why there's
+  /// none, then the disclaimer and the app's version.
+  Widget _content(BuildContext context, LiveHeartRateState state) => Column(
+    children: [
+      Expanded(
+        child: CustomMultiChildLayout(
+          delegate: _ContentLayout(),
+          children: [
+            LayoutId(
+              id: _ContentSlot.main,
+              child: switch (state) {
+                LiveHeartRateNoStrap() => _NoStrapView(
+                  // Not awaited, as for the app bar's button.
+                  onFindStrap: () => unawaited(_findStrap(context)),
+                ),
+                LiveHeartRateWaiting() => const _WaitingView(),
+                LiveHeartRateReading(:final sample, :final isStale) =>
+                  _ReadingView(sample: sample, isStale: isStale),
+                LiveHeartRateConnectionFailed(:final failure) =>
+                  _ConnectionFailedView(
+                    failure: failure,
+                    appSettings: appSettings,
+                    // Not awaited: start() reports how it went by changing
+                    // the cubit's state, which this screen already shows.
+                    // It only throws on a bug in a source, which is left to
+                    // the zone's error handler (see main.dart).
+                    onTryAgain: () => unawaited(cubit.start()),
+                  ),
+              },
+            ),
+            if (debugControls case final controls?)
+              LayoutId(
+                id: _ContentSlot.debugControls,
+                child: FittedBox(fit: BoxFit.scaleDown, child: controls),
+              ),
+          ],
+        ),
+      ),
+      const DisclaimerBanner(),
+      if (appVersion case final version?) ...[
+        const SizedBox(height: 4),
+        AppVersionLabel(version: version),
+      ],
+    ],
+  );
+
   /// Opens the strap picker, and passes on the strap picked there, if any.
   /// Closing the picker without picking one changes nothing.
   Future<void> _findStrap(BuildContext context) async {
-    final strap = await Navigator.of(context)
-        .push(MaterialPageRoute<DiscoveredStrap>(builder: buildStrapPicker));
+    final strap = await openStrapPicker(context);
     if (strap case final picked?) {
       onStrapSelected(picked);
     }
   }
+}
+
+/// What [_ContentLayout] places.
+enum _ContentSlot { main, debugControls }
+
+/// Centers the main content, with the debug controls, if any, at the bottom.
+///
+/// Without room for both, the main content moves up only as far as it needs
+/// to, so it otherwise stays where release builds show it. If that's still
+/// not enough, such as on a small phone with the storage banner showing, the
+/// controls get the space that's left, and shrink to fit it.
+class _ContentLayout extends MultiChildLayoutDelegate {
+  /// The least space between the main content and the debug controls.
+  static const double _gap = 16;
+
+  @override
+  void performLayout(Size size) {
+    final main = layoutChild(_ContentSlot.main, BoxConstraints.loose(size));
+    var mainTop = (size.height - main.height) / 2;
+    if (hasChild(_ContentSlot.debugControls)) {
+      final room = max<double>(0, size.height - main.height - _gap);
+      final controls = layoutChild(
+        _ContentSlot.debugControls,
+        BoxConstraints.loose(Size(size.width, room)),
+      );
+      final controlsTop = size.height - controls.height;
+      positionChild(
+        _ContentSlot.debugControls,
+        Offset((size.width - controls.width) / 2, controlsTop),
+      );
+      // Hidden controls have no height, and need no gap.
+      if (controls.height > 0) {
+        mainTop = max(0, min(mainTop, controlsTop - _gap - main.height));
+      }
+    }
+    positionChild(
+      _ContentSlot.main,
+      Offset((size.width - main.width) / 2, mainTop),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_ContentLayout oldDelegate) => false;
 }
 
 /// No strap picked yet: asks for one.

@@ -5,7 +5,8 @@
 import SwiftUI
 
 /// The watch's heart-rate screen for one `WatchHeartRateDisplay`. The words
-/// match the phone app's live screen.
+/// match the phone app's live screen, and come from Localizable.xcstrings,
+/// through the symbols Xcode generates from it, such as `.noStrapTitle`.
 struct HeartRateScreen: View {
     let display: WatchHeartRateDisplay
 
@@ -19,7 +20,7 @@ struct HeartRateScreen: View {
         ScrollView {
             VStack(spacing: 6) {
                 if display.showsPhoneNotReachable {
-                    Label("iPhone not reachable", systemImage: "iphone.slash")
+                    Label(.phoneNotReachable, systemImage: "iphone.slash")
                         .font(.footnote)
                         .foregroundStyle(.orange)
                 }
@@ -32,6 +33,12 @@ struct HeartRateScreen: View {
 
                 Readout(readout: display.readout)
                 StatusLines(status: display.status)
+
+                if display.showsNotSaving {
+                    Label(.notSavingOnPhone, systemImage: "externaldrive.badge.exclamationmark")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
             }
             .frame(maxWidth: .infinity)
             .multilineTextAlignment(.center)
@@ -48,7 +55,9 @@ private struct SourceTag: View {
     var body: some View {
         switch source {
         case .demo:
-            Text("Demo")
+            // Not in the string catalog: that ships in release builds, which
+            // never mention demo data.
+            Text(verbatim: "Demo")
                 .font(.caption2)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 2)
@@ -66,10 +75,10 @@ private struct Readout: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(number)
+            Text(verbatim: number)
                 .font(.system(size: 48, weight: .semibold, design: .rounded))
                 .monospacedDigit()
-            Text("bpm")
+            Text(.beatsPerMinuteUnit)
                 .font(.title3)
         }
         .foregroundStyle(isOutOfDate ? .secondary : .primary)
@@ -81,7 +90,7 @@ private struct Readout: View {
     private var number: String {
         switch readout {
         case .none:
-            return "--"
+            return String(localized: .noBeatsPerMinute)
 
         case .current(let beatsPerMinute),
              .outOfDate(let beatsPerMinute):
@@ -100,16 +109,16 @@ private struct Readout: View {
         }
     }
 
-    private var accessibilityLabel: String {
+    private var accessibilityLabel: LocalizedStringResource {
         switch readout {
         case .none:
-            return "No heart-rate reading"
+            return .noHeartRateLabel
 
         case .current(let beatsPerMinute):
-            return "\(beatsPerMinute.value) beats per minute"
+            return .beatsPerMinuteLabel(beatsPerMinute: beatsPerMinute.value)
 
         case .outOfDate(let beatsPerMinute):
-            return "Last reading \(beatsPerMinute.value) beats per minute, out of date"
+            return .staleBeatsPerMinuteLabel(beatsPerMinute: beatsPerMinute.value)
         }
     }
 }
@@ -120,36 +129,36 @@ private struct StatusLines: View {
     var body: some View {
         switch status {
         case .noSnapshotYet:
-            Text("Open PulseLink on your iPhone")
+            Text(.openOnPhone)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
         case .noStrap:
-            Text("No strap connected")
+            Text(.noStrapTitle)
                 .font(.footnote)
-            Text("Pick one in PulseLink on your iPhone")
+            Text(.pickStrapOnPhone)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
         case .waiting(let lastReadingAt):
-            Text("Waiting for heart-rate data…")
+            Text(.waitingForData)
                 .font(.footnote)
             if let lastReadingAt {
                 LastReading(at: lastReadingAt, isProblem: false)
             }
 
         case .updated(let measuredAt):
-            Text("Updated \(Self.time(date: measuredAt))")
+            Text(.updatedAt(time: Self.time(date: measuredAt)))
                 .font(.footnote)
 
         case .unavailable(let reason, let measuredAt):
             UnavailableReason(reason: reason)
-            Text("Updated \(Self.time(date: measuredAt))")
+            Text(.updatedAt(time: Self.time(date: measuredAt)))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
         case .noDataFromStrap(let lastReadingAt):
-            Label("No data from strap", systemImage: "antenna.radiowaves.left.and.right.slash")
+            Label(.noDataFromStrap, systemImage: "antenna.radiowaves.left.and.right.slash")
                 .font(.footnote)
                 .foregroundStyle(.red)
             LastReading(at: lastReadingAt, isProblem: true)
@@ -170,25 +179,25 @@ private struct StatusLines: View {
     }
 
     /// The phone's title for each failure.
-    private static func title(failure: StrapConnectionFailure) -> String {
+    private static func title(failure: StrapConnectionFailure) -> LocalizedStringResource {
         switch failure {
         case .bluetooth(.off):
-            return "Bluetooth is off"
+            return .bluetoothOffTitle
 
         case .bluetooth(.unavailable):
-            return "Bluetooth isn't available"
+            return .bluetoothUnavailableTitle
 
         case .bluetooth(.permissionDenied):
-            return "Bluetooth permission needed"
+            return .bluetoothPermissionTitle
 
         case .strapUnreachable:
-            return "Can't reach the strap"
+            return .strapUnreachableTitle
 
         case .notAHeartRateStrap:
-            return "Not a heart-rate strap"
+            return .notAHeartRateStrapTitle
 
         case .connectionLost:
-            return "Strap disconnected"
+            return .strapDisconnectedTitle
         }
     }
 }
@@ -198,7 +207,7 @@ private struct LastReading: View {
     let isProblem: Bool
 
     var body: some View {
-        Text("Last reading \(StatusLines.time(date: at))")
+        Text(.lastReadingAt(time: StatusLines.time(date: at)))
             .font(.caption2)
             .foregroundStyle(isProblem ? .red : .secondary)
     }
@@ -212,16 +221,16 @@ private struct UnavailableReason: View {
     var body: some View {
         switch reason {
         case .noSkinContact:
-            Text("No skin contact")
+            Text(.noSkinContact)
                 .font(.footnote)
                 .foregroundStyle(.red)
 
         case .zeroBeatsPerMinute:
-            Text("Strap connected, no heart rate yet")
+            Text(.connectedNoHeartRateYet)
                 .font(.footnote)
 
         case .implausibleBeatsPerMinute:
-            Text("Strap reading out of range")
+            Text(.readingOutOfRange)
                 .font(.footnote)
                 .foregroundStyle(.red)
         }
@@ -238,10 +247,16 @@ private let previewNow = Date()
 private func previewDisplay(
     status: HeartRateStatus,
     reading: HeartRateReading?,
-    phoneUnreachableSince: Date? = nil
+    phoneUnreachableSince: Date? = nil,
+    saveStatus: ReadingsSaveStatus = .saving
 ) -> WatchHeartRateDisplay {
     WatchHeartRateDisplay(
-        snapshot: HeartRateSnapshot(sentAt: previewNow, status: status, latestReading: reading),
+        snapshot: HeartRateSnapshot(
+            sentAt: previewNow,
+            status: status,
+            latestReading: reading,
+            saveStatus: saveStatus
+        ),
         phoneUnreachableSince: phoneUnreachableSince,
         now: previewNow
     )
@@ -285,6 +300,16 @@ private func previewMeasured(
 #Preview("Strap disconnected") {
     HeartRateScreen(
         display: previewDisplay(status: .failed(.connectionLost), reading: previewMeasured(value: 72, secondsAgo: 20))
+    )
+}
+
+#Preview("Not saving") {
+    HeartRateScreen(
+        display: previewDisplay(
+            status: .receiving,
+            reading: previewMeasured(value: 72, secondsAgo: 1),
+            saveStatus: .notSaving
+        )
     )
 }
 

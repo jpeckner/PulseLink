@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:bloc/bloc.dart';
 import 'package:clock/clock.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_state.dart';
+import 'package:pulselink/data/reading_recorder.dart';
 import 'package:pulselink/data/tracker_service.dart';
 import 'package:pulselink/data/watch_bridge.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
@@ -25,20 +26,28 @@ class WatchSync {
   /// Each change in how delivery goes is noted to `tracker`.
   new({
     required this._heartRate,
+    required this._recorder,
     required this._bridge,
     required this._tracker,
   });
 
   final StateStreamable<LiveHeartRateState> _heartRate;
+
+  /// Says whether readings are being saved.
+  final ReadingRecorder _recorder;
   final WatchBridge _bridge;
   final TrackerService _tracker;
 
   StreamSubscription<LiveHeartRateState>? _subscription;
+  StreamSubscription<ReadingSaveStatus>? _statusSubscription;
   bool _isClosed = false;
 
   /// The latest sample, kept while the source waits or fails, so the watch
   /// can still show the last bpm and when it was measured.
   HeartRateSample? _latestReading;
+
+  /// The status from the live state last seen.
+  WatchHeartRateStatus _status = const WatchHeartRateStatus.noStrap();
 
   /// What the last snapshot sent said, apart from when it was sent.
   _SnapshotContent? _lastSent;
@@ -55,20 +64,27 @@ class WatchSync {
       return;
     }
     _onState(_heartRate.state);
-    // No onError: a Cubit's stream never carries errors.
+    // No onError: neither a Cubit's stream nor the recorder's statuses ever
+    // carry errors.
     _subscription = _heartRate.stream.listen(_onState);
+    _statusSubscription = _recorder.statuses.listen((_) => _send());
   }
 
   /// Stops sending. Snapshots already on their way still arrive.
   Future<void> close() async {
     _isClosed = true;
     try {
-      await _subscription?.cancel();
+      // Together, so a failure in one doesn't leave the other unawaited.
+      await Future.wait([
+        ?_subscription?.cancel(),
+        ?_statusSubscription?.cancel(),
+      ]);
     } finally {
       // Dropped even if unsubscribing failed, so start() can't resubscribe
-      // through it; _isClosed stops that anyway. The error still reaches the
-      // caller.
+      // through them; _isClosed stops that anyway. The error still reaches
+      // the caller.
       _subscription = null;
+      _statusSubscription = null;
     }
   }
 
@@ -90,8 +106,26 @@ class WatchSync {
       case LiveHeartRateConnectionFailed(:final failure):
         status = WatchHeartRateStatus.failed(failure);
     }
+    _status = status;
+    _send();
+  }
 
-    final content = (status: status, latestReading: _latestReading);
+  /// Sends what's current, unless it's what was last sent.
+  void _send() {
+    // Guards against a stream that still delivers after a failed cancel.
+    if (_isClosed) {
+      return;
+    }
+    final saveStatus = switch (_recorder.status) {
+      ReadingSaveStatusIdle() ||
+      ReadingSaveStatusSaving() => ReadingsSaveStatus.saving,
+      ReadingSaveStatusBehind() => ReadingsSaveStatus.notSaving,
+    };
+    final content = (
+      status: _status,
+      latestReading: _latestReading,
+      saveStatus: saveStatus,
+    );
     if (content == _lastSent) {
       return;
     }
@@ -101,6 +135,7 @@ class WatchSync {
       sentAt: clock.now(),
       status: content.status,
       latestReading: content.latestReading,
+      saveStatus: content.saveStatus,
     );
     // Not awaited: the screen doesn't wait for the watch. Expected failures,
     // such as the watch app being closed, come back as results, which are
@@ -152,4 +187,5 @@ class WatchSync {
 typedef _SnapshotContent = ({
   WatchHeartRateStatus status,
   HeartRateSample? latestReading,
+  ReadingsSaveStatus saveStatus,
 });

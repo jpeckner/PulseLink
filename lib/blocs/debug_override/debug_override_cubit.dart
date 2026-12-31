@@ -4,14 +4,20 @@
 
 import 'package:bloc/bloc.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_state.dart';
+import 'package:pulselink/data/debug/debug_disk_space_store.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
 
 /// Debug and profile builds only. Shows and hides the override buttons, and
-/// keeps the source's override in step with them.
+/// keeps the override settings in step with them.
 class DebugOverrideCubit extends Cubit<DebugOverrideState> {
-  new({required this._source}) : super(const DebugOverrideState.hidden());
+  /// `onDiskSpaceFreed` is called when the disk stops being faked as full,
+  /// to try saving at once. On a real phone, coming back to the app after
+  /// freeing space does that.
+  new({required this._settings, required this._onDiskSpaceFreed})
+    : super(const DebugOverrideState.hidden());
 
-  final DebugOverrideStrapDataSource _source;
+  final DebugOverrideSettings _settings;
+  final void Function() _onDiskSpaceFreed;
 
   /// Shows the buttons, or hides them and turns the override off.
   void toggleVisibility() => _apply(switch (state) {
@@ -23,8 +29,12 @@ class DebugOverrideCubit extends Cubit<DebugOverrideState> {
   /// can't. Does nothing while hidden.
   void toggleSkinContactDetection() {
     switch (state) {
-      case DebugOverrideShown(:final readingOverride):
-        _apply(DebugOverrideState.shown(readingOverride.withOtherDetection));
+      case final DebugOverrideShown shown:
+        _apply(
+          shown.copyWith(
+            readingOverride: shown.readingOverride.withOtherDetection,
+          ),
+        );
       case DebugOverrideHidden():
         // No buttons are showing, so there's nothing to switch.
         break;
@@ -34,8 +44,32 @@ class DebugOverrideCubit extends Cubit<DebugOverrideState> {
   /// Moves to the strap's next condition. Does nothing while hidden.
   void cycleCondition() {
     switch (state) {
-      case DebugOverrideShown(:final readingOverride):
-        _apply(DebugOverrideState.shown(readingOverride.withNextCondition));
+      case final DebugOverrideShown shown:
+        _apply(
+          shown.copyWith(
+            readingOverride: shown.readingOverride.withNextCondition,
+          ),
+        );
+      case DebugOverrideHidden():
+        // No buttons are showing, so there's nothing to cycle.
+        break;
+    }
+  }
+
+  /// Moves to the next disk space to fake: none, close to full, then full.
+  /// Does nothing while hidden.
+  void cycleDiskSpace() {
+    switch (state) {
+      case final DebugOverrideShown shown:
+        _apply(
+          shown.copyWith(
+            diskSpace: switch (shown.diskSpace) {
+              DiskSpaceOverride.none => DiskSpaceOverride.closeToFull,
+              DiskSpaceOverride.closeToFull => DiskSpaceOverride.full,
+              DiskSpaceOverride.full => DiskSpaceOverride.none,
+            },
+          ),
+        );
       case DebugOverrideHidden():
         // No buttons are showing, so there's nothing to cycle.
         break;
@@ -45,7 +79,7 @@ class DebugOverrideCubit extends Cubit<DebugOverrideState> {
   /// Matches what the strap last reported, so revealing the buttons doesn't
   /// change what's on screen. A strap that hasn't said yet is treated as one
   /// that can detect skin contact, like the demo source.
-  ReadingOverride _startingOverride() => switch (_source.reportedDetection) {
+  ReadingOverride _startingOverride() => switch (_settings.reportedDetection) {
     SkinContactDetection.notSupported =>
       const ReadingOverride.nonDetectingStrap(
         NonDetectingStrapCondition.normal,
@@ -58,12 +92,26 @@ class DebugOverrideCubit extends Cubit<DebugOverrideState> {
     if (isClosed) {
       return;
     }
-    // The source's override is always derived from the state, never set apart
+    final wasFull = _isFull(_settings.diskSpace);
+    // The override is always derived from the state, never set apart
     // from it, so hiding the buttons can't leave an override running.
-    _source.readingOverride = switch (next) {
-      DebugOverrideHidden() => null,
-      DebugOverrideShown(:final readingOverride) => readingOverride,
-    };
+    _settings
+      ..readingOverride = switch (next) {
+        DebugOverrideHidden() => null,
+        DebugOverrideShown(:final readingOverride) => readingOverride,
+      }
+      ..diskSpace = switch (next) {
+        DebugOverrideHidden() => DiskSpaceOverride.none,
+        DebugOverrideShown(:final diskSpace) => diskSpace,
+      };
     emit(next);
+    if (wasFull && !_isFull(_settings.diskSpace)) {
+      _onDiskSpaceFreed();
+    }
   }
+
+  static bool _isFull(DiskSpaceOverride diskSpace) => switch (diskSpace) {
+    DiskSpaceOverride.none || DiskSpaceOverride.closeToFull => false,
+    DiskSpaceOverride.full => true,
+  };
 }

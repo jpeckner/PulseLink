@@ -131,6 +131,16 @@ enum WatchUnavailableReason {
   implausibleBeatsPerMinute,
 }
 
+/// Whether the phone is saving readings: the Pigeon form of the
+/// `ReadingsSaveStatus` in Dart and in the shared Swift.
+enum WatchReadingsSaveStatus {
+  /// Readings are being saved, or there's nothing to save.
+  saving,
+
+  /// The phone can't save readings, though the heart rate still shows.
+  notSaving,
+}
+
 /// What became of a snapshot handed to WatchConnectivity.
 enum WatchDeliveryOutcome {
   /// Handed to WatchConnectivity. For a live snapshot, that doesn't promise
@@ -422,6 +432,7 @@ class WatchHeartRateSnapshot {
     required this.sentAtMillis,
     required this.status,
     this.latestReading,
+    required this.saveStatus,
   });
 
   /// When the phone sent it, in milliseconds since 1970 (UTC).
@@ -432,8 +443,11 @@ class WatchHeartRateSnapshot {
   /// The latest reading, or null before the first one.
   WatchHeartRateReading? latestReading;
 
+  /// Whether the phone is saving readings.
+  WatchReadingsSaveStatus saveStatus;
+
   List<Object?> _toList() {
-    return <Object?>[sentAtMillis, status, latestReading];
+    return <Object?>[sentAtMillis, status, latestReading, saveStatus];
   }
 
   Object encode() {
@@ -446,6 +460,7 @@ class WatchHeartRateSnapshot {
       sentAtMillis: result[0]! as int,
       status: result[1]! as WatchHeartRateStatus,
       latestReading: result[2] as WatchHeartRateReading?,
+      saveStatus: result[3]! as WatchReadingsSaveStatus,
     );
   }
 
@@ -460,7 +475,8 @@ class WatchHeartRateSnapshot {
     }
     return _deepEquals(sentAtMillis, other.sentAtMillis) &&
         _deepEquals(status, other.status) &&
-        _deepEquals(latestReading, other.latestReading);
+        _deepEquals(latestReading, other.latestReading) &&
+        _deepEquals(saveStatus, other.saveStatus);
   }
 
   @override
@@ -469,7 +485,7 @@ class WatchHeartRateSnapshot {
 
   @override
   String toString() {
-    return 'WatchHeartRateSnapshot(sentAtMillis: $sentAtMillis, status: $status, latestReading: $latestReading)';
+    return 'WatchHeartRateSnapshot(sentAtMillis: $sentAtMillis, status: $status, latestReading: $latestReading, saveStatus: $saveStatus)';
   }
 }
 
@@ -486,29 +502,32 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is WatchUnavailableReason) {
       buffer.putUint8(130);
       writeValue(buffer, value.index);
-    } else if (value is WatchDeliveryOutcome) {
+    } else if (value is WatchReadingsSaveStatus) {
       buffer.putUint8(131);
       writeValue(buffer, value.index);
-    } else if (value is WatchWaiting) {
+    } else if (value is WatchDeliveryOutcome) {
       buffer.putUint8(132);
-      writeValue(buffer, value.encode());
-    } else if (value is WatchReceiving) {
+      writeValue(buffer, value.index);
+    } else if (value is WatchWaiting) {
       buffer.putUint8(133);
       writeValue(buffer, value.encode());
-    } else if (value is WatchFailed) {
+    } else if (value is WatchReceiving) {
       buffer.putUint8(134);
       writeValue(buffer, value.encode());
-    } else if (value is WatchNoStrap) {
+    } else if (value is WatchFailed) {
       buffer.putUint8(135);
       writeValue(buffer, value.encode());
-    } else if (value is WatchMeasuredReading) {
+    } else if (value is WatchNoStrap) {
       buffer.putUint8(136);
       writeValue(buffer, value.encode());
-    } else if (value is WatchUnavailableReading) {
+    } else if (value is WatchMeasuredReading) {
       buffer.putUint8(137);
       writeValue(buffer, value.encode());
-    } else if (value is WatchHeartRateSnapshot) {
+    } else if (value is WatchUnavailableReading) {
       buffer.putUint8(138);
+      writeValue(buffer, value.encode());
+    } else if (value is WatchHeartRateSnapshot) {
+      buffer.putUint8(139);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -526,20 +545,23 @@ class _PigeonCodec extends StandardMessageCodec {
         return value == null ? null : WatchUnavailableReason.values[value];
       case 131:
         final value = readValue(buffer) as int?;
-        return value == null ? null : WatchDeliveryOutcome.values[value];
+        return value == null ? null : WatchReadingsSaveStatus.values[value];
       case 132:
-        return WatchWaiting.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : WatchDeliveryOutcome.values[value];
       case 133:
-        return WatchReceiving.decode(readValue(buffer)!);
+        return WatchWaiting.decode(readValue(buffer)!);
       case 134:
-        return WatchFailed.decode(readValue(buffer)!);
+        return WatchReceiving.decode(readValue(buffer)!);
       case 135:
-        return WatchNoStrap.decode(readValue(buffer)!);
+        return WatchFailed.decode(readValue(buffer)!);
       case 136:
-        return WatchMeasuredReading.decode(readValue(buffer)!);
+        return WatchNoStrap.decode(readValue(buffer)!);
       case 137:
-        return WatchUnavailableReading.decode(readValue(buffer)!);
+        return WatchMeasuredReading.decode(readValue(buffer)!);
       case 138:
+        return WatchUnavailableReading.decode(readValue(buffer)!);
+      case 139:
         return WatchHeartRateSnapshot.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);

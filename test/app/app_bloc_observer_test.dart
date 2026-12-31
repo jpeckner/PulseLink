@@ -14,17 +14,24 @@ class _CounterCubit extends Cubit<int> {
 
 void main() {
   group('AppBlocObserver', () {
-    test('notes a Bloc or Cubit state change', () async {
+    test("notes a Bloc or Cubit state change by its states' types, never "
+        'their values, which can be health data', () async {
       final tracker = RecordingTrackerService();
       final cubit = _CounterCubit();
       addTearDown(cubit.close);
 
       AppBlocObserver(tracker: tracker)
-          .onChange(cubit, const Change(currentState: 0, nextState: 1));
+          .onChange(cubit, const Change(currentState: 71, nextState: 72));
 
       final noted = tracker.infos.single;
       expect(noted.message, contains('_CounterCubit'));
-      expect(noted.message, contains('nextState: 1'));
+      // Past the timestamp the message starts with, which can contain any
+      // digits.
+      final afterTimestamp = noted.message.substring(
+        noted.message.indexOf(' ') + 1,
+      );
+      expect(afterTimestamp, '_CounterCubit: int to int');
+      expect(afterTimestamp, isNot(contains('72')));
       expect(noted.name, 'bloc');
       expect(tracker.errors, isEmpty);
     });

@@ -49,9 +49,21 @@ _Probe _probeResult() => _Probe.a;
 
 void noIgnoredResults() => _probeResult();
 
+List<int> noNestedCollectionFor(List<int> xs) => [
+  for (final x in xs)
+    if (x > 1) x,
+];
+
 void noDynamic(List<dynamic> values) {}
 
 const noHardcodedUiStrings = Text('Hello');
+
+class _Db {
+  void execute(String sql) {}
+}
+
+void avoidSqlStringBuilding(_Db db, int id) =>
+    db.execute('DELETE FROM t WHERE id = $id');
 EOF
 
 # The rules enabled under `plugins: pulselink_lints: diagnostics:`.

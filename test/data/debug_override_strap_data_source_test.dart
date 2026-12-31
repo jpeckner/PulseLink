@@ -34,7 +34,10 @@ _nonDetecting = ReadingOverride.nonDetectingStrap;
 void main() {
   test('DebugOverrideStrapDataSource passes on the battery level', () async {
     final inner = StubStrapDataSource();
-    final source = DebugOverrideStrapDataSource(inner);
+    final source = DebugOverrideStrapDataSource(
+      inner,
+      settings: DebugOverrideSettings(),
+    );
     final levels = <BatteryLevel?>[];
     source.batteryLevel.listen(levels.add);
     inner.reportBatteryLevel(BatteryLevel.tryFrom(60));
@@ -43,7 +46,10 @@ void main() {
   });
   test('DebugOverrideStrapDataSource passes on lost connections', () async {
     final inner = StubStrapDataSource();
-    final source = DebugOverrideStrapDataSource(inner);
+    final source = DebugOverrideStrapDataSource(
+      inner,
+      settings: DebugOverrideSettings(),
+    );
     final lost = <StrapConnectionFailure>[];
     source.connectionLost.listen(lost.add);
     inner.loseConnection(const StrapConnectionFailure.connectionLost());
@@ -155,18 +161,20 @@ void main() {
 
   group('DebugOverrideStrapDataSource', () {
     late StubStrapDataSource inner;
+    late DebugOverrideSettings settings;
     late DebugOverrideStrapDataSource source;
     late List<HeartRateSample> received;
 
     setUp(() {
       inner = StubStrapDataSource();
-      source = DebugOverrideStrapDataSource(inner);
+      settings = DebugOverrideSettings();
+      source = DebugOverrideStrapDataSource(inner, settings: settings);
       received = [];
       source.samples.listen(received.add);
     });
 
     test('with no override, passes every sample through untouched', () {
-      expect(source.readingOverride, isNull);
+      expect(settings.readingOverride, isNull);
       final samples = [
         _measured(SkinContact.detected),
         _measured(SkinContact.notSupported),
@@ -178,13 +186,13 @@ void main() {
 
     group('detecting strap', () {
       test('normal marks skin contact detected, keeping bpm and RR', () {
-        source.readingOverride = _detecting(DetectingStrapCondition.normal);
+        settings.readingOverride = _detecting(DetectingStrapCondition.normal);
         inner.emit(_measured(SkinContact.notSupported));
         expect(received, [_measured(SkinContact.detected)]);
       });
 
       test('normal passes unavailable samples through', () {
-        source.readingOverride = _detecting(DetectingStrapCondition.normal);
+        settings.readingOverride = _detecting(DetectingStrapCondition.normal);
         final samples = [
           _unavailable(HeartRateUnavailableReason.noSkinContact),
           _unavailable(HeartRateUnavailableReason.zeroBeatsPerMinute),
@@ -194,13 +202,13 @@ void main() {
       });
 
       test('stale drops every sample', () {
-        source.readingOverride = _detecting(DetectingStrapCondition.stale);
+        settings.readingOverride = _detecting(DetectingStrapCondition.stale);
         inner.emit(_measured(SkinContact.detected));
         expect(received, isEmpty);
       });
 
       test('no skin contact replaces samples, keeping timestamps', () {
-        source.readingOverride = _detecting(
+        settings.readingOverride = _detecting(
           DetectingStrapCondition.noSkinContact,
         );
         inner.emit(_measured(SkinContact.detected));
@@ -210,7 +218,7 @@ void main() {
       });
 
       test('zero bpm replaces samples, keeping timestamps', () {
-        source.readingOverride = _detecting(
+        settings.readingOverride = _detecting(
           DetectingStrapCondition.zeroBeatsPerMinute,
         );
         inner.emit(_measured(SkinContact.detected));
@@ -220,7 +228,7 @@ void main() {
       });
 
       test('implausible bpm replaces samples, keeping timestamps', () {
-        source.readingOverride = _detecting(
+        settings.readingOverride = _detecting(
           DetectingStrapCondition.implausibleBeatsPerMinute,
         );
         inner.emit(_measured(SkinContact.detected));
@@ -232,7 +240,7 @@ void main() {
 
     group('non-detecting strap', () {
       test('normal marks skin contact not supported, keeping bpm and RR', () {
-        source.readingOverride = _nonDetecting(
+        settings.readingOverride = _nonDetecting(
           NonDetectingStrapCondition.normal,
         );
         inner.emit(_measured(SkinContact.detected));
@@ -240,7 +248,7 @@ void main() {
       });
 
       test('normal turns a real no-skin-contact sample into zero bpm', () {
-        source.readingOverride = _nonDetecting(
+        settings.readingOverride = _nonDetecting(
           NonDetectingStrapCondition.normal,
         );
         inner
@@ -253,7 +261,7 @@ void main() {
       });
 
       test('stale drops every sample', () {
-        source.readingOverride = _nonDetecting(
+        settings.readingOverride = _nonDetecting(
           NonDetectingStrapCondition.stale,
         );
         inner.emit(_measured(SkinContact.notSupported));
@@ -261,7 +269,7 @@ void main() {
       });
 
       test('zero bpm replaces samples, keeping timestamps', () {
-        source.readingOverride = _nonDetecting(
+        settings.readingOverride = _nonDetecting(
           NonDetectingStrapCondition.zeroBeatsPerMinute,
         );
         inner.emit(_measured(SkinContact.notSupported));
@@ -271,7 +279,7 @@ void main() {
       });
 
       test('implausible bpm replaces samples, keeping timestamps', () {
-        source.readingOverride = _nonDetecting(
+        settings.readingOverride = _nonDetecting(
           NonDetectingStrapCondition.implausibleBeatsPerMinute,
         );
         inner.emit(_measured(SkinContact.notSupported));
@@ -281,7 +289,7 @@ void main() {
       });
 
       test('normal passes a real implausible-bpm sample through', () {
-        source.readingOverride = _nonDetecting(
+        settings.readingOverride = _nonDetecting(
           NonDetectingStrapCondition.normal,
         );
         inner.emit(
@@ -295,21 +303,21 @@ void main() {
 
     group('reportedDetection', () {
       test('is null until the strap says anything about it', () {
-        expect(source.reportedDetection, isNull);
+        expect(settings.reportedDetection, isNull);
         inner.emit(_unavailable(HeartRateUnavailableReason.zeroBeatsPerMinute));
-        expect(source.reportedDetection, isNull);
+        expect(settings.reportedDetection, isNull);
       });
 
       test('follows measured samples', () {
         inner.emit(_measured(SkinContact.notSupported));
-        expect(source.reportedDetection, SkinContactDetection.notSupported);
+        expect(settings.reportedDetection, SkinContactDetection.notSupported);
         inner.emit(_measured(SkinContact.detected));
-        expect(source.reportedDetection, SkinContactDetection.supported);
+        expect(settings.reportedDetection, SkinContactDetection.supported);
       });
 
       test('a no-skin-contact sample means detection is supported', () {
         inner.emit(_unavailable(HeartRateUnavailableReason.noSkinContact));
-        expect(source.reportedDetection, SkinContactDetection.supported);
+        expect(settings.reportedDetection, SkinContactDetection.supported);
       });
 
       test('zero or implausible bpm keeps the last known value', () {
@@ -319,21 +327,21 @@ void main() {
           ..emit(
             _unavailable(HeartRateUnavailableReason.implausibleBeatsPerMinute),
           );
-        expect(source.reportedDetection, SkinContactDetection.notSupported);
+        expect(settings.reportedDetection, SkinContactDetection.notSupported);
       });
 
       test('reflects the strap, not the override', () {
-        source.readingOverride = _detecting(DetectingStrapCondition.normal);
+        settings.readingOverride = _detecting(DetectingStrapCondition.normal);
         inner.emit(_measured(SkinContact.notSupported));
         expect(received, [_measured(SkinContact.detected)]);
-        expect(source.reportedDetection, SkinContactDetection.notSupported);
+        expect(settings.reportedDetection, SkinContactDetection.notSupported);
       });
     });
 
     test('a change of override applies to the next sample', () {
-      source.readingOverride = _detecting(DetectingStrapCondition.stale);
+      settings.readingOverride = _detecting(DetectingStrapCondition.stale);
       inner.emit(_measured(SkinContact.detected));
-      source.readingOverride = null;
+      settings.readingOverride = null;
       inner.emit(_measured(SkinContact.detected));
       expect(received, [_measured(SkinContact.detected)]);
     });
@@ -392,7 +400,7 @@ void main() {
       StrapDataSourceFailure.stopBeforeFuture,
     ]) {
       test(failure.description, () async {
-        final source = DebugOverrideStrapDataSource(
+        final source = DebugOverrideSettings().wrap(
           FailingStrapDataSource(failure),
         );
         await expectLater(source.stop, throwsA(same(strapDataSourceFailure)));
@@ -404,7 +412,7 @@ void main() {
           ? 'dispose() throws before returning a future'
           : 'dispose() fails';
       test(description, () async {
-        final source = DebugOverrideStrapDataSource(
+        final source = DebugOverrideSettings().wrap(
           _FailingDisposeSource(throwsBeforeFuture: throwsBeforeFuture),
         );
         await expectLater(
@@ -413,6 +421,30 @@ void main() {
         );
       });
     }
+  });
+
+  test('DebugOverrideSettings carries the override and what the strap '
+      'reported over to each source it wraps', () {
+    final settings = DebugOverrideSettings();
+    final first = StubStrapDataSource();
+    final firstReceived = <HeartRateSample>[];
+    settings.wrap(first).samples.listen(firstReceived.add);
+    first.emit(_measured(SkinContact.notSupported));
+    settings.readingOverride = _nonDetecting(
+      NonDetectingStrapCondition.zeroBeatsPerMinute,
+    );
+
+    final second = StubStrapDataSource();
+    final secondReceived = <HeartRateSample>[];
+    settings.wrap(second).samples.listen(secondReceived.add);
+    second.emit(_measured(SkinContact.detected));
+
+    expect(firstReceived, [_measured(SkinContact.notSupported)]);
+    expect(secondReceived, [
+      _unavailable(HeartRateUnavailableReason.zeroBeatsPerMinute),
+    ]);
+    // The second strap reported it can detect skin contact.
+    expect(settings.reportedDetection, SkinContactDetection.supported);
   });
 }
 

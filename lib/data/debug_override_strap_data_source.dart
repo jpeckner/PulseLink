@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for the full license text.
 
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:pulselink/data/debug/debug_disk_space_store.dart';
 import 'package:pulselink/data/strap_data_source.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
@@ -120,23 +121,37 @@ extension ReadingOverrideControls on ReadingOverride {
   };
 }
 
-/// Debug and profile builds only. Wraps any [StrapDataSource], real or fake,
-/// and rewrites its samples according to [readingOverride], so each strap
-/// condition can be shown on demand.
-class DebugOverrideStrapDataSource implements StrapDataSource {
-  new(this._inner);
-
-  final StrapDataSource _inner;
+/// Debug and profile builds only. What the debug override buttons set,
+/// shared by every source they wrap, so it carries over when the source is
+/// switched.
+class DebugOverrideSettings {
   SkinContactDetection? _reportedDetection;
 
   /// Applied to each sample as it arrives. Null passes samples through
   /// untouched.
   ReadingOverride? readingOverride;
 
+  /// What `DebugDiskSpaceStore` fakes.
+  DiskSpaceOverride diskSpace = DiskSpaceOverride.none;
+
   /// Whether the strap itself last indicated it can detect skin contact, or
   /// null if it hasn't said yet. Tracked from the incoming samples, before
   /// any override.
   SkinContactDetection? get reportedDetection => _reportedDetection;
+
+  /// [source], with its samples rewritten according to these settings.
+  StrapDataSource wrap(StrapDataSource source) =>
+      DebugOverrideStrapDataSource(source, settings: this);
+}
+
+/// Debug and profile builds only. Wraps any [StrapDataSource], real or fake,
+/// and rewrites its samples according to [DebugOverrideSettings], so each
+/// strap condition can be shown on demand.
+class DebugOverrideStrapDataSource implements StrapDataSource {
+  new(this._inner, {required this._settings});
+
+  final StrapDataSource _inner;
+  final DebugOverrideSettings _settings;
 
   @override
   Stream<HeartRateSample> get samples => _inner.samples.expand(_apply);
@@ -158,7 +173,7 @@ class DebugOverrideStrapDataSource implements StrapDataSource {
 
   Iterable<HeartRateSample> _apply(HeartRateSample sample) {
     _noteReportedDetection(sample);
-    return switch (readingOverride) {
+    return switch (_settings.readingOverride) {
       null => [sample],
       DetectingStrapOverride(:final condition) => switch (condition) {
         DetectingStrapCondition.normal => [_asDetectingStrap(sample)],
@@ -211,7 +226,7 @@ class DebugOverrideStrapDataSource implements StrapDataSource {
       ) =>
         null,
     };
-    _reportedDetection = detection ?? _reportedDetection;
+    _settings._reportedDetection = detection ?? _settings._reportedDetection;
   }
 
   static HeartRateSample _asDetectingStrap(HeartRateSample sample) =>
