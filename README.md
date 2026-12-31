@@ -13,7 +13,7 @@ named workout sessions is planned.
   &nbsp;&nbsp;
   <img src="docs/images/demo-android.gif" alt="PulseLink running on an Android phone" width="280">
 </p>
-<p align="center"><em>iPhone (left) and Android (right)</em></p>
+<p align="center"><em>iPhone (left) and Android (right). History shown with simulated readings.</em></p>
 <p align="center">
   <img src="docs/images/watch.png" alt="PulseLink on an Apple Watch, showing 80 bpm and when it was updated" width="220">
 </p>
