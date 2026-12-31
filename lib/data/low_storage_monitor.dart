@@ -99,12 +99,23 @@ class LowStorageMonitor {
         check();
       case ReadingStoreResult.done || ReadingStoreResult.failed:
         // A failure that isn't storage full says nothing about the space.
-        if (_lastChecked case final last?
-            when clock.now().difference(last) < checkEvery) {
-          return;
+        if (_isCheckDue()) {
+          check();
         }
-        check();
     }
+  }
+
+  /// Whether [checkEvery] has passed since the last check, or there hasn't
+  /// been one.
+  bool _isCheckDue() {
+    final last = _lastChecked;
+    if (last == null) {
+      return true;
+    }
+    // A clock set back counts as due, so checking can't stall until it
+    // catches up.
+    final now = clock.now();
+    return now.isBefore(last) || now.difference(last) >= checkEvery;
   }
 
   Future<void> _checkUntilCurrent() async {

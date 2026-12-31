@@ -117,6 +117,25 @@ void main() {
       });
     });
 
+    test('at the next save after the clock is set back', () async {
+      var now = DateTime.utc(2026, 12, 18, 9);
+      await withClock(Clock(() => now), () async {
+        monitor.start();
+        await pumpEventQueue();
+        expect(storage.calls, 1);
+
+        now = now.subtract(const Duration(minutes: 1));
+        saves.add(ReadingStoreResult.done);
+        await pumpEventQueue();
+        expect(storage.calls, 2);
+
+        // Then every 15 minutes again, by the clock as it is now.
+        saves.add(ReadingStoreResult.done);
+        await pumpEventQueue();
+        expect(storage.calls, 2);
+      });
+    });
+
     test('one at a time, checking again once if asked during one', () async {
       storage.gate = Completer<void>();
       monitor.check();
