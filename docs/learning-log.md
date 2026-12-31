@@ -883,7 +883,7 @@ team would also:
   manual test run;
 - record each release's verification as part of the release itself.
 
-## Milestone 9: Stored readings and history (2026-12-16 to 2026-12-28)
+## Milestone 9: Stored readings and history (2026-12-16 to 2026-12-31)
 
 Built: every reading from the strap is now stored on the phone, encrypted,
 for 30 days, and a History tab charts it by the hour, day or week, with

@@ -83,8 +83,8 @@ Each stop takes under a minute.
 
 Version 1.0.0 covers Milestones 1-6, plus Milestone 8's version label; see
 the [changelog](CHANGELOG.md) for what it does, what it needs and its known
-limitations. Milestone 8 is done too, and Milestone 9's stored readings and
-history are built, ahead of the next release. Milestones 11, 7 and 10 are
+limitations. Milestones 8 and 9 are done too, and Milestone 9's stored
+readings and history come in the next release. Milestones 11, 7 and 10 are
 still to come, in that order, built one at a time. See the
 [build plan](<BLE Heart-Rate Monitor Flutter + Apple Watch Build Plan.md>), the
 [learning log](docs/learning-log.md), the
@@ -101,7 +101,7 @@ need a real phone, strap or watch.
 - [x] 6. Hardening and Enhancements
 - [ ] 7. BLE Reliability (nice-to-have)
 - [x] 8. Polish and portfolio (nice-to-have)
-- [ ] 9. Stored readings and history (nice-to-have)
+- [x] 9. Stored readings and history (nice-to-have)
 - [ ] 10. CI builds (nice-to-have)
 - [ ] 11. Sessions (nice-to-have)
 
