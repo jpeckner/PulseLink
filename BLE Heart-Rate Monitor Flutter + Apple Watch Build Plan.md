@@ -150,7 +150,7 @@ Each milestone ends with something I can run on a device and a commit. Each one 
    - Done when: on an iPhone, I can walk out of range and back, toggle Bluetooth, background the app, and kill and reopen it, and it always recovers or explains itself; and on an Android phone, streaming carries on in the background.
 8. **Polish and portfolio** (nice-to-have). Done. Made the repo ready to walk through: the Swift reformatted to one checked style, with Bluetooth work moved onto `BleActor`, off the main thread (iOS 17 or later); portable guides to the project's conventions; a release process with `tool/release.py`, a changelog and skills, and the 1.0.0 release with a version label; demo GIFs and a watch screenshot in the README, with a 5-minute tour; the hazard table; the connect-and-stream diagram; and tests filled in, with the native Bluetooth decisions moved into pure, tested types and Swift coverage reported. The repo was already public. CI building the apps moved to Milestone 10.
    - Done when: I can walk through the repo in an interview in 5 minutes.
-9. **Stored readings and history** (nice-to-have). In progress. Every reading from a connected strap is stored in drift (SQLite), encrypted, as it arrives and kept for 30 days, and a History tab charts them. The app says when readings can't be saved, or the phone is nearly full. Navigation moves to `go_router`, following the navigation plan below. See the storage plan below. Sessions, first planned here, moved to Milestone 11.
+9. **Stored readings and history** (nice-to-have). Done. Every reading from a connected strap is stored in drift (SQLite), encrypted, as it arrives and kept for 30 days, and a History tab charts them. The app says when readings can't be saved, or the phone is nearly full. Navigation moves to `go_router`, following the navigation plan below. See the storage plan below. Sessions, first planned here, moved to Milestone 11.
    - Done when: 20 minutes of readings save and chart correctly, with any gap shown as a gap; readings stored before the app was killed show in the chart after a restart; and readings older than 30 days are deleted.
 10. **CI builds** (nice-to-have). CI builds the Android app on Ubuntu and the iOS app, with the watch app, on macOS (no code signing), and runs the Swift tests on macOS. Moved from Milestone 8. Until then, the pre-merge checks build both apps and run the Swift tests locally.
    - Done when: a push builds both apps and runs the Swift tests in CI, and a broken native build fails CI.
@@ -203,7 +203,8 @@ Feature branches, in order, each merged into `epic/Milestone9_StorageAndHistory`
 18. `feat/Milestone9_ChartData`: no change the user sees: the per-minute query for long ranges, and splitting the heart rate at its gaps, with each gap's reason.
 19. `feat/Milestone9_ChartCubit`: no change the user sees: `ReadingsChartCubit`, which reads an hour, a day or a week at a time, and adds what's new as it's stored.
 20. `feat/Milestone9_ReadingsChart`: the History tab's chart of every stored reading, drawn with `fl_chart`.
-21. `docs/Milestone9_Wrapup`: the hazard table's rows for stored readings (gaps that look like readings, recording failing silently, readings shown but not saved, the save queue lost on a crash, storage full), the learning log, the test plan and the README.
+21. `feat/Milestone9_DemoHistory`: debug and profile builds only: the Demo badge in the History tab while its chart includes demo readings.
+22. `docs/Milestone9_Wrapup`: the hazard table's rows for stored readings (gaps that look like readings, recording failing silently, readings shown but not saved, the save queue lost on a crash, storage full), the learning log, the test plan and the README.
 
 Sessions plan (Milestone 11):
 
