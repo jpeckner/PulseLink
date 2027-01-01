@@ -383,7 +383,7 @@
   },
   "gapTimes": "{from} – {to}",
   "@gapTimes": {
-    "description": "When a gap started and ended.",
+    "description": "When a gap started and ended, on the chart of an hour, if both were on the same day.",
     "placeholders": {
       "from": {"type": "DateTime", "format": "jms", "example": "9:41:07 AM"},
       "to": {"type": "DateTime", "format": "jms", "example": "9:43:22 AM"}
@@ -391,7 +391,7 @@
   },
   "gapTimesWithDate": "{from} – {to}",
   "@gapTimesWithDate": {
-    "description": "When a gap started and ended, on the chart of a day or a week.",
+    "description": "When a gap started and ended, on the chart of a day or a week, or on two different days.",
     "placeholders": {
       "from": {"type": "DateTime", "format": "MMMd+jm", "example": "Dec 22 11:41 PM"},
       "to": {"type": "DateTime", "format": "MMMd+jm", "example": "Dec 23 7:02 AM"}

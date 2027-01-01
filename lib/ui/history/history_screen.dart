@@ -311,7 +311,9 @@ class _GapList extends StatelessWidget {
                 HeartRateGapReason.unknown => l10n.gapUnknown,
               }),
               subtitle: Text(switch (range) {
-                ChartRange.hour => l10n.gapTimes(start, end),
+                ChartRange.hour when DateUtils.isSameDay(start, end) =>
+                  l10n.gapTimes(start, end),
+                ChartRange.hour ||
                 ChartRange.day ||
                 ChartRange.week => l10n.gapTimesWithDate(start, end),
               }),

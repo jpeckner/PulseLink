@@ -41,7 +41,12 @@ void main() {
       );
 
   final loaded = ReadingsChartContent.loaded(
-    HeartRateHistory.between(spans: const [], events: const []),
+    HeartRateHistory.between(
+      before: null,
+      after: null,
+      spans: const [],
+      events: const [],
+    ),
   );
 
   Future<void> pumpBadge(WidgetTester tester, ReadingsChartState state) =>

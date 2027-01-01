@@ -14,6 +14,12 @@ Every branch that changes what the app's user sees adds a line under
 
 ## [Unreleased]
 
+## [2.0.0] - 2027-01-01
+
+PulseLink now keeps your heart rate and charts it: Milestone 9 of the
+[build plan](<BLE Heart-Rate Monitor Flutter + Apple Watch Build Plan.md>).
+Build number 3.
+
 ### Added
 
 - **A History tab with a chart of your heart rate.** PulseLink keeps your
@@ -37,6 +43,30 @@ Every branch that changes what the app's user sees adds a line under
 - **Readings are encrypted on your phone,** with a key that never leaves
   it, and are left out of phone backups and transfers to a new phone. A
   new phone starts with no readings.
+
+### Requirements
+
+- iPhone with iOS 17.0 or later; Apple Watch with watchOS 10.0 or later.
+- Android phone with Android 12 (API 31) or later.
+- A Bluetooth chest strap that implements the standard Heart Rate Service.
+
+### Known limitations
+
+The first three are planned for later milestones, which are nice-to-haves.
+
+- **No automatic reconnect.** After the strap drops, tap Try again. Coming
+  in Milestone 7 (BLE Reliability).
+- **No streaming in the background.** Heart rate updates, and is saved, only
+  while the app is open, so History has a gap for any other time. Milestone 7
+  adds iOS's background Bluetooth mode and an Android foreground service.
+- **No sessions.** Recording and reviewing named workouts come in
+  Milestone 11.
+- **iPhone builds are Ad Hoc only,** so they install only on devices
+  registered in the distribution profiles. See "iOS Ad Hoc builds" in the
+  [README](README.md).
+- **The Android release APK is signed with the debug key,** so it's for
+  sideloading only: it can't go on Google Play, and an APK built on another
+  computer can't update it.
 
 ## [1.0.0] - 2026-12-08
 
@@ -95,5 +125,6 @@ These are planned for later milestones, which are nice-to-haves.
   sideloading only: it can't go on Google Play, and an APK built on another
   computer can't update it.
 
-[Unreleased]: https://github.com/jpeckner/PulseLink/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/jpeckner/PulseLink/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/jpeckner/PulseLink/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/jpeckner/PulseLink/releases/tag/v1.0.0

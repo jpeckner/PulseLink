@@ -33,7 +33,6 @@ class ReadingsChartCubit extends Cubit<ReadingsChartState> {
   /// What the chart shows, before it's split at the gaps, for adding what's
   /// new to.
   List<HeartRateSpan> _spans = const [];
-  List<ConnectionEvent> _events = const [];
 
   /// Numbers each load, so one that finishes after a later one started is
   /// dropped.
@@ -128,8 +127,8 @@ class ReadingsChartCubit extends Cubit<ReadingsChartState> {
     }
   }
 
-  /// Reads from [since], or everything the chart shows if that's null or
-  /// before the chart starts.
+  /// Reads the heart rate from [since], or all the chart shows if that's
+  /// null or before the chart starts.
   void _load({DateTime? since}) {
     final load = ++_lastLoad;
     _isLoading = true;
@@ -150,45 +149,47 @@ class ReadingsChartCubit extends Cubit<ReadingsChartState> {
     final from = since != null && since.isAfter(window.from)
         ? since
         : window.from;
-    final spans = await _readSpans(window.range, from, window.to);
-    final events = await _store.connectionEventsBetween(
-      from: from,
-      to: window.to,
-    );
+    final newSpans = _items(await _readSpans(window.range, from, window.to));
+    final before = _items(await _store.lastHeartRateBefore(window.from));
+    final after = _items(await _store.firstHeartRateFrom(window.to));
+    // What ended the readings in a gap that crosses an edge can be past it.
+    final events = before == null || after == null
+        ? null
+        : _items(
+            await _store.connectionEventsBetween(
+              from: before.firstOrNull ?? window.from,
+              to: after.firstOrNull ?? window.to,
+            ),
+          );
     if (isClosed || load != _lastLoad) {
       return;
     }
     _loadedAt = clock.now();
-    switch ((spans, events)) {
-      case (
-        ReadingStoreLoaded(items: final newSpans),
-        ReadingStoreLoaded(items: final newEvents),
-      ):
-        _spans = [
-          ..._spans.where((span) {
-            return span.firstAt.isBefore(from) &&
-                !span.lastAt.isBefore(window.from);
-          }),
-          ...newSpans,
-        ];
-        _events = [
-          ..._events.where((event) {
-            return event.occurredAt.isBefore(from) &&
-                !event.occurredAt.isBefore(window.from);
-          }),
-          ...newEvents,
-        ];
-        final history = HeartRateHistory.between(
-          spans: _spans,
-          events: _events,
-        );
-        emit(window.copyWith(content: .loaded(history)));
-      case (ReadingStoreQueryFailed(), ReadingStoreLoaded()) ||
-          (ReadingStoreQueryFailed(), ReadingStoreQueryFailed()) ||
-          (ReadingStoreLoaded(), ReadingStoreQueryFailed()):
-        emit(window.copyWith(content: const .failed()));
+    if (newSpans == null || before == null || after == null || events == null) {
+      emit(window.copyWith(content: const .failed()));
+      return;
     }
+    _spans = [
+      ..._spans.where((span) {
+        return span.firstAt.isBefore(from) &&
+            !span.lastAt.isBefore(window.from);
+      }),
+      ...newSpans,
+    ];
+    final history = HeartRateHistory.between(
+      before: before.firstOrNull,
+      spans: _spans,
+      after: after.firstOrNull,
+      events: events,
+    );
+    emit(window.copyWith(content: .loaded(history)));
   }
+
+  /// What [query] found, or null if it failed.
+  static List<T>? _items<T>(ReadingStoreQuery<T> query) => switch (query) {
+    ReadingStoreLoaded(:final items) => items,
+    ReadingStoreQueryFailed() => null,
+  };
 
   /// Every reading for an hour, up to 3,600; a longer range by the minute.
   Future<ReadingStoreQuery<HeartRateSpan>> _readSpans(

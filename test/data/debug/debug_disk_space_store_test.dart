@@ -89,6 +89,14 @@ void main() {
         ),
         ReadingStoreQuery<HeartRateSpan>.loaded([minute]),
       );
+      expect(
+        await store.firstHeartRateFrom(_at),
+        ReadingStoreQuery<DateTime>.loaded([_at]),
+      );
+      expect(
+        await store.lastHeartRateBefore(_at.add(const Duration(seconds: 1))),
+        ReadingStoreQuery<DateTime>.loaded([_at]),
+      );
       expect(await store.deleteBefore(_at), ReadingStoreResult.done);
       expect(inner.deletedBefore, [_at]);
     });

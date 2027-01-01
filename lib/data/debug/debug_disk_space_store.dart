@@ -77,6 +77,14 @@ class DebugDiskSpaceStore implements ReadingStore {
   }) => _inner.heartRateByMinute(from: from, to: to);
 
   @override
+  Future<ReadingStoreQuery<DateTime>> lastHeartRateBefore(DateTime time) =>
+      _inner.lastHeartRateBefore(time);
+
+  @override
+  Future<ReadingStoreQuery<DateTime>> firstHeartRateFrom(DateTime time) =>
+      _inner.firstHeartRateFrom(time);
+
+  @override
   Future<ReadingStoreQuery<ConnectionEvent>> connectionEventsBetween({
     required DateTime from,
     required DateTime to,

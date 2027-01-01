@@ -128,6 +128,43 @@ void main() {
     });
   });
 
+  group('the heart rates either side of a time', () {
+    Future<List<DateTime>> lastBefore(int seconds) async =>
+        _loaded(await store.lastHeartRateBefore(_at(seconds)));
+    Future<List<DateTime>> firstFrom(int seconds) async =>
+        _loaded(await store.firstHeartRateFrom(_at(seconds)));
+
+    test('are the nearest, whatever order they were stored in, and one at '
+        'that time comes after it', () async {
+      for (final seconds in [30, 10, 40, 20]) {
+        await addReading(_measured(seconds));
+      }
+
+      expect(await lastBefore(30), [_at(20)]);
+      expect(await firstFrom(30), [_at(30)]);
+      expect(await firstFrom(31), [_at(40)]);
+    });
+
+    test('leave out readings with no heart rate', () async {
+      await addReading(_measured(0));
+      await addReading(_unavailable(1));
+      await addReading(_unavailable(3));
+      await addReading(_measured(4));
+
+      expect(await lastBefore(2), [_at(0)]);
+      expect(await firstFrom(2), [_at(4)]);
+    });
+
+    test('are empty with no readings on that side', () async {
+      expect(await lastBefore(0), isEmpty);
+      expect(await firstFrom(0), isEmpty);
+
+      await addReading(_measured(0));
+      expect(await lastBefore(0), isEmpty);
+      expect(await firstFrom(1), isEmpty);
+    });
+  });
+
   group('heartRateByMinute', () {
     Future<List<HeartRateSpan>> minutes({int from = 0, int to = 3600}) async =>
         _loaded(await store.heartRateByMinute(from: _at(from), to: _at(to)));
@@ -559,6 +596,14 @@ void main() {
       expect(
         await store.connectionEventsBetween(from: _at(0), to: _at(1)),
         const ReadingStoreQuery<ConnectionEvent>.failed(),
+      );
+      expect(
+        await store.lastHeartRateBefore(_at(0)),
+        const ReadingStoreQuery<DateTime>.failed(),
+      );
+      expect(
+        await store.firstHeartRateFrom(_at(0)),
+        const ReadingStoreQuery<DateTime>.failed(),
       );
       expect(tracker.errors.single.message, "Couldn't read readings");
     });

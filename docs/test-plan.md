@@ -307,7 +307,7 @@ Android phone, with a debug build.
 
 ### Version label
 
-- [ ] **Version label:** "App Version: 1.0.0 (2)", or the version being
+- [ ] **Version label:** "App Version: 2.0.0 (3)", or the version being
   built, shows under the disclaimer on the phone's live screen. The watch
   app has no version label.
 
@@ -361,6 +361,9 @@ delete old readings, so launching it is enough to create the file.
 - [x] **Gaps:** take the strap out of range for a minute, then reconnect.
   The line breaks, with nothing drawn across it but shading, and **Gaps**
   lists **Connection lost** with the times.
+- [x] **Gap across an edge:** go back to an hour that starts or ends during a
+  gap. The shading reaches the edge of the chart, no further, and **Gaps**
+  lists the whole gap.
 - [x] **Ranges:** **Day** and **Week** show the same readings by the minute,
   with a band around the line. The arrows go back in time and forward again,
   stopping at now.

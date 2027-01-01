@@ -145,7 +145,7 @@ void main() {
       await act(cubit.show);
       final third = await storeNext();
 
-      // Only what's new was read, so the event came from before.
+      // Only what's new was read, but the gap is before that.
       expect(store.queries.last.from, second.firstAt);
       expect(runs(), [
         [first],
@@ -157,6 +157,66 @@ void main() {
           end: second.firstAt,
           reason: HeartRateGapReason.connectionLost,
         ),
+      ]);
+    });
+
+    chartTest('shows a gap that crosses an edge on both sides of it, with '
+        'why', () async {
+      final first = await storeNext();
+      final _ = await store.addConnectionEvent(
+        ConnectionEvent(occurredAt: now, kind: ConnectionEventKind.lost),
+      );
+      final second = await storeNext(after: const Duration(minutes: 20));
+      final gap = HeartRateGap(
+        start: first.lastAt,
+        end: second.firstAt,
+        reason: HeartRateGapReason.connectionLost,
+      );
+      // The hour now starts halfway through the gap.
+      now = now.add(const Duration(minutes: 50));
+      await act(cubit.show);
+      expect(runs(), [
+        [second],
+      ]);
+      expect(history().gaps, [gap]);
+
+      await act(cubit.showEarlier);
+      expect(runs(), [
+        [first],
+      ]);
+      expect(history().gaps, [gap]);
+    });
+
+    chartTest('keeps a gap while its start passes the left edge, until its '
+        'end does', () async {
+      final first = await storeNext();
+      final second = await storeNext(after: const Duration(minutes: 20));
+      await act(cubit.show);
+      HeartRateGap gapTo(HeartRateSpan next, {required HeartRateSpan from}) =>
+          HeartRateGap(
+            start: from.lastAt,
+            end: next.firstAt,
+            reason: HeartRateGapReason.unknown,
+          );
+
+      final third = await storeNext(after: const Duration(minutes: 50));
+      expect(runs(), [
+        [second],
+        [third],
+      ]);
+      expect(history().gaps, [
+        gapTo(second, from: first),
+        gapTo(third, from: second),
+      ]);
+
+      final fourth = await storeNext(after: const Duration(minutes: 15));
+      expect(runs(), [
+        [third],
+        [fourth],
+      ]);
+      expect(history().gaps, [
+        gapTo(third, from: second),
+        gapTo(fourth, from: third),
       ]);
     });
 
@@ -328,6 +388,20 @@ void main() {
       expect(cubit.state.content, const ReadingsChartContent.failed());
 
       store.failsEventQueries = false;
+      await act(cubit.tryAgain);
+      expect(runs(), [
+        [reading],
+      ]);
+    });
+
+    chartTest('says so when only the readings past the edges cannot be '
+        'read', () async {
+      final reading = await storeNext();
+      store.failsEdgeQueries = true;
+      await act(cubit.show);
+      expect(cubit.state.content, const ReadingsChartContent.failed());
+
+      store.failsEdgeQueries = false;
       await act(cubit.tryAgain);
       expect(runs(), [
         [reading],
