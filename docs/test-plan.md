@@ -307,7 +307,7 @@ Android phone, with a debug build.
 
 ### Version label
 
-- [ ] **Version label:** "App Version: 1.0.0 (2)", or the version being
+- [ ] **Version label:** "App Version: 2.0.0 (3)", or the version being
   built, shows under the disclaimer on the phone's live screen. The watch
   app has no version label.
 
