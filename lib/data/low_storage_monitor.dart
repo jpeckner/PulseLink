@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:pulselink/data/device_storage.dart';
+import 'package:pulselink/data/is_due.dart';
 import 'package:pulselink/data/reading_store.dart';
 
 const int _megabyte = 1000 * 1000;
@@ -99,11 +100,9 @@ class LowStorageMonitor {
         check();
       case ReadingStoreResult.done || ReadingStoreResult.failed:
         // A failure that isn't storage full says nothing about the space.
-        if (_lastChecked case final last?
-            when clock.now().difference(last) < checkEvery) {
-          return;
+        if (isDue(last: _lastChecked, every: checkEvery)) {
+          check();
         }
-        check();
     }
   }
 

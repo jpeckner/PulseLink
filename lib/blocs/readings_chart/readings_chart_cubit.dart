@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:bloc/bloc.dart';
 import 'package:clock/clock.dart';
 import 'package:pulselink/blocs/readings_chart/readings_chart_state.dart';
+import 'package:pulselink/data/is_due.dart';
 import 'package:pulselink/data/reading_retention.dart';
 import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/domain/heart_rate_history.dart';
@@ -97,7 +98,10 @@ class ReadingsChartCubit extends Cubit<ReadingsChartState> {
   void _onStored(ReadingStoreResult result) {
     switch (result) {
       case ReadingStoreResult.done:
-        if (_isShowing && state.isLatest && !_isLoading && _isRefreshDue()) {
+        if (_isShowing &&
+            state.isLatest &&
+            !_isLoading &&
+            isDue(last: _loadedAt, every: _refreshEvery)) {
           _refresh();
         }
       case ReadingStoreResult.storageFull || ReadingStoreResult.failed:
@@ -106,20 +110,10 @@ class ReadingsChartCubit extends Cubit<ReadingsChartState> {
     }
   }
 
-  /// Whether new readings would move the chart enough to see. Under a
-  /// 7,200th of its width is less than a pixel, so a week isn't redrawn
+  /// How long it takes new readings to move the chart enough to see. Under
+  /// a 7,200th of its width is less than a pixel, so a week isn't redrawn
   /// every second.
-  bool _isRefreshDue() {
-    final loadedAt = _loadedAt;
-    if (loadedAt == null) {
-      return true;
-    }
-    // A clock set back counts as due, so refreshing can't stall until it
-    // catches up.
-    final now = clock.now();
-    return now.isBefore(loadedAt) ||
-        now.difference(loadedAt) >= state.range.length ~/ 7200;
-  }
+  Duration get _refreshEvery => state.range.length ~/ 7200;
 
   /// Adds what's new to what the chart shows, or reads everything again if
   /// it couldn't be read before.

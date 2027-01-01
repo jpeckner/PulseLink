@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:pulselink/data/is_due.dart';
 import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/data/tracker_service.dart';
 
@@ -64,13 +65,7 @@ class ReadingRetention {
     }
     switch (result) {
       case ReadingStoreResult.done:
-        final lastDeleted = _lastDeleted;
-        // A clock set back counts as due, so deleting can't stall until it
-        // catches up.
-        final now = clock.now();
-        if (lastDeleted == null ||
-            now.isBefore(lastDeleted) ||
-            now.difference(lastDeleted) >= checkEvery) {
+        if (isDue(last: _lastDeleted, every: checkEvery)) {
           _deleteOld();
         }
       case ReadingStoreResult.storageFull || ReadingStoreResult.failed:
