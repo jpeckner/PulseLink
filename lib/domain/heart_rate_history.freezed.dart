@@ -570,7 +570,8 @@ as HeartRateGapReason,
 mixin _$HeartRateHistory {
 
 /// Stretches with no gap in them, oldest first. None is empty.
- List<List<HeartRateSpan>> get runs;/// The gaps between [runs], oldest first: one fewer than there are runs.
+ List<List<HeartRateSpan>> get runs;/// The gaps between [runs], and at either end of them, oldest first.
+/// Empty if [runs] is.
  List<HeartRateGap> get gaps;
 
 
@@ -617,9 +618,11 @@ class _HeartRateHistory implements HeartRateHistory {
   return EqualUnmodifiableListView(_runs);
 }
 
-/// The gaps between [runs], oldest first: one fewer than there are runs.
+/// The gaps between [runs], and at either end of them, oldest first.
+/// Empty if [runs] is.
  final  List<HeartRateGap> _gaps;
-/// The gaps between [runs], oldest first: one fewer than there are runs.
+/// The gaps between [runs], and at either end of them, oldest first.
+/// Empty if [runs] is.
 @override List<HeartRateGap> get gaps {
   if (_gaps is EqualUnmodifiableListView) return _gaps;
   // ignore: implicit_dynamic_type

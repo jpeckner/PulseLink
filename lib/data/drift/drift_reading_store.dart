@@ -391,6 +391,47 @@ class DriftReadingStore implements ReadingStore {
   });
 
   @override
+  Future<ReadingStoreQuery<DateTime>> lastHeartRateBefore(DateTime time) =>
+      _query(
+        'find the heart rate before a time',
+        () => _nearestHeartRate(
+          (row) =>
+              row.measuredAt.isSmallerThanValue(time.microsecondsSinceEpoch),
+          OrderingMode.desc,
+        ),
+      );
+
+  @override
+  Future<ReadingStoreQuery<DateTime>> firstHeartRateFrom(DateTime time) =>
+      _query(
+        'find the heart rate after a time',
+        () => _nearestHeartRate(
+          (row) =>
+              row.measuredAt.isBiggerOrEqualValue(time.microsecondsSinceEpoch),
+          OrderingMode.asc,
+        ),
+      );
+
+  /// When the first valid heart rate on [side], in [order] of time, was
+  /// measured.
+  Future<List<DateTime>> _nearestHeartRate(
+    Expression<bool> Function($ReadingsTable row) side,
+    OrderingMode order,
+  ) =>
+      (_database.select(_database.readings)
+            ..where(
+              (row) =>
+                  side(row) &
+                  row.beatsPerMinute.isBetweenValues(1, BeatsPerMinute.max),
+            )
+            ..orderBy([
+              (row) => OrderingTerm(expression: row.measuredAt, mode: order),
+            ])
+            ..limit(1))
+          .map((row) => _utc(row.measuredAt))
+          .get();
+
+  @override
   Future<ReadingStoreQuery<ConnectionEvent>> connectionEventsBetween({
     required DateTime from,
     required DateTime to,

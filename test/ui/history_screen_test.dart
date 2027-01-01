@@ -140,6 +140,57 @@ void main() {
       });
     });
 
+    testWidgets('shades a gap that crosses each edge only up to it, and '
+        'lists it', (tester) async {
+      await inClock(() async {
+        // Two hours ago to half an hour ago is the gap on the left; then, an
+        // hour back, it's the one on the right.
+        addReading(const Duration(minutes: 110), 60);
+        addReading(const Duration(minutes: 30), 120);
+        await pumpScreen(tester);
+        final listed = find.text(
+          english.gapTimes(
+            DateTime(2026, 12, 23, 8, 17),
+            DateTime(2026, 12, 23, 9, 37),
+          ),
+        );
+
+        final latest = chart(tester);
+        final left = latest.rangeAnnotations.verticalRangeAnnotations.single;
+        expect(left.x1, 0);
+        expect(left.x2, latest.lineBarsData.single.spots.single.x);
+        expect(listed, findsOneWidget);
+
+        await tester.tap(find.byTooltip(english.earlierTooltip));
+        await tester.pump();
+        await tester.pump();
+        final earlier = chart(tester);
+        final right = earlier.rangeAnnotations.verticalRangeAnnotations.single;
+        expect(right.x1, earlier.lineBarsData.single.spots.single.x);
+        expect(right.x2, earlier.maxX);
+        expect(listed, findsOneWidget);
+      });
+    });
+
+    testWidgets('gives the dates of a gap that started on another day, even '
+        'on an hour', (tester) async {
+      await inClock(() async {
+        addReading(const Duration(days: 2), 60);
+        addReading(const Duration(minutes: 30), 120);
+        await pumpScreen(tester);
+
+        expect(
+          find.text(
+            english.gapTimesWithDate(
+              DateTime(2026, 12, 21, 10, 7),
+              DateTime(2026, 12, 23, 9, 37),
+            ),
+          ),
+          findsOneWidget,
+        );
+      });
+    });
+
     testWidgets('marks every 15 minutes of an hour, in local time', (
       tester,
     ) async {

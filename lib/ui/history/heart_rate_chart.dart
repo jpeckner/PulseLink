@@ -151,8 +151,8 @@ class _HeartRateChartState extends State<HeartRateChart> {
           verticalRangeAnnotations: [
             for (final gap in history.gaps)
               VerticalRangeAnnotation(
-                x1: _x(gap.start),
-                x2: _x(gap.end),
+                x1: _xInside(gap.start),
+                x2: _xInside(gap.end),
                 color: colors.onSurface.withValues(alpha: 0.06),
               ),
           ],
@@ -258,6 +258,10 @@ class _HeartRateChartState extends State<HeartRateChart> {
       FlSpot((_x(span.firstAt) + _x(span.lastAt)) / 2, beatsPerMinute);
 
   double _x(DateTime time) => time.difference(from).inMilliseconds.toDouble();
+
+  /// As [_x], but no further than the chart's edges, which a gap can cross:
+  /// clipData doesn't clip shading.
+  double _xInside(DateTime time) => _x(time).clamp(0, _x(to)).toDouble();
 
   /// What's shown for a touched point, or null if it isn't one of the
   /// history's.

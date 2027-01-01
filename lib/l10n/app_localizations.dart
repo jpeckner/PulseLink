@@ -544,13 +544,13 @@ abstract class AppLocalizations {
   /// **'No heart rate'**
   String get gapUnknown;
 
-  /// When a gap started and ended.
+  /// When a gap started and ended, on the chart of an hour, if both were on the same day.
   ///
   /// In en, this message translates to:
   /// **'{from} – {to}'**
   String gapTimes(DateTime from, DateTime to);
 
-  /// When a gap started and ended, on the chart of a day or a week.
+  /// When a gap started and ended, on the chart of a day or a week, or on two different days.
   ///
   /// In en, this message translates to:
   /// **'{from} – {to}'**

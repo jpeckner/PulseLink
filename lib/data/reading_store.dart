@@ -113,6 +113,15 @@ abstract interface class ReadingStore {
     required DateTime to,
   });
 
+  /// When the last heart rate before [time] was measured, or nothing if none
+  /// was. With [firstHeartRateFrom], shows a gap that crosses the edge of a
+  /// range.
+  Future<ReadingStoreQuery<DateTime>> lastHeartRateBefore(DateTime time);
+
+  /// When the first heart rate at [time] or after was measured, or nothing
+  /// if none was.
+  Future<ReadingStoreQuery<DateTime>> firstHeartRateFrom(DateTime time);
+
   /// The connection events from [from] up to but not including [to], oldest
   /// first.
   Future<ReadingStoreQuery<ConnectionEvent>> connectionEventsBetween({
