@@ -271,6 +271,33 @@ Before committing changes to `lib/` that add async calls, cleanup code, catch
 blocks or data-layer implementations, run the `error-handling-review` project
 skill (`.claude/skills/error-handling-review/`) and resolve its findings.
 
+## Security
+
+Heart-rate readings are health data, and they stay on the phone, encrypted.
+[`docs/security.md`](docs/security.md) describes how, and what checks it;
+keep it current in the same change.
+
+- Readings never leave the phone, except the current snapshot sent to the
+  user's own watch. No networking code, analytics or third-party services
+  that see them. That's PulseLink's scope, not a rule for every health app:
+  a consumer one would usually back readings up to the cloud and download
+  them again, onto a new phone or once there's room. Doing that here would
+  be its own change to these rules, designed as section 11 of
+  `docs/security.md` describes.
+- The database stays encrypted (`EncryptedDatabase`), in its
+  backup-excluded folder (`pulseLinkDatabasePath`).
+- Keys and other secrets go only in `SecretStore` (the Keychain or Android
+  Keystore): never in a file, the database, a log or the repository. A type
+  that holds one prints it as `redacted`.
+- SQL is constant text, with values in bound variables. The
+  `avoid_sql_string_building` lint (`tool/pulselink_lints`) enforces this, in
+  tests too. Where a value truly can't be bound, such as a pragma, check it
+  can't change the statement and ignore the lint with a comment saying why.
+- No health data (a heart rate, RR intervals, skin contact) in a log
+  message or an error passed to a tracker: whatever reaches one could
+  reach a crash reporting service. No lint can tell what a value means, so
+  reviews check this.
+
 ## Release builds show real data only
 
 Release builds never show simulated or debug data: heart rate comes only from
@@ -279,8 +306,18 @@ as the demo source and the debug override (with its demo-data toggle), goes in
 debug-only files: named `debug_*.dart`, or in a `debug/` folder. Only
 `debugApp`, which `main()` uses when not in release mode, may reach it, so
 release builds don't contain it, and the pre-merge release-binary check
-proves that. On the watch, preview data stays inside `#if DEBUG` (see
-"SwiftUI previews").
+proves that. That includes the idea of demo data itself: `HeartRateSource`
+(strap or demo) and everything that holds or shows it, such as the demo
+badge, are debug-only, and release code has no demo case to switch on. It
+also includes writing demo data to storage: stored rows don't say where
+they came from, and demo marks go in tables of their own
+(`demo_readings`, `demo_connection_events`), which only debug-only code
+creates and writes to, so release databases don't have them. On the watch,
+preview data stays inside `#if DEBUG` (see "SwiftUI previews"). Swift code
+about demo data, such as the watch's demo label and its Pigeon API, goes
+inside `#if DEMO_DATA` ... `#endif`, a condition only the Debug and Profile
+configurations define, since profile builds run `debugApp` too; the
+pre-merge release-preview check looks for it in the release binaries.
 
 ## User-facing text
 
@@ -298,7 +335,23 @@ without touching the widgets.
   since release builds drop it. Where a literal truly isn't text for the
   user, ignore the lint with a comment saying why.
 
-The watch app's SwiftUI text isn't covered yet.
+The watch app's text goes in its string catalog,
+`ios/PulseLinkWatch/Localizable.xcstrings`, the same way. Read it through the
+symbols Xcode generates from the catalog, as `Text(.noStrapTitle)` or
+`.updatedAt(time: time)`, so a missing or misspelled string is a compile
+error here too.
+
+- Give every string a comment, for whoever translates it, and set it to be
+  managed manually (`"extractionState" : "manual"`): Xcode generates symbols
+  only for those. Where the phone shows the same text, use the same name as
+  in `app_en.arb`.
+- Use named placeholders (`%(time)@`, `%(beatsPerMinute)lld`) and plural
+  variations rather than building text in Swift.
+- SwiftLint's `no_hardcoded_watch_text` rule flags any string literal in
+  `ios/PulseLinkWatch/UI`, other than SF Symbol and preview names. For one
+  that isn't text to translate, use `Text(verbatim:)` with a comment saying
+  why. Demo-data text must do that: the catalog ships in release builds,
+  which never mention demo data.
 
 ## Changelog and releases
 

@@ -25,13 +25,13 @@ struct WatchHeartRateDisplay: Equatable {
     /// What's going on, under the number.
     let status: WatchStatus
 
-    /// Where the phone's heart rate comes from, or nil before the first
-    /// snapshot.
-    let source: HeartRateSource?
-
     /// True shows "iPhone not reachable" over the rest: the iPhone has been
     /// unreachable for at least `unreachableGrace`.
     let showsPhoneNotReachable: Bool
+
+    /// True shows "Not saving on iPhone" under the rest: the phone can't
+    /// save readings, though the heart rate still shows.
+    let showsNotSaving: Bool
 
     /// `phoneUnreachableSince` is when the iPhone stopped being reachable, or
     /// nil while it's reachable.
@@ -44,14 +44,20 @@ struct WatchHeartRateDisplay: Equatable {
             // A start ahead of `now`, if the clock was set back, counts as 0.
             max(now.timeIntervalSince($0), 0) >= Self.unreachableGrace
         } ?? false
+        switch snapshot?.saveStatus {
+        case .notSaving:
+            showsNotSaving = true
+
+        case .saving,
+             nil:
+            showsNotSaving = false
+        }
+
         guard let snapshot else {
             readout = .none
             status = .noSnapshotYet
-            source = nil
             return
         }
-
-        source = snapshot.source
 
         let reading = snapshot.latestReading
         let isStale = reading.map { Self.isStale(reading: $0, now: now) } ?? false

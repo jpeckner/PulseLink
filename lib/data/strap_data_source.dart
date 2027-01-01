@@ -34,9 +34,6 @@ sealed class StrapDataSourceStartResult with _$StrapDataSourceStartResult {
 /// mode (debug and profile builds only) and tests. Everything above the data
 /// layer depends only on this.
 abstract interface class StrapDataSource {
-  /// True when samples are simulated, so the UI can label them as such.
-  bool get isSimulated;
-
   /// Samples as they arrive. A broadcast stream; it stays open across
   /// [start]/[stop] cycles and closes on [dispose].
   ///

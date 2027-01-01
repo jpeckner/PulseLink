@@ -50,6 +50,22 @@ passes").
   skill's folder (unused-code finder, dependency check, release-binary
   checks, coverage of changed lines), each with a docstring saying what it
   does, its usage and its exit codes.
+- **Script it, so it runs the same way every time.** Put every step that
+  needs no judgment in one script, with tests, and keep the skill to the
+  judgment. In PulseLink that's `tool/pre_merge.py`. It runs the steps
+  below as phases and keeps each check's result (pass, fixed, fail, info,
+  skipped, review or stop) as a row in a state file. It also writes the
+  commits, so their messages always follow the format.
+
+  Claude then works through what's left:
+  - It settles `review` rows (an error-handling review, two rule files
+    that must agree) and records each judgment with a reason.
+  - It fixes what the run's own commits broke, and reruns only those
+    phases.
+  - It asks the user about each `stop`.
+
+  The report and the merge come from the state file. The merge refuses if
+  the branch changed since the report.
 
 ## Ground rules
 
@@ -127,6 +143,20 @@ Run the checks against the code that will actually be merged.
 - Find **orphaned generated files** whose source was deleted or renamed
   (most generators don't remove their old output) and delete them, since
   nothing can use them.
+- Regenerate the **store account checklists** and commit any that
+  changed:
+  - **Apple Developer:** the App IDs, capabilities and provisioning
+    profiles, from the Xcode project's bundle IDs and entitlements and the
+    export options.
+  - **Google Play Console:** the package names, how release is signed, the
+    declaration each permission needs, and whether the release build can
+    reach the network, which decides the Data safety answers, from
+    `build.gradle.kts` and the manifests.
+
+  Nothing in the build checks either account, so the report tells the user
+  what to change there. An entitlement or permission a tool doesn't know,
+  or an app with no profile or a shared ID, fails the check rather than
+  leaving a checklist wrong.
 
 ## 4. Unused code and dependencies
 
@@ -216,7 +246,8 @@ CI often doesn't build the apps, or builds them only on one platform.
     an import outside the debug-only branch.
   - **SwiftUI previews:** Swift keeps the names of `PreviewRegistry` and
     `PreviewProvider` in the binary even when stripped, so a mention means
-    preview code shipped.
+    preview code shipped. The same goes for Swift type names kept behind a
+    debug-only compilation condition, such as demo data's.
   - Make a missing binary an error, so a wrong path can't pass.
   - Note what defeats a check, such as obfuscation hiding type names.
 

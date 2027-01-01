@@ -120,11 +120,11 @@ return shown(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  hidden,TResult Function( ReadingOverride readingOverride)?  shown,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  hidden,TResult Function( ReadingOverride readingOverride,  DiskSpaceOverride diskSpace)?  shown,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case DebugOverrideHidden() when hidden != null:
 return hidden();case DebugOverrideShown() when shown != null:
-return shown(_that.readingOverride);case _:
+return shown(_that.readingOverride,_that.diskSpace);case _:
   return orElse();
 
 }
@@ -142,11 +142,11 @@ return shown(_that.readingOverride);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  hidden,required TResult Function( ReadingOverride readingOverride)  shown,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  hidden,required TResult Function( ReadingOverride readingOverride,  DiskSpaceOverride diskSpace)  shown,}) {final _that = this;
 switch (_that) {
 case DebugOverrideHidden():
 return hidden();case DebugOverrideShown():
-return shown(_that.readingOverride);}
+return shown(_that.readingOverride,_that.diskSpace);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -160,11 +160,11 @@ return shown(_that.readingOverride);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  hidden,TResult? Function( ReadingOverride readingOverride)?  shown,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  hidden,TResult? Function( ReadingOverride readingOverride,  DiskSpaceOverride diskSpace)?  shown,}) {final _that = this;
 switch (_that) {
 case DebugOverrideHidden() when hidden != null:
 return hidden();case DebugOverrideShown() when shown != null:
-return shown(_that.readingOverride);case _:
+return shown(_that.readingOverride,_that.diskSpace);case _:
   return null;
 
 }
@@ -208,10 +208,11 @@ String toString() {
 
 
 class DebugOverrideShown implements DebugOverrideState {
-  const DebugOverrideShown(this.readingOverride);
+  const DebugOverrideShown(this.readingOverride, {this.diskSpace = DiskSpaceOverride.none});
   
 
  final  ReadingOverride readingOverride;
+@JsonKey() final  DiskSpaceOverride diskSpace;
 
 /// Create a copy of DebugOverrideState
 /// with the given fields replaced by the non-null parameter values.
@@ -223,18 +224,18 @@ $DebugOverrideShownCopyWith<DebugOverrideShown> get copyWith => _$DebugOverrideS
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is DebugOverrideShown&&(identical(other.readingOverride, readingOverride) || other.readingOverride == readingOverride));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DebugOverrideShown&&(identical(other.readingOverride, readingOverride) || other.readingOverride == readingOverride)&&(identical(other.diskSpace, diskSpace) || other.diskSpace == diskSpace));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,readingOverride);
+    return Object.hash(runtimeType,readingOverride,diskSpace);
 }
 
 @override
 String toString() {
-    return 'DebugOverrideState.shown(readingOverride: $readingOverride)';
+    return 'DebugOverrideState.shown(readingOverride: $readingOverride, diskSpace: $diskSpace)';
 }
 
 
@@ -245,7 +246,7 @@ abstract mixin class $DebugOverrideShownCopyWith<$Res> implements $DebugOverride
   factory $DebugOverrideShownCopyWith(DebugOverrideShown value, $Res Function(DebugOverrideShown) _then) = _$DebugOverrideShownCopyWithImpl;
 @useResult
 $Res call({
- ReadingOverride readingOverride
+ ReadingOverride readingOverride, DiskSpaceOverride diskSpace
 });
 
 
@@ -262,10 +263,11 @@ class _$DebugOverrideShownCopyWithImpl<$Res>
 
 /// Create a copy of DebugOverrideState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? readingOverride = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? readingOverride = null,Object? diskSpace = null,}) {
   return _then(DebugOverrideShown(
 null == readingOverride ? _self.readingOverride : readingOverride // ignore: cast_nullable_to_non_nullable
-as ReadingOverride,
+as ReadingOverride,diskSpace: null == diskSpace ? _self.diskSpace : diskSpace // ignore: cast_nullable_to_non_nullable
+as DiskSpaceOverride,
   ));
 }
 

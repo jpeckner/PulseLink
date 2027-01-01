@@ -124,12 +124,6 @@ abstract class AppLocalizations {
   /// **'Find strap'**
   String get findStrapTooltip;
 
-  /// Badge in the app bar while the heart rate is simulated (demo mode).
-  ///
-  /// In en, this message translates to:
-  /// **'Demo'**
-  String get demoBadge;
-
   /// The strap's battery level next to its icon in the app bar.
   ///
   /// In en, this message translates to:
@@ -322,6 +316,48 @@ abstract class AppLocalizations {
   /// **'Open Settings'**
   String get openSettings;
 
+  /// Banner at the top of the live screen when heart-rate readings can't be saved because the phone has no space left. The heart rate still shows below it; the readings wait in memory until they can be saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone storage is full, so readings since {time} aren\'t saved yet. Please free up space; PulseLink will keep trying.'**
+  String storageFullBanner(DateTime time);
+
+  /// Banner at the top of the live screen when heart-rate readings can't be saved for a reason other than full storage. The heart rate still shows below it; the readings wait in memory until they can be saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings since {time} can\'t be saved right now. PulseLink will keep trying.'**
+  String storageFailedBanner(DateTime time);
+
+  /// Banner at the top of the live screen when the phone has under 500 MB free. Readings are still being saved; this warns before they can't be.
+  ///
+  /// In en, this message translates to:
+  /// **'Your phone is nearly out of storage. Free up space so PulseLink can keep saving readings.'**
+  String get storageNearlyFullBanner;
+
+  /// Second line of the storage banner, when the readings waiting to be saved are close to the most PulseLink keeps in memory (about 4 hours).
+  ///
+  /// In en, this message translates to:
+  /// **'If this goes on, the earliest unsaved readings will soon be lost.'**
+  String get unsavedLimitNear;
+
+  /// Second line of the storage banner, once PulseLink has had to drop the oldest readings waiting to be saved, to keep memory in bounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Some of the earliest unsaved readings couldn\'t be kept.'**
+  String get unsavedLimitReached;
+
+  /// Storage banner button that tries saving the waiting readings again now.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry now'**
+  String get retryNowButton;
+
+  /// Storage banner button that hides the banner. It comes back if the problem gets worse or goes on.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get dismissButton;
+
   /// Button that retries connecting after a problem.
   ///
   /// In en, this message translates to:
@@ -381,6 +417,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap your strap to connect to it.'**
   String get tapToConnect;
+
+  /// Tab bar label for the live heart rate.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get liveTab;
+
+  /// Tab bar label for stored readings.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get historyTab;
+
+  /// Title of the History tab's screen, in its app bar.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get historyTitle;
+
+  /// Button: the chart shows an hour at a time.
+  ///
+  /// In en, this message translates to:
+  /// **'Hour'**
+  String get hourRange;
+
+  /// Button: the chart shows a day at a time.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get dayRange;
+
+  /// Button: the chart shows a week at a time.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get weekRange;
+
+  /// Button that shows the hour, day or week before.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier'**
+  String get earlierTooltip;
+
+  /// Button that shows the hour, day or week after.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get laterTooltip;
+
+  /// The hour the chart shows.
+  ///
+  /// In en, this message translates to:
+  /// **'{date}, {from} – {to}'**
+  String hourShown(DateTime date, DateTime from, DateTime to);
+
+  /// The day the chart shows, which can start at any time.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to}'**
+  String dayShown(DateTime from, DateTime to);
+
+  /// The week the chart shows.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to}'**
+  String weekShown(DateTime from, DateTime to);
+
+  /// Screen reader label for the chart: the lowest and highest heart rates on it.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart-rate chart, from {lowest} to {highest} beats per minute'**
+  String chartLabel(int lowest, int highest);
+
+  /// Time under the chart of an hour, every 15 minutes. Short: there are four side by side.
+  ///
+  /// In en, this message translates to:
+  /// **'{time}'**
+  String chartHourTick(DateTime time);
+
+  /// Time under the chart of a day, every 6 hours. Short: there are four side by side.
+  ///
+  /// In en, this message translates to:
+  /// **'{time}'**
+  String chartDayTick(DateTime time);
+
+  /// Day under the chart of a week. Short: there are seven side by side.
+  ///
+  /// In en, this message translates to:
+  /// **'{day}'**
+  String chartWeekTick(DateTime day);
+
+  /// Shown while touching a reading on the chart of an hour.
+  ///
+  /// In en, this message translates to:
+  /// **'{beatsPerMinute} bpm\n{time}'**
+  String chartReading(int beatsPerMinute, DateTime time);
+
+  /// Shown while touching a minute on the chart of a day or a week: its average, lowest and highest heart rates.
+  ///
+  /// In en, this message translates to:
+  /// **'{average} bpm\n{lowest} to {highest}\n{time}'**
+  String chartMinute(int average, int lowest, int highest, DateTime time);
+
+  /// Heading of the list of times with no heart rate, under the chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Gaps'**
+  String get gapsTitle;
+
+  /// Why there's a gap in the readings: the strap dropped, or Bluetooth was turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection lost'**
+  String get gapConnectionLost;
+
+  /// Why there's a gap in the readings: the user switched to another strap.
+  ///
+  /// In en, this message translates to:
+  /// **'Strap changed'**
+  String get gapStopped;
+
+  /// Shown for a gap in the readings when nothing says why.
+  ///
+  /// In en, this message translates to:
+  /// **'No heart rate'**
+  String get gapUnknown;
+
+  /// When a gap started and ended, on the chart of an hour, if both were on the same day.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to}'**
+  String gapTimes(DateTime from, DateTime to);
+
+  /// When a gap started and ended, on the chart of a day or a week, or on two different days.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to}'**
+  String gapTimesWithDate(DateTime from, DateTime to);
+
+  /// Shown in place of the chart when nothing was saved in the time it covers.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved readings'**
+  String get noReadingsTitle;
+
+  /// Under the 'no saved readings' title.
+  ///
+  /// In en, this message translates to:
+  /// **'PulseLink saves your heart rate while a strap is connected, and keeps it for 30 days.'**
+  String get noReadingsDetail;
+
+  /// Shown in place of the chart when the phone's storage couldn't be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t read your saved readings'**
+  String get historyFailedTitle;
+
+  /// Under the 'can't read your saved readings' title, above a Try again button.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong reading them from this phone.'**
+  String get historyFailedDetail;
 }
 
 class _AppLocalizationsDelegate

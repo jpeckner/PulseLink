@@ -17,7 +17,11 @@ import 'dart:developer' as developer;
 /// to everything that reports errors, which takes it as a required argument.
 /// Nothing else creates one, except tests.
 class TrackerService {
-  const new();
+  /// Tests pass `log` in place of `dart:developer`'s, to check what's
+  /// logged.
+  const new({this._log = _logToDeveloper});
+
+  final DeveloperLog _log;
 
   /// Reports [error], described by [message], under [name] (such as `ble`):
   /// [fatal] for an error nothing caught, which may have left the app
@@ -42,7 +46,7 @@ class TrackerService {
     //   fatal: fatal,
     // );
 
-    developer.log(
+    _log(
       redactedMessage,
       name: name,
       // dart:developer's SEVERE level, so tools show it as an error.
@@ -62,14 +66,37 @@ class TrackerService {
     // as a breadcrumb sent with the next report
     // FirebaseCrashlytics.instance.log(redactedMessage);
 
-    developer.log(
+    _log(
       redactedMessage,
       name: name,
       // dart:developer's INFO level.
       level: 800,
     );
   }
+
+  static void _logToDeveloper(
+    String message, {
+    required String name,
+    required int level,
+    Object? error,
+    StackTrace? stackTrace,
+  }) => developer.log(
+    message,
+    name: name,
+    level: level,
+    error: error,
+    stackTrace: stackTrace,
+  );
 }
+
+/// The part of `dart:developer`'s `log` that [TrackerService] uses.
+typedef DeveloperLog = void Function(
+  String message, {
+  required String name,
+  required int level,
+  Object? error,
+  StackTrace? stackTrace,
+});
 
 /// Private to this file, so nothing else mistakes a placeholder for real
 /// redaction.

@@ -90,9 +90,6 @@ class PigeonWatchBridge implements WatchBridge {
     WatchHeartRateSnapshot snapshot,
   ) => pigeon.WatchHeartRateSnapshot(
     sentAtMillis: snapshot.sentAt.millisecondsSinceEpoch,
-    source: snapshot.isSimulated
-        ? pigeon.WatchHeartRateSource.demo
-        : pigeon.WatchHeartRateSource.strap,
     status: switch (snapshot.status) {
       WatchHeartRateNoStrap() => pigeon.WatchNoStrap(),
       WatchHeartRateWaiting() => pigeon.WatchWaiting(),
@@ -113,6 +110,10 @@ class PigeonWatchBridge implements WatchBridge {
           reason: _reasonFor(reason),
           measuredAtMillis: timestamp.millisecondsSinceEpoch,
         ),
+    },
+    saveStatus: switch (snapshot.saveStatus) {
+      ReadingsSaveStatus.saving => pigeon.WatchReadingsSaveStatus.saving,
+      ReadingsSaveStatus.notSaving => pigeon.WatchReadingsSaveStatus.notSaving,
     },
   );
 

@@ -20,3 +20,11 @@ for input in pigeons/*.dart; do
   dart run pigeon --input "$input"
 done
 find lib -name '*.pigeon.dart' -print0 | xargs -0 dart format > /dev/null
+
+# Debug and profile builds only (pigeons/demo_watch_api.dart): wrapped so a
+# release build, whose configuration doesn't define DEMO_DATA, compiles none
+# of it. Pigeon has no option for this.
+demo_swift=ios/Runner/Pigeon/DemoWatchApi.pigeon.swift
+{ echo '#if DEMO_DATA'; cat "$demo_swift"; echo '#endif'; } > "$demo_swift.tmp"
+mv "$demo_swift.tmp" "$demo_swift"
+

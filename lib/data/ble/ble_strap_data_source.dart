@@ -53,9 +53,6 @@ class BleStrapDataSource implements StrapDataSource {
   bool _isDisposed = false;
 
   @override
-  bool get isSimulated => false;
-
-  @override
   Stream<HeartRateSample> get samples => _samples.stream;
 
   /// Emits [StrapConnectionLost] when a connected strap drops.

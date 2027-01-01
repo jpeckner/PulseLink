@@ -6,42 +6,64 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pulselink/app/app.dart';
+import 'package:pulselink/app/router.dart';
 import 'package:pulselink/blocs/debug_override/debug_override_cubit.dart';
 import 'package:pulselink/blocs/live_heart_rate/live_heart_rate_cubit.dart';
+import 'package:pulselink/blocs/storage_warning/storage_warning_cubit.dart';
 import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/data/debug_override_strap_data_source.dart';
+import 'package:pulselink/data/switchable_strap_data_source.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/ui/debug/debug_override_buttons.dart';
 
 import '../helpers/beats_per_minute.dart';
 import '../helpers/english.dart';
+import '../helpers/recording_reading_store.dart';
 import '../helpers/stub_app_settings.dart';
+import '../helpers/stub_device_storage.dart';
+import '../helpers/stub_heart_rate_source.dart';
 import '../helpers/stub_strap_data_source.dart';
 import '../helpers/stub_strap_scanner.dart';
+
+/// A storage banner with nothing to say: nothing is stored, so nothing
+/// fails.
+StorageWarningCubit _noWarnings() => StorageWarningCubit(
+  recorder: recorderFor(RecordingReadingStore()),
+  lowStorage: roomyMonitor(),
+);
 
 void main() {
   group('PulseLinkApp', () {
     testWidgets('shows live samples from the cubit it is given', (
       tester,
     ) async {
-      final source = StubStrapDataSource(isSimulated: true);
-      final cubit = LiveHeartRateCubit(source: source);
-      final batteryCubit = StrapBatteryCubit(source: source);
+      final source = StubStrapDataSource();
+      final store = RecordingReadingStore();
+      final recording = SwitchableStrapDataSource(
+        source,
+        recorder: recorderFor(store),
+      );
+      final cubit = LiveHeartRateCubit(source: recording);
+      final batteryCubit = StrapBatteryCubit(source: recording);
       unawaited(cubit.start());
       await tester.pumpWidget(
         PulseLinkApp(
-          liveHeartRateCubit: cubit,
-          strapBatteryCubit: batteryCubit,
-          strapScanner: StubStrapScanner(),
-          appSettings: StubAppSettings(),
-          onStrapSelected: (_) {},
-          appVersion: null,
+          router: pulseLinkRouter(
+            liveHeartRateCubit: cubit,
+            strapBatteryCubit: batteryCubit,
+            storageWarningCubit: _noWarnings(),
+            strapScanner: StubStrapScanner(),
+            readingStore: RecordingReadingStore(),
+            appSettings: StubAppSettings(),
+            onStrapSelected: (_) {},
+            appVersion: null,
+          ),
         ),
       );
 
       expect(find.text('PulseLink'), findsOneWidget);
-      expect(find.text('Demo'), findsOneWidget);
       expect(find.text('--'), findsOneWidget);
       expect(find.text(english.disclaimer), findsOneWidget);
 
@@ -70,12 +92,16 @@ void main() {
       final scanner = StubStrapScanner();
       await tester.pumpWidget(
         PulseLinkApp(
-          liveHeartRateCubit: cubit,
-          strapBatteryCubit: batteryCubit,
-          strapScanner: scanner,
-          appSettings: StubAppSettings(),
-          onStrapSelected: (_) {},
-          appVersion: null,
+          router: pulseLinkRouter(
+            liveHeartRateCubit: cubit,
+            strapBatteryCubit: batteryCubit,
+            storageWarningCubit: _noWarnings(),
+            strapScanner: scanner,
+            readingStore: RecordingReadingStore(),
+            appSettings: StubAppSettings(),
+            onStrapSelected: (_) {},
+            appVersion: null,
+          ),
         ),
       );
       await tester.tap(find.byTooltip('Find strap'));
@@ -92,27 +118,45 @@ void main() {
 
     testWidgets('debug wiring: long-press reveals the override buttons, '
         'which rewrite samples, and hiding them restores them', (tester) async {
+      // As tall as a phone, so there's room for the buttons below the readout.
+      tester.view
+        ..physicalSize = const Size(402, 874)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       // Wired the way main() does in debug and profile builds.
-      final source = StubStrapDataSource(isSimulated: true);
-      final overrideSource = DebugOverrideStrapDataSource(source);
-      final overrideCubit = DebugOverrideCubit(source: overrideSource);
-      final cubit = LiveHeartRateCubit(source: overrideSource);
-      final batteryCubit = StrapBatteryCubit(source: overrideSource);
+      final source = StubStrapDataSource();
+      final overrides = DebugOverrideSettings();
+      final store = RecordingReadingStore();
+      final recording = SwitchableStrapDataSource(
+        source,
+        recorder: recorderFor(store),
+        wrap: overrides.wrap,
+      );
+      final overrideCubit = DebugOverrideCubit(
+        settings: overrides,
+        onDiskSpaceFreed: () {},
+      );
+      final cubit = LiveHeartRateCubit(source: recording);
+      final batteryCubit = StrapBatteryCubit(source: recording);
       unawaited(cubit.start());
       await tester.pumpWidget(
         PulseLinkApp(
-          liveHeartRateCubit: cubit,
-          strapBatteryCubit: batteryCubit,
-          strapScanner: StubStrapScanner(),
-          appSettings: StubAppSettings(),
-          onStrapSelected: (_) {},
-          appVersion: null,
-          debugControls: DebugOverrideButtons(
-            cubit: overrideCubit,
-            heartRate: cubit,
-            onToggleDemoData: () {},
+          router: pulseLinkRouter(
+            liveHeartRateCubit: cubit,
+            strapBatteryCubit: batteryCubit,
+            storageWarningCubit: _noWarnings(),
+            strapScanner: StubStrapScanner(),
+            readingStore: RecordingReadingStore(),
+            appSettings: StubAppSettings(),
+            onStrapSelected: (_) {},
+            appVersion: null,
+            debugControls: DebugOverrideButtons(
+              cubit: overrideCubit,
+              heartRateSource: StubHeartRateSource(),
+              onToggleDemoData: () {},
+            ),
+            onTitleLongPress: overrideCubit.toggleVisibility,
           ),
-          onTitleLongPress: overrideCubit.toggleVisibility,
         ),
       );
       HeartRateSample sample() => HeartRateSample.measured(
@@ -124,15 +168,15 @@ void main() {
       final readoutBefore = tester.getCenter(find.text('bpm'));
       await tester.longPress(find.text('PulseLink'));
       await tester.pump();
-      expect(find.text('Override: None'), findsOneWidget);
+      expect(find.text('Data override: None'), findsOneWidget);
       expect(find.text('Skin-contact detection: supported'), findsOneWidget);
       // Revealing the buttons doesn't move the readout.
       expect(tester.getCenter(find.text('bpm')), readoutBefore);
 
       // None -> No data (stale) -> No skin contact.
-      await tester.tap(find.text('Override: None'));
+      await tester.tap(find.text('Data override: None'));
       await tester.pump();
-      await tester.tap(find.text('Override: No data (stale)'));
+      await tester.tap(find.text('Data override: No data (stale)'));
       await tester.pump();
       source.emit(sample());
       // The new state can land after the next frame; settle to be sure.
@@ -145,7 +189,7 @@ void main() {
       // a skin-contact chip.
       await tester.tap(find.text('Skin-contact detection: supported'));
       await tester.pump();
-      expect(find.text('Override: None'), findsOneWidget);
+      expect(find.text('Data override: None'), findsOneWidget);
       source.emit(sample());
       await tester.pumpAndSettle();
       expect(find.text('72'), findsOneWidget);
@@ -155,7 +199,7 @@ void main() {
       // Hiding the buttons turns the override off.
       await tester.longPress(find.text('PulseLink'));
       await tester.pump();
-      expect(find.textContaining('Override:'), findsNothing);
+      expect(find.textContaining('Data override:'), findsNothing);
       source.emit(sample());
       // The new state can land after the next frame; settle to be sure.
       await tester.pumpAndSettle();

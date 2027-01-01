@@ -85,10 +85,6 @@ void main() {
     expect(closed, isTrue);
   });
   group('FakeStrapDataSource', () {
-    test('is simulated', () {
-      expect(FakeStrapDataSource().isSimulated, isTrue);
-    });
-
     test('emits nothing before start', () {
       _withFakeTime((async) {
         final source = FakeStrapDataSource();

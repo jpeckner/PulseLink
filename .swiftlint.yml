@@ -144,3 +144,24 @@ custom_rules:
       For a type that can't be listed (such as Int), disable this rule on
       that line with a comment saying why (CLAUDE.md, "No assertions").
     severity: error
+
+  no_hardcoded_watch_text:
+    name: No hard-coded watch text
+    included: 'ios/PulseLinkWatch/UI/.*\.swift'
+    # Any string literal in the watch app's UI, except where it isn't text
+    # for the user: an SF Symbol's name, a preview's name, or one marked
+    # `verbatim:`. Flagging every literal, not only a Text's, also catches
+    # one returned as a String or LocalizedStringResource and shown later.
+    regex: '(?<!systemImage: )(?<!verbatim: )(?<!#Preview\()"(?:[^"\\\n]|\\.)*"'
+    excluded_match_kinds:
+      - comment
+      - comment.mark
+      - comment.url
+      - doccomment
+      - doccomment.field
+    message: >-
+      Text the user sees goes in ios/PulseLinkWatch/Localizable.xcstrings,
+      read through its generated symbol, such as Text(.noStrapTitle). For a
+      literal that isn't text to translate, use `verbatim:` with a comment
+      saying why (CLAUDE.md, "User-facing text").
+    severity: error

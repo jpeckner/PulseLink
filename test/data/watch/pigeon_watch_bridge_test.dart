@@ -21,14 +21,14 @@ final _sentAt = DateTime.utc(2026, 11, 14, 9, 30, 10);
 final _measuredAt = DateTime.utc(2026, 11, 14, 9, 30, 9, 500);
 
 WatchHeartRateSnapshot _snapshot({
-  bool isSimulated = false,
   WatchHeartRateStatus status = const .receiving(),
   HeartRateSample? latestReading,
+  ReadingsSaveStatus saveStatus = ReadingsSaveStatus.saving,
 }) => WatchHeartRateSnapshot(
   sentAt: _sentAt,
-  isSimulated: isSimulated,
   status: status,
   latestReading: latestReading,
+  saveStatus: saveStatus,
 );
 
 /// The two calls, so each test can run against both.
@@ -50,8 +50,8 @@ void main() {
     registerFallbackValue(
       pigeon.WatchHeartRateSnapshot(
         sentAtMillis: 0,
-        source: pigeon.WatchHeartRateSource.demo,
         status: pigeon.WatchWaiting(),
+        saveStatus: pigeon.WatchReadingsSaveStatus.saving,
       ),
     );
   });
@@ -90,15 +90,24 @@ void main() {
           expect(sentFor(call).sentAtMillis, _sentAt.millisecondsSinceEpoch);
         });
 
-        test('sends demo mode and a strap as sources', () async {
-          expect(
-            await call.on(bridge, _snapshot(isSimulated: true)),
-            WatchDeliveryResult.sent,
-          );
-          expect(sentFor(call).source, pigeon.WatchHeartRateSource.demo);
+        test('sends whether the phone is saving', () async {
+          for (final (saveStatus, sent) in [
+            (ReadingsSaveStatus.saving, pigeon.WatchReadingsSaveStatus.saving),
+            (
+              ReadingsSaveStatus.notSaving,
+              pigeon.WatchReadingsSaveStatus.notSaving,
+            ),
+          ]) {
+            reset(api);
+            when(() => api.sendLiveSnapshot(any()))
+                .thenAnswer((_) async => pigeon.WatchDeliveryOutcome.sent);
+            when(() => api.updateApplicationContext(any()))
+                .thenAnswer((_) async => pigeon.WatchDeliveryOutcome.sent);
 
-          expect(await call.on(bridge, _snapshot()), WatchDeliveryResult.sent);
-          expect(sentFor(call).source, pigeon.WatchHeartRateSource.strap);
+            final _ = await call.on(bridge, _snapshot(saveStatus: saveStatus));
+
+            expect(sentFor(call).saveStatus, sent);
+          }
         });
 
         test('sends no strap, waiting and receiving', () async {
@@ -288,6 +297,26 @@ void main() {
 
           await expectLater(call.on(bridge, _snapshot()), throwsStateError);
         });
+      });
+    }
+  });
+
+  group('PigeonWatchBridge with the real platform channel', () {
+    setUpAll(TestWidgetsFlutterBinding.ensureInitialized);
+
+    for (final call in _Call.values) {
+      test('${call.name}: reports unsupported when there is no native '
+          'handler, as on Android', () async {
+        final tracker = RecordingTrackerService();
+        final bridge = PigeonWatchBridge(tracker: tracker);
+
+        expect(
+          await call.on(bridge, _snapshot()),
+          WatchDeliveryResult.unsupported,
+        );
+        final error = tracker.errors.single.error;
+        expect(error, isA<PlatformException>());
+        expect((error as PlatformException).code, 'channel-error');
       });
     }
   });

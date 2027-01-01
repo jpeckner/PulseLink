@@ -30,10 +30,6 @@
   "@findStrapTooltip": {
     "description": "Tooltip and screen-reader label for the app bar button that opens the strap picker."
   },
-  "demoBadge": "Demo",
-  "@demoBadge": {
-    "description": "Badge in the app bar while the heart rate is simulated (demo mode)."
-  },
   "batteryPercent": "{percent}%",
   "@batteryPercent": {
     "description": "The strap's battery level next to its icon in the app bar.",
@@ -188,6 +184,41 @@
   "@openSettings": {
     "description": "Button that opens this app's page in the phone's Settings."
   },
+  "storageFullBanner": "Phone storage is full, so readings since {time} aren't saved yet. Please free up space; PulseLink will keep trying.",
+  "@storageFullBanner": {
+    "description": "Banner at the top of the live screen when heart-rate readings can't be saved because the phone has no space left. The heart rate still shows below it; the readings wait in memory until they can be saved.",
+    "placeholders": {
+      "time": {"type": "DateTime", "format": "jm", "example": "9:41 AM"}
+    }
+  },
+  "storageFailedBanner": "Readings since {time} can't be saved right now. PulseLink will keep trying.",
+  "@storageFailedBanner": {
+    "description": "Banner at the top of the live screen when heart-rate readings can't be saved for a reason other than full storage. The heart rate still shows below it; the readings wait in memory until they can be saved.",
+    "placeholders": {
+      "time": {"type": "DateTime", "format": "jm", "example": "9:41 AM"}
+    }
+  },
+  "storageNearlyFullBanner": "Your phone is nearly out of storage. Free up space so PulseLink can keep saving readings.",
+  "@storageNearlyFullBanner": {
+    "description": "Banner at the top of the live screen when the phone has under 500 MB free. Readings are still being saved; this warns before they can't be."
+  },
+  "unsavedLimitNear": "If this goes on, the earliest unsaved readings will soon be lost.",
+  "@unsavedLimitNear": {
+    "description": "Second line of the storage banner, when the readings waiting to be saved are close to the most PulseLink keeps in memory (about 4 hours)."
+  },
+  "unsavedLimitReached": "Some of the earliest unsaved readings couldn't be kept.",
+  "@unsavedLimitReached": {
+    "description": "Second line of the storage banner, once PulseLink has had to drop the oldest readings waiting to be saved, to keep memory in bounds."
+  },
+  "retryNowButton": "Retry now",
+  "@retryNowButton": {
+    "description": "Storage banner button that tries saving the waiting readings again now."
+  },
+  "dismissButton": "Dismiss",
+  "@dismissButton": {
+    "description": "Storage banner button that hides the banner. It comes back if the problem gets worse or goes on."
+  },
+
   "tryAgain": "Try again",
   "@tryAgain": {
     "description": "Button that retries connecting after a problem."
@@ -228,5 +259,158 @@
   "tapToConnect": "Tap your strap to connect to it.",
   "@tapToConnect": {
     "description": "Instruction under the list of straps found."
+  },
+
+  "liveTab": "Live",
+  "@liveTab": {
+    "description": "Tab bar label for the live heart rate."
+  },
+  "historyTab": "History",
+  "@historyTab": {
+    "description": "Tab bar label for stored readings."
+  },
+  "historyTitle": "History",
+  "@historyTitle": {
+    "description": "Title of the History tab's screen, in its app bar."
+  },
+  "hourRange": "Hour",
+  "@hourRange": {
+    "description": "Button: the chart shows an hour at a time."
+  },
+  "dayRange": "Day",
+  "@dayRange": {
+    "description": "Button: the chart shows a day at a time."
+  },
+  "weekRange": "Week",
+  "@weekRange": {
+    "description": "Button: the chart shows a week at a time."
+  },
+  "earlierTooltip": "Earlier",
+  "@earlierTooltip": {
+    "description": "Button that shows the hour, day or week before."
+  },
+  "laterTooltip": "Later",
+  "@laterTooltip": {
+    "description": "Button that shows the hour, day or week after."
+  },
+  "hourShown": "{date}, {from} – {to}",
+  "@hourShown": {
+    "description": "The hour the chart shows.",
+    "placeholders": {
+      "date": {"type": "DateTime", "format": "MMMd", "example": "Dec 23"},
+      "from": {"type": "DateTime", "format": "jm", "example": "9:04 AM"},
+      "to": {"type": "DateTime", "format": "jm", "example": "10:04 AM"}
+    }
+  },
+  "dayShown": "{from} – {to}",
+  "@dayShown": {
+    "description": "The day the chart shows, which can start at any time.",
+    "placeholders": {
+      "from": {"type": "DateTime", "format": "MMMd+jm", "example": "Dec 22 10:04 AM"},
+      "to": {"type": "DateTime", "format": "MMMd+jm", "example": "Dec 23 10:04 AM"}
+    }
+  },
+  "weekShown": "{from} – {to}",
+  "@weekShown": {
+    "description": "The week the chart shows.",
+    "placeholders": {
+      "from": {"type": "DateTime", "format": "MMMd", "example": "Dec 16"},
+      "to": {"type": "DateTime", "format": "MMMd", "example": "Dec 23"}
+    }
+  },
+  "chartLabel": "Heart-rate chart, from {lowest} to {highest} beats per minute",
+  "@chartLabel": {
+    "description": "Screen reader label for the chart: the lowest and highest heart rates on it.",
+    "placeholders": {
+      "lowest": {"type": "int", "example": "58"},
+      "highest": {"type": "int", "example": "142"}
+    }
+  },
+  "chartHourTick": "{time}",
+  "@chartHourTick": {
+    "description": "Time under the chart of an hour, every 15 minutes. Short: there are four side by side.",
+    "placeholders": {
+      "time": {"type": "DateTime", "format": "jm", "example": "9:15 AM"}
+    }
+  },
+  "chartDayTick": "{time}",
+  "@chartDayTick": {
+    "description": "Time under the chart of a day, every 6 hours. Short: there are four side by side.",
+    "placeholders": {
+      "time": {"type": "DateTime", "format": "j", "example": "6 PM"}
+    }
+  },
+  "chartWeekTick": "{day}",
+  "@chartWeekTick": {
+    "description": "Day under the chart of a week. Short: there are seven side by side.",
+    "placeholders": {
+      "day": {"type": "DateTime", "format": "E", "example": "Tue"}
+    }
+  },
+  "chartReading": "{beatsPerMinute} bpm\n{time}",
+  "@chartReading": {
+    "description": "Shown while touching a reading on the chart of an hour.",
+    "placeholders": {
+      "beatsPerMinute": {"type": "int", "example": "72"},
+      "time": {"type": "DateTime", "format": "jms", "example": "9:41:07 AM"}
+    }
+  },
+  "chartMinute": "{average} bpm\n{lowest} to {highest}\n{time}",
+  "@chartMinute": {
+    "description": "Shown while touching a minute on the chart of a day or a week: its average, lowest and highest heart rates.",
+    "placeholders": {
+      "average": {"type": "int", "example": "72"},
+      "lowest": {"type": "int", "example": "66"},
+      "highest": {"type": "int", "example": "81"},
+      "time": {"type": "DateTime", "format": "MMMd+jm", "example": "Dec 23 9:41 AM"}
+    }
+  },
+  "gapsTitle": "Gaps",
+  "@gapsTitle": {
+    "description": "Heading of the list of times with no heart rate, under the chart."
+  },
+  "gapConnectionLost": "Connection lost",
+  "@gapConnectionLost": {
+    "description": "Why there's a gap in the readings: the strap dropped, or Bluetooth was turned off."
+  },
+  "gapStopped": "Strap changed",
+  "@gapStopped": {
+    "description": "Why there's a gap in the readings: the user switched to another strap."
+  },
+  "gapUnknown": "No heart rate",
+  "@gapUnknown": {
+    "description": "Shown for a gap in the readings when nothing says why."
+  },
+  "gapTimes": "{from} – {to}",
+  "@gapTimes": {
+    "description": "When a gap started and ended, on the chart of an hour, if both were on the same day.",
+    "placeholders": {
+      "from": {"type": "DateTime", "format": "jms", "example": "9:41:07 AM"},
+      "to": {"type": "DateTime", "format": "jms", "example": "9:43:22 AM"}
+    }
+  },
+  "gapTimesWithDate": "{from} – {to}",
+  "@gapTimesWithDate": {
+    "description": "When a gap started and ended, on the chart of a day or a week, or on two different days.",
+    "placeholders": {
+      "from": {"type": "DateTime", "format": "MMMd+jm", "example": "Dec 22 11:41 PM"},
+      "to": {"type": "DateTime", "format": "MMMd+jm", "example": "Dec 23 7:02 AM"}
+    }
+  },
+  "noReadingsTitle": "No saved readings",
+  "@noReadingsTitle": {
+    "description": "Shown in place of the chart when nothing was saved in the time it covers."
+  },
+  "noReadingsDetail": "PulseLink saves your heart rate while a strap is connected, and keeps it for 30 days.",
+  "@noReadingsDetail": {
+    "description": "Under the 'no saved readings' title."
+  },
+  "historyFailedTitle": "Can't read your saved readings",
+  "@historyFailedTitle": {
+    "description": "Shown in place of the chart when the phone's storage couldn't be read."
+  },
+  "historyFailedDetail": "Something went wrong reading them from this phone.",
+  "@historyFailedDetail": {
+    "description": "Under the 'can't read your saved readings' title, above a Try again button."
   }
 }

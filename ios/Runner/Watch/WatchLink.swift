@@ -53,3 +53,20 @@ extension WatchLink: WatchSessionApi {
         return await session.updateApplicationContext(snapshot: snapshot)
     }
 }
+
+// Debug and profile builds only, like DemoWatchApi.pigeon.swift.
+#if DEMO_DATA
+/// Dart's call to label the watch's heart rate as demo data or a strap's
+/// (`DemoWatchApi`, declared in pigeons/demo_watch_api.dart).
+extension WatchLink: DemoWatchApi {
+    func showHeartRateSource(source: DemoWatchHeartRateSource) throws {
+        let heartRateSource = HeartRateSource(pigeon: source)
+        let session = session
+        // Pigeon calls this on the main thread, so it runs straight away,
+        // before any later snapshot from Dart.
+        runOnMainThread(reportingTo: tracker) {
+            session.show(heartRateSource: heartRateSource)
+        }
+    }
+}
+#endif

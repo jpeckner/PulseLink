@@ -786,3 +786,186 @@ crash reporting go. A regulated team would also:
 - define what counts as personal information in a log, such as a strap's
   address, and test that redaction removes it;
 - keep the release-binary checks as a documented step of every release.
+
+## Milestone 8: Polish and portfolio (2026-11-29 to 2026-12-15)
+
+Built: no new features beyond a version label, but a repo that can be
+walked through in five minutes. The Swift was reformatted to one checked
+style, and Bluetooth work moved off the main thread. Releases got a
+process, a changelog and scripts, and 1.0.0 shipped on 2026-12-08. The
+README gained demo GIFs, a watch screenshot and a 5-minute tour, the docs
+a hazard table and a connect-and-stream diagram, and the native code's
+remaining Bluetooth decisions became pure, tested types. CI building the
+apps moved to Milestone 10. 431 Dart tests, 96 Swift tests (68 for the
+iPhone app, 28 for the watch), 48 Kotlin tests and 131 lint plugin tests.
+
+### Swift: style and threads
+
+- **One layout, checked on every build.** Four-space indents, one
+  parameter per line, one condition per line, blank lines between cases
+  and after closing braces, and an argument label on every parameter.
+  SwiftLint covers most of it; `tool/check_swift_layout.py` reads Swift
+  as tokens for the rest, such as aligned case values, which SwiftLint's
+  own indentation rule can't allow. The probe plants a violation of each.
+- **Bluetooth runs on a global actor whose executor is a serial queue.**
+  `BleActor` owns `BleActor.queue`, and the CoreBluetooth managers are
+  created on it, so their delegate calls arrive already isolated, and
+  Swift 6's checker can see it. Getting there meant raising the minimum to
+  iOS 17, for `DispatchSerialQueue`, which can serve as an actor's
+  executor.
+- **Flutter only takes calls on the main thread,** so every event to Dart
+  goes through `DartEvents`, which builds it from `Sendable` values and
+  hops to the main queue in order at the last moment. Swift already treats
+  a block on the main queue as main-actor isolated, so no
+  `assumeIsolated` is needed there.
+
+### Releases
+
+- **Git flow, written down and scripted.** `tool/release.py` does the
+  mechanical half: checks a cut can start, picks the next build number,
+  sets the version, moves the changelog's entries, merges and tags. Two
+  skills drive it. Deterministic scripts, not instructions, decide
+  anything that can be decided, so a release can't be cut differently
+  twice.
+- **Git silently mis-merges a changelog.** Two branches adding under
+  `[Unreleased]` merge "cleanly" into the wrong section, so the release
+  script merges the changelog itself, three-way, by section.
+- **"Develop contains main" can't mean every commit.** Develop never
+  gets main's own merge commits, so the check is that no non-merge commit
+  on main is missing from develop.
+- **The Flutter Gradle plugin copies the app's profile build type onto
+  each plugin's library,** which can't set `applicationIdSuffix`. The
+  first plugin with Android code broke every build until the profile ID
+  moved onto the variant.
+
+### Docs for a reader
+
+- **A hazard table makes the safety work checkable.** Each hazard names
+  its causes, the code that mitigates it and the test that proves it, and
+  says honestly what's left open. Checking each one against the code
+  corrected two claims in the first draft.
+- **Sequence diagrams need their sides.** Boxes grouping each
+  participant into the iPhone's Dart, its Swift, Apple's frameworks and
+  the watch show at a glance where every arrow crosses a boundary.
+- **A guided tour beats a feature list** for a five-minute walkthrough:
+  six stops, each linking the files to open.
+
+### Tests
+
+- **Coverage numbers need reading.** Dart's hand-written code is at
+  99.3%, and the remaining lines are either `||` pattern alternatives the
+  coverage tool always marks, or cases that can't be reached. Swift's is
+  about 50% per app, because the glue that calls CoreBluetooth,
+  WatchConnectivity and SwiftUI can't run in a unit test.
+  `tool/test_swift.sh` now prints it.
+- **Test the decisions, not the framework.** Rather than adding Robolectric
+  or a mocking library, each remaining decision in `LeConnection`,
+  `LeScan` and `StrapConnection` became a small pure type: what to do
+  after discovery, when notifications turn on, when a value arrives, when
+  Bluetooth's state changes, and when the strap disconnects. What's left
+  is thin glue, which the manual test plan covers.
+- **Switch on a closed type, even for UUIDs.** A `when` on a UUID quietly
+  treated "not the heart rate" as "the battery". A `StrapCharacteristic`
+  enum, with every case listed, makes a new characteristic a compile
+  error until it's handled, and splitting the notification step into
+  heart-rate and battery types gave each one job.
+
+Regulated-app notes: every mitigation in the hazard table points to the
+code and the test that prove it, which is how a risk file earns trust.
+Each release is cut and finished by script, with its build number,
+changelog and tag decided the same way every time, and the release builds
+checked for debug code. Moving decisions into pure types makes the logic
+that decides what the user sees verifiable without hardware. A regulated
+team would also:
+- rate each hazard's severity and likelihood, and agree the acceptable
+  level;
+- trace each hazard to requirements, and keep signed evidence of each
+  manual test run;
+- record each release's verification as part of the release itself.
+
+## Milestone 9: Stored readings and history (2026-12-16 to 2026-12-31)
+
+Built: every reading from the strap is now stored on the phone, encrypted,
+for 30 days, and a History tab charts it by the hour, day or week, with
+gaps shown as gaps. When readings can't be saved, a banner and the watch
+say so, and the app keeps trying. Navigation moved to `go_router`, and the
+watch's text into a string catalog. Sessions, first planned here, became
+Milestone 11, since storing and charting were a milestone of their own. 684
+Dart tests, 119 Swift tests, 48 Kotlin tests and 154 lint plugin tests.
+
+### Storing readings
+
+- **drift is closer to Room than to Core Data.** Tables are Dart classes,
+  queries are checked against them, and `build_runner` generates the row
+  types. It runs SQLite on a background isolate, as Room runs queries off
+  the main thread, but an isolate shares no memory, so an error comes back
+  wrapped, sometimes twice, and has to be unwrapped to see what happened.
+- **A full disk breaks more than the write.** SQLite ends the transaction
+  itself, so drift's rollback fails too. Deleting rows to make room needs
+  journal space of its own, which a full disk doesn't have. The store sets
+  aside 1 MB in advance, by filling the journal's file with zeros; growing
+  it through SQL left the database unusable on a full APFS disk.
+- **Live data never waits for storage.** The screen shows a reading as it
+  arrives, and `ReadingRecorder` stores it alongside. What can't be stored
+  waits in memory, up to 4 hours, with one save at a time and longer waits
+  after each failure.
+- **A sealed class made the retries readable.** The recorder began as
+  several timers and flags, whose combinations weren't all valid. As one
+  state (idle, saving, cooling down, waiting to retry or closed), each
+  holding only what it needs, those combinations can't be written, and it
+  can't be left with nothing set to try again. It's Swift's enum with
+  associated values.
+
+### Keeping them private
+
+- **The key is the hard part of encryption.** Turning on
+  SQLite3MultipleCiphers took one pragma. Most of the work was the key:
+  the Keychain can be locked until the phone's first unlock, and a restored
+  backup can bring a database without its key. "Can't read the key now" and
+  "the key is gone" must be different answers, because only the second may
+  delete the database.
+- **Errors can carry health data.** SQLite's exceptions list the values of
+  the statement that failed, heart rate included, so the store strips them
+  before anything is reported. Bloc's state changes are logged by type
+  only, for the same reason.
+- **A lint can close off SQL injection.** If every statement must be
+  constant text, no value can get into one. The rule applies in tests too.
+
+### History
+
+- **Let SQL do the summarizing.** A day can hold 86,400 readings, so longer
+  ranges ask SQLite for each minute's lowest, average and highest. Window
+  functions (`LAG`, then a running `SUM`) number the stretches between
+  gaps, so a minute with a gap in it becomes two.
+- **A gap has to be in the data model, not the drawing.** Chart libraries
+  join the points they're given. `HeartRateHistory` splits readings into
+  runs, and its only public constructor works out the gaps from those same
+  readings, so the two can't disagree.
+- **A tab that isn't showing is still alive.** `StatefulShellRoute` keeps
+  each tab's widgets, much as `UITabBarController` keeps its view
+  controllers, but there's no `viewWillDisappear`. `TickerMode` says
+  whether a tab shows, and the chart reads the database only while it does.
+- **Generated routes can't check dependencies.** `go_router_builder` types
+  a route's path and result, but its route classes would look up a screen's
+  dependencies at runtime. So they're used only for locations and pushes,
+  and the router passes dependencies through constructors.
+
+### Working in small branches
+
+- **Split before building, not after.** Branches of about 1,700 lines were
+  too big to review well. The epic ended up as more than 20, several with
+  no change the user sees, such as a query with nothing using it yet.
+- **Demo data in a real database needs its own marks.** They're in tables
+  only debug code creates, so a release database can't even describe demo
+  data, and the History tab's Demo badge reads them back.
+
+Regulated-app notes: the hazard table gained a section on losing stored
+readings, and says plainly what can still be lost: up to 4 hours of unsaved
+readings in a crash, and the oldest readings on a full phone. A silent gap
+in a record is worse than a visible one, so every failure to save, and
+every gap, is shown. A regulated team would also:
+- keep an audit trail of deleted readings, rather than a line in the log;
+- have the encryption and key handling reviewed independently;
+- validate the chart's per-minute figures against a reference data set;
+- agree with clinicians how long readings must be kept, and what may be
+  deleted to make room.

@@ -63,10 +63,6 @@ void main() {
       await events.close();
     });
 
-    test('is not simulated', () {
-      expect(source.isSimulated, isFalse);
-    });
-
     test('connects to its strap, then parses each measurement, stamped with '
         'the time it arrived', () async {
       when(() => api.connect(any())).thenAnswer((_) async => BleConnected());

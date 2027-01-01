@@ -15,9 +15,11 @@ import 'package:pulselink/blocs/strap_battery/strap_battery_cubit.dart';
 import 'package:pulselink/domain/app_version.dart';
 import 'package:pulselink/domain/battery_level.dart';
 import 'package:pulselink/domain/bluetooth_problem.dart';
+import 'package:pulselink/domain/debug/heart_rate_source.dart';
 import 'package:pulselink/domain/discovered_strap.dart';
 import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/strap_connection_failure.dart';
+import 'package:pulselink/ui/debug/demo_badge.dart';
 import 'package:pulselink/ui/live/live_heart_rate_screen.dart';
 import 'package:pulselink/ui/widgets/app_version_label.dart';
 
@@ -27,6 +29,7 @@ import '../helpers/discovered_strap.dart';
 import '../helpers/english.dart';
 import '../helpers/strap_connection_failures.dart';
 import '../helpers/stub_app_settings.dart';
+import '../helpers/stub_heart_rate_source.dart';
 
 class _MockLiveHeartRateCubit extends MockCubit<LiveHeartRateState>
     implements LiveHeartRateCubit;
@@ -41,7 +44,6 @@ LiveHeartRateState _reading({
   int beatsPerMinute = 72,
   SkinContact skinContact = SkinContact.detected,
   bool isStale = false,
-  bool isSimulated = false,
 }) => LiveHeartRateState.reading(
   sample: HeartRateSample.measured(
     beatsPerMinute: beatsPerMinuteOf(beatsPerMinute),
@@ -49,7 +51,6 @@ LiveHeartRateState _reading({
     skinContact: skinContact,
   ),
   isStale: isStale,
-  isSimulated: isSimulated,
 );
 
 LiveHeartRateState _unavailable(
@@ -58,11 +59,15 @@ LiveHeartRateState _unavailable(
 }) => LiveHeartRateState.reading(
   sample: HeartRateSample.unavailable(timestamp: _timestamp, reason: reason),
   isStale: isStale,
-  isSimulated: false,
 );
 
 /// For tests that never open the strap picker.
-Widget _noPicker(BuildContext context) => const SizedBox.shrink();
+Future<DiscoveredStrap?> _noPicker(BuildContext context) async => null;
+
+/// Opens [picker] as the strap picker.
+Future<DiscoveredStrap?> _open(BuildContext context, WidgetBuilder picker) =>
+    Navigator.of(context)
+        .push(MaterialPageRoute<DiscoveredStrap>(builder: picker));
 
 /// For tests that never pick a strap.
 void _noSelection(DiscoveredStrap strap) {}
@@ -84,6 +89,7 @@ void main() {
       WidgetTester tester,
       LiveHeartRateState state, {
       AppVersion? appVersion,
+      Widget? debugBadge,
     }) {
       when(() => cubit.state).thenReturn(state);
       // A new key gives a fresh BlocBuilder, which reads the new state. With
@@ -96,9 +102,10 @@ void main() {
             cubit: cubit,
             batteryCubit: battery,
             appSettings: settings,
-            buildStrapPicker: _noPicker,
+            openStrapPicker: _noPicker,
             onStrapSelected: _noSelection,
             appVersion: appVersion,
+            debugBadge: debugBadge,
           ),
         ),
       );
@@ -141,7 +148,7 @@ void main() {
       testWidgets('shows it whatever the connection state', (tester) async {
         for (final state in [
           const LiveHeartRateState.noStrap(),
-          const LiveHeartRateState.waiting(isSimulated: false),
+          const LiveHeartRateState.waiting(),
           _reading(),
         ]) {
           await pumpScreen(
@@ -175,7 +182,8 @@ void main() {
               cubit: cubit,
               batteryCubit: battery,
               appSettings: settings,
-              buildStrapPicker: (_) => const Text('strap picker'),
+              openStrapPicker: (context) =>
+                  _open(context, (_) => const Text('strap picker')),
               onStrapSelected: _noSelection,
               appVersion: null,
             ),
@@ -183,14 +191,11 @@ void main() {
         );
       }
 
-      testWidgets('asks for a strap, with no reading and no Demo badge', (
-        tester,
-      ) async {
+      testWidgets('asks for a strap, with no reading', (tester) async {
         await pumpNoStrap(tester);
         expect(find.text(english.noStrapTitle), findsOneWidget);
         expect(find.text(english.noStrapDetail), findsOneWidget);
         expect(find.text('--'), findsNothing);
-        expect(find.text(english.demoBadge), findsNothing);
       });
 
       testWidgets('its Find strap button opens the strap picker', (
@@ -207,10 +212,7 @@ void main() {
 
     group('waiting', () {
       testWidgets('shows no number and says it is waiting', (tester) async {
-        await pumpScreen(
-          tester,
-          const LiveHeartRateState.waiting(isSimulated: false),
-        );
+        await pumpScreen(tester, const LiveHeartRateState.waiting());
         expect(find.text('--'), findsOneWidget);
         expect(find.text('Waiting for heart-rate data…'), findsOneWidget);
         expect(find.bySemanticsLabel('No heart-rate reading'), findsOneWidget);
@@ -430,10 +432,7 @@ void main() {
         ) async {
           await pumpScreen(
             tester,
-            LiveHeartRateState.connectionFailed(
-              failure: failure,
-              isSimulated: false,
-            ),
+            LiveHeartRateState.connectionFailed(failure: failure),
           );
           expect(find.text(title), findsOneWidget);
           expect(find.text(detail), findsOneWidget);
@@ -452,7 +451,6 @@ void main() {
           tester,
           const LiveHeartRateState.connectionFailed(
             failure: .bluetooth(.permissionDenied),
-            isSimulated: false,
           ),
         );
         await tester.tap(find.text('Open Settings'));
@@ -466,7 +464,6 @@ void main() {
           tester,
           const LiveHeartRateState.connectionFailed(
             failure: StrapConnectionFailure.bluetooth(BluetoothProblem.off),
-            isSimulated: false,
           ),
         );
         await tester.tap(find.text('Try again'));
@@ -475,15 +472,15 @@ void main() {
     });
 
     testWidgets('Find strap opens the strap picker', (tester) async {
-      when(() => cubit.state)
-          .thenReturn(const LiveHeartRateState.waiting(isSimulated: false));
+      when(() => cubit.state).thenReturn(const LiveHeartRateState.waiting());
       await tester.pumpWidget(
         MaterialApp(
           home: LiveHeartRateScreen(
             cubit: cubit,
             batteryCubit: battery,
             appSettings: settings,
-            buildStrapPicker: (_) => const Text('strap picker'),
+            openStrapPicker: (context) =>
+                _open(context, (_) => const Text('strap picker')),
             onStrapSelected: _noSelection,
             appVersion: null,
           ),
@@ -535,7 +532,13 @@ void main() {
           ..devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         when(() => battery.state).thenReturn(BatteryLevel.tryFrom(100));
-        await pumpScreen(tester, _reading(isSimulated: true));
+        final demo = StubHeartRateSource(HeartRateSource.demo);
+        addTearDown(demo.close);
+        await pumpScreen(
+          tester,
+          _reading(),
+          debugBadge: DemoBadge(heartRateSource: demo),
+        );
         expect(tester.takeException(), isNull);
         expect(find.text('100%'), findsOneWidget);
         expect(find.text('Demo'), findsOneWidget);
@@ -551,8 +554,7 @@ void main() {
         required DiscoveredStrap? pickedStrap,
       }) {
         selected = [];
-        when(() => cubit.state)
-            .thenReturn(const LiveHeartRateState.waiting(isSimulated: true));
+        when(() => cubit.state).thenReturn(const LiveHeartRateState.waiting());
         return tester.pumpWidget(
           MaterialApp(
             home: LiveHeartRateScreen(
@@ -560,9 +562,12 @@ void main() {
               batteryCubit: battery,
               appSettings: settings,
               // A stand-in picker that closes with pickedStrap.
-              buildStrapPicker: (context) => TextButton(
-                onPressed: () => Navigator.of(context).pop(pickedStrap),
-                child: const Text('close picker'),
+              openStrapPicker: (context) => _open(
+                context,
+                (context) => TextButton(
+                  onPressed: () => Navigator.of(context).pop(pickedStrap),
+                  child: const Text('close picker'),
+                ),
               ),
               onStrapSelected: selected.add,
               appVersion: null,
@@ -592,21 +597,25 @@ void main() {
       });
     });
 
-    group('demo badge', () {
-      testWidgets('shows for simulated data', (tester) async {
-        await pumpScreen(tester, _reading(isSimulated: true));
-        expect(find.text('Demo'), findsOneWidget);
-      });
-
-      testWidgets('shows while waiting for simulated data', (tester) async {
+    group('debug badge', () {
+      testWidgets('shows in the app bar when given one', (tester) async {
         await pumpScreen(
           tester,
-          const LiveHeartRateState.waiting(isSimulated: true),
+          _reading(),
+          debugBadge: const Text('debug badge'),
         );
-        expect(find.text('Demo'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('debug badge'),
+          ),
+          findsOneWidget,
+        );
       });
 
-      testWidgets('is hidden for real data', (tester) async {
+      testWidgets('shows nothing extra without one, as in release builds', (
+        tester,
+      ) async {
         await pumpScreen(tester, _reading());
         expect(find.text('Demo'), findsNothing);
       });
@@ -618,7 +627,7 @@ void main() {
       whenListen(
         cubit,
         states.stream,
-        initialState: const LiveHeartRateState.waiting(isSimulated: false),
+        initialState: const LiveHeartRateState.waiting(),
       );
       await tester.pumpWidget(
         MaterialApp(
@@ -626,7 +635,7 @@ void main() {
             cubit: cubit,
             batteryCubit: battery,
             appSettings: settings,
-            buildStrapPicker: _noPicker,
+            openStrapPicker: _noPicker,
             onStrapSelected: _noSelection,
             appVersion: null,
           ),
@@ -656,19 +665,16 @@ void main() {
       addTearDown(tester.view.reset);
 
       for (final state in [
-        const LiveHeartRateState.waiting(isSimulated: true),
-        _reading(isSimulated: true),
-        _reading(isStale: true, isSimulated: true),
+        const LiveHeartRateState.waiting(),
+        _reading(),
+        _reading(isStale: true),
         _reading(skinContact: SkinContact.notSupported),
         _unavailable(HeartRateUnavailableReason.noSkinContact),
         _unavailable(HeartRateUnavailableReason.zeroBeatsPerMinute),
         _unavailable(HeartRateUnavailableReason.implausibleBeatsPerMinute),
         _unavailable(HeartRateUnavailableReason.noSkinContact, isStale: true),
         for (final failure in allStrapConnectionFailures)
-          LiveHeartRateState.connectionFailed(
-            failure: failure,
-            isSimulated: false,
-          ),
+          LiveHeartRateState.connectionFailed(failure: failure),
       ]) {
         await pumpScreen(tester, state);
         expect(tester.takeException(), isNull, reason: '$state');
@@ -686,7 +692,7 @@ void main() {
               cubit: cubit,
               batteryCubit: battery,
               appSettings: settings,
-              buildStrapPicker: _noPicker,
+              openStrapPicker: _noPicker,
               onStrapSelected: _noSelection,
               appVersion: null,
               debugControls: const Text('debug controls'),
@@ -698,7 +704,8 @@ void main() {
         expect(controls.dy, lessThan(disclaimer.dy));
       });
 
-      testWidgets('debug controls never move the readout', (tester) async {
+      testWidgets('debug controls leave the readout where it is when there is '
+          'room', (tester) async {
         when(() => cubit.state).thenReturn(_reading());
         Future<Offset> readoutCenter(Widget? debugControls) async {
           await tester.pumpWidget(
@@ -707,7 +714,7 @@ void main() {
                 cubit: cubit,
                 batteryCubit: battery,
                 appSettings: settings,
-                buildStrapPicker: _noPicker,
+                openStrapPicker: _noPicker,
                 onStrapSelected: _noSelection,
                 appVersion: null,
                 debugControls: debugControls,
@@ -728,6 +735,79 @@ void main() {
         expect(shown, release);
       });
 
+      for (final (name, size, bannerHeight) in [
+        ('a phone', const Size(402, 874), 0.0),
+        ('a phone with the storage banner', const Size(402, 874), 200.0),
+        ('a small phone', const Size(375, 667), 0.0),
+        ('a 320 px wide screen', const Size(320, 640), 0.0),
+      ]) {
+        testWidgets('debug controls never overlap the content on $name', (
+          tester,
+        ) async {
+          tester.view
+            ..physicalSize = size
+            ..devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          const controls = Key('controls');
+
+          for (final state in [
+            const LiveHeartRateState.noStrap(),
+            const LiveHeartRateState.waiting(),
+            _reading(),
+            _reading(isStale: true),
+            for (final failure in allStrapConnectionFailures)
+              LiveHeartRateState.connectionFailed(failure: failure),
+          ]) {
+            when(() => cubit.state).thenReturn(state);
+            await tester.pumpWidget(
+              MaterialApp(
+                home: LiveHeartRateScreen(
+                  key: UniqueKey(),
+                  cubit: cubit,
+                  batteryCubit: battery,
+                  appSettings: settings,
+                  openStrapPicker: _noPicker,
+                  onStrapSelected: _noSelection,
+                  appVersion: appVersionOf('1.0.0', '2'),
+                  storageWarning: SizedBox(height: bannerHeight),
+                  // About the size of the four debug buttons.
+                  debugControls: const SizedBox(
+                    key: controls,
+                    width: 300,
+                    height: 228,
+                  ),
+                ),
+              ),
+            );
+            expect(tester.takeException(), isNull, reason: '$state');
+            final layout = find.ancestor(
+              of: find.byKey(controls),
+              matching: find.byType(CustomMultiChildLayout),
+            );
+            final area = tester.getRect(layout.first);
+            final main = tester.getRect(
+              find
+                  .descendant(of: layout.first, matching: find.byType(Column))
+                  .first,
+            );
+            // As drawn, including any shrinking.
+            final shown = tester.getRect(find.byKey(controls));
+            expect(main.top, greaterThanOrEqualTo(area.top), reason: '$state');
+            expect(
+              shown.top,
+              greaterThanOrEqualTo(main.bottom),
+              reason: '$state',
+            );
+            expect(
+              shown.bottom,
+              lessThanOrEqualTo(area.bottom + 0.01),
+              reason: '$state',
+            );
+            expect(shown.height, greaterThan(0), reason: '$state');
+          }
+        });
+      }
+
       testWidgets('long-pressing the title calls onTitleLongPress', (
         tester,
       ) async {
@@ -739,7 +819,7 @@ void main() {
               cubit: cubit,
               batteryCubit: battery,
               appSettings: settings,
-              buildStrapPicker: _noPicker,
+              openStrapPicker: _noPicker,
               onStrapSelected: _noSelection,
               appVersion: null,
               onTitleLongPress: () => longPresses++,

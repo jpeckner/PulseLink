@@ -1,7 +1,7 @@
 name: pulselink
 description: "BLE heart-rate monitor with Apple Watch companion. For learning and fitness use only. Not a medical device."
 publish_to: 'none'
-version: 1.0.0+2
+version: 2.0.0+3
 
 environment:
   sdk: ^3.14.0
@@ -15,6 +15,9 @@ environment:
 dependencies:
   bloc: ^9.2.1
   clock: ^1.1.3
+  drift: ^2.36.0
+  drift_flutter: ^0.3.1
+  fl_chart: ^1.3.2
   flutter:
     sdk: flutter
   flutter_bloc: ^9.1.1
@@ -22,19 +25,25 @@ dependencies:
   # translations of its widgets' text.
   flutter_localizations:
     sdk: flutter
+  flutter_secure_storage: ^11.2.0
   freezed_annotation: ^3.1.0
+  go_router: ^18.2.1
   intl: ^0.20.3
   material_ui: ^1.11.0
   meta: ^1.19.0
   package_info_plus: ^10.2.2
+  path_provider: ^2.1.6
+  sqlite3: ^3.9.3
 
 dev_dependencies:
   bloc_test: ^10.0.0
   build_runner: ^2.17.1
+  drift_dev: ^2.36.0
   fake_async: ^1.3.3
   flutter_test:
     sdk: flutter
   freezed: ^4.0.3
+  go_router_builder: ^4.5.5
   mocktail: ^1.0.5
   pigeon: ^30.0.2
   very_good_analysis: ^11.0.0
@@ -46,3 +55,12 @@ flutter:
     # iOS native dependencies come from Swift Package Manager only; this
     # project never uses CocoaPods (CI fails if an ios/Podfile appears).
     enable-swift-package-manager: true
+
+# The database is encrypted (docs/security.md): package:sqlite3 bundles
+# SQLite3MultipleCiphers in place of plain SQLite. PulseLinkDatabase checks
+# at open that this build is the one loaded, so a fallback to an
+# unencrypted SQLite can't go unnoticed.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc

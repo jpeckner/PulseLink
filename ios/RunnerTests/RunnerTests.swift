@@ -96,3 +96,121 @@ struct StrapNameTests {
         #expect(CentralScan.strapName(advertised: nil, cached: nil) == nil)
     }
 }
+
+struct BluetoothStateStepTests {
+    @Test(arguments: [
+        (ConnectAction.connect, false, BluetoothStateStep.startConnecting),
+        (.connect, true, .nothing),
+        (.fail(.poweredOff), false, .fail(.poweredOff)),
+        (.fail(.unauthorized), true, .fail(.unauthorized)),
+        (.wait, false, .nothing),
+        (.wait, true, .nothing),
+        (.reset, false, .forgetStrap),
+        (.reset, true, .forgetStrap),
+    ])
+    func whileConnectingTheActionDecides(
+        action: ConnectAction,
+        hasStrap: Bool,
+        step: BluetoothStateStep
+    ) {
+        #expect(BluetoothStateStep(action: action, isConnecting: true, hasStrap: hasStrap) == step)
+    }
+
+    // iOS calls no disconnect callback when Bluetooth goes off or restarts,
+    // so the drop is reported here.
+    @Test(arguments: [
+        (ConnectAction.connect, BluetoothStateStep.nothing),
+        (.wait, .nothing),
+        (.fail(.poweredOff), .reportDrop),
+        (.reset, .reportDrop),
+    ])
+    func onceConnectedLosingBluetoothReportsADrop(
+        action: ConnectAction,
+        step: BluetoothStateStep
+    ) {
+        #expect(BluetoothStateStep(action: action, isConnecting: false, hasStrap: true) == step)
+    }
+
+    @Test(arguments: [ConnectAction.connect, .wait, .fail(.poweredOff), .reset])
+    func withNoStrapAndNoAttemptThereIsNothingToDo(action: ConnectAction) {
+        #expect(BluetoothStateStep(action: action, isConnecting: false, hasStrap: false) == .nothing)
+    }
+}
+
+struct DisconnectStepTests {
+    @Test(arguments: [false, true])
+    func anotherStrapDisconnectingIsIgnored(isConnecting: Bool) {
+        #expect(DisconnectStep(isCurrentStrap: false, isConnecting: isConnecting) == .ignore)
+    }
+
+    @Test func droppingWhileConnectingFailsTheAttempt() {
+        #expect(DisconnectStep(isCurrentStrap: true, isConnecting: true) == .failConnecting)
+    }
+
+    @Test func droppingAfterConnectingIsReported() {
+        #expect(DisconnectStep(isCurrentStrap: true, isConnecting: false) == .reportDrop)
+    }
+}
+
+struct StrapCharacteristicTests {
+    @Test(arguments: [
+        ("2A37", StrapCharacteristic.heartRateMeasurement),
+        ("2A19", .batteryLevel),
+        ("2A00", .other),
+    ])
+    func recognizesTheCharacteristicsTheAppReads(
+        id: String,
+        characteristic: StrapCharacteristic
+    ) {
+        #expect(StrapCharacteristic(id: id) == characteristic)
+    }
+}
+
+struct HeartRateNotificationsStepTests {
+    @Test func notificationsOnConnects() {
+        #expect(HeartRateNotificationsStep(hadError: false, isNotifying: true) == .connected)
+    }
+
+    @Test func anErrorFailsAsUnreachable() {
+        for isNotifying in [false, true] {
+            #expect(HeartRateNotificationsStep(hadError: true, isNotifying: isNotifying) == .fail(.unreachable))
+        }
+    }
+
+    @Test func notificationsStillOffWithoutAnErrorFailAsNotAHeartRateStrap() {
+        #expect(HeartRateNotificationsStep(hadError: false, isNotifying: false) == .fail(.notAHeartRateStrap))
+    }
+}
+
+struct StrapValueTests {
+    @Test func aMeasurementPassesItsBytesThroughUntouched() {
+        let bytes = Data([0x16, 72, 0x10, 0x03])
+        let value = StrapValue(characteristic: .heartRateMeasurement, value: bytes, isConnecting: false)
+        #expect(value == .heartRate(bytes))
+    }
+
+    @Test func aBatteryLevelBecomesItsPercentage() {
+        let value = StrapValue(characteristic: .batteryLevel, value: Data([85]), isConnecting: false)
+        #expect(value == .batteryLevel(85))
+    }
+
+    @Test func anEmptyBatteryLevelIsIgnored() {
+        let value = StrapValue(characteristic: .batteryLevel, value: Data(), isConnecting: false)
+        #expect(value == .ignore)
+    }
+
+    @Test(arguments: [StrapCharacteristic.heartRateMeasurement, .batteryLevel])
+    func valuesWhileStillConnectingAreIgnored(characteristic: StrapCharacteristic) {
+        let value = StrapValue(characteristic: characteristic, value: Data([0, 72]), isConnecting: true)
+        #expect(value == .ignore)
+    }
+
+    @Test(arguments: [StrapCharacteristic.heartRateMeasurement, .batteryLevel])
+    func aMissingValueIsIgnored(characteristic: StrapCharacteristic) {
+        #expect(StrapValue(characteristic: characteristic, value: nil, isConnecting: false) == .ignore)
+    }
+
+    @Test func anotherCharacteristicIsIgnored() {
+        #expect(StrapValue(characteristic: .other, value: Data([1]), isConnecting: false) == .ignore)
+    }
+}

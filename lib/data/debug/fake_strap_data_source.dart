@@ -43,9 +43,6 @@ class FakeStrapDataSource implements StrapDataSource {
   int _samplesUntilNewTarget = 0;
 
   @override
-  bool get isSimulated => true;
-
-  @override
   Stream<HeartRateSample> get samples => _controller.stream;
 
   /// Never emits: simulated data can't lose a connection.

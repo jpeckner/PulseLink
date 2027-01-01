@@ -15,13 +15,16 @@ struct ContentView: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            HeartRateScreen(
-                display: WatchHeartRateDisplay(
-                    snapshot: connection.snapshot,
-                    phoneUnreachableSince: connection.phoneUnreachableSince,
-                    now: context.date
-                )
+            let display = WatchHeartRateDisplay(
+                snapshot: connection.snapshot,
+                phoneUnreachableSince: connection.phoneUnreachableSince,
+                now: context.date
             )
+            #if DEMO_DATA
+            HeartRateScreen(display: display, heartRateSource: connection.heartRateSource)
+            #else
+            HeartRateScreen(display: display)
+            #endif
         }
     }
 }

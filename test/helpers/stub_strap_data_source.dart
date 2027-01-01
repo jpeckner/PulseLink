@@ -12,11 +12,6 @@ import 'package:pulselink/domain/strap_connection_failure.dart';
 /// A [StrapDataSource] that tests drive by hand with [emit], and that records
 /// how it was used.
 class StubStrapDataSource implements StrapDataSource {
-  new({this.isSimulated = false});
-
-  @override
-  final bool isSimulated;
-
   // Synchronous, so a sample reaches listeners as soon as [emit] returns.
   final _controller = StreamController<HeartRateSample>.broadcast(sync: true);
   final _connectionLost = StreamController<StrapConnectionFailure>.broadcast(

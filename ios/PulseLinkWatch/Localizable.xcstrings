@@ -1,0 +1,306 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "beatsPerMinuteLabel" : {
+      "comment" : "VoiceOver label for the current heart rate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%(beatsPerMinute)lld beat per minute"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%(beatsPerMinute)lld beats per minute"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "beatsPerMinuteUnit" : {
+      "comment" : "The unit next to the big heart-rate number: beats per minute.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bpm"
+          }
+        }
+      }
+    },
+    "bluetoothOffTitle" : {
+      "comment" : "Shown when the iPhone's Bluetooth is turned off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth is off"
+          }
+        }
+      }
+    },
+    "bluetoothPermissionTitle" : {
+      "comment" : "Shown when PulseLink isn't allowed to use Bluetooth on the iPhone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth permission needed"
+          }
+        }
+      }
+    },
+    "bluetoothUnavailableTitle" : {
+      "comment" : "Shown when the iPhone can't use Bluetooth.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth isn't available"
+          }
+        }
+      }
+    },
+    "connectedNoHeartRateYet" : {
+      "comment" : "Shown while the strap sends a heart rate of 0, meaning it has no reading yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strap connected, no heart rate yet"
+          }
+        }
+      }
+    },
+    "lastReadingAt" : {
+      "comment" : "When the last reading was measured, while there's no current one. The time has seconds, such as 10:04:31 AM.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last reading %(time)@"
+          }
+        }
+      }
+    },
+    "noBeatsPerMinute" : {
+      "comment" : "In place of the heart-rate number while there's none to show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "--"
+          }
+        }
+      }
+    },
+    "noDataFromStrap" : {
+      "comment" : "Shown when readings stop arriving from the strap.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No data from strap"
+          }
+        }
+      }
+    },
+    "noHeartRateLabel" : {
+      "comment" : "VoiceOver label for the heart rate while there's none to show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No heart-rate reading"
+          }
+        }
+      }
+    },
+    "noSkinContact" : {
+      "comment" : "Shown when the strap says it isn't touching skin.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No skin contact"
+          }
+        }
+      }
+    },
+    "noStrapTitle" : {
+      "comment" : "Shown while no heart-rate strap has been picked on the iPhone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No strap connected"
+          }
+        }
+      }
+    },
+    "notAHeartRateStrapTitle" : {
+      "comment" : "Shown when the device picked on the iPhone doesn't send heart-rate data.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not a heart-rate strap"
+          }
+        }
+      }
+    },
+    "notSavingOnPhone" : {
+      "comment" : "Shown under the heart rate while the iPhone can't save readings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not saving on iPhone"
+          }
+        }
+      }
+    },
+    "openOnPhone" : {
+      "comment" : "Shown before the watch has ever heard from the iPhone app. PulseLink is the app's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open PulseLink on your iPhone"
+          }
+        }
+      }
+    },
+    "phoneNotReachable" : {
+      "comment" : "Banner over the heart rate once the iPhone has been out of reach for a few seconds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone not reachable"
+          }
+        }
+      }
+    },
+    "pickStrapOnPhone" : {
+      "comment" : "Under 'No strap connected': where to pick a strap. PulseLink is the app's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick one in PulseLink on your iPhone"
+          }
+        }
+      }
+    },
+    "readingOutOfRange" : {
+      "comment" : "Shown when the strap sends a heart rate too high to be real.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strap reading out of range"
+          }
+        }
+      }
+    },
+    "staleBeatsPerMinuteLabel" : {
+      "comment" : "VoiceOver label for the last heart rate, once it's no longer current.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Last reading %(beatsPerMinute)lld beat per minute, out of date"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Last reading %(beatsPerMinute)lld beats per minute, out of date"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "strapDisconnectedTitle" : {
+      "comment" : "Shown when the strap was connected, then dropped.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strap disconnected"
+          }
+        }
+      }
+    },
+    "strapUnreachableTitle" : {
+      "comment" : "Shown when the iPhone can't connect to the strap.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't reach the strap"
+          }
+        }
+      }
+    },
+    "updatedAt" : {
+      "comment" : "When the heart rate shown was measured. The time has seconds, such as 10:04:31 AM.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated %(time)@"
+          }
+        }
+      }
+    },
+    "waitingForData" : {
+      "comment" : "Shown while the iPhone connects to the strap, before its first reading.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for heart-rate data…"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

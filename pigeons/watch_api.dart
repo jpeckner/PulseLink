@@ -29,15 +29,6 @@ import 'package:pigeon/pigeon.dart';
     ),
   ),
 )
-/// Where the phone's heart rate comes from.
-enum WatchHeartRateSource {
-  /// The app's demo mode: simulated data, no strap.
-  demo,
-
-  /// A Bluetooth heart-rate strap.
-  strap,
-}
-
 /// Why the phone can't get heart-rate data: one value per Dart
 /// `StrapConnectionFailure`, with the Bluetooth problems spelled out.
 enum WatchStrapFailure {
@@ -115,20 +106,31 @@ class WatchUnavailableReading extends WatchHeartRateReading {
   final int measuredAtMillis;
 }
 
+/// Whether the phone is saving readings: the Pigeon form of the
+/// `ReadingsSaveStatus` in Dart and in the shared Swift.
+enum WatchReadingsSaveStatus {
+  /// Readings are being saved, or there's nothing to save.
+  saving,
+
+  /// The phone can't save readings, though the heart rate still shows.
+  notSaving,
+}
+
 /// What the phone tells the watch: the Pigeon form of the shared
 /// HeartRateSnapshot (ios/Shared/HeartRateSnapshot.swift).
 class WatchHeartRateSnapshot {
-  new(this.sentAtMillis, this.source, this.status, this.latestReading);
+  new(this.sentAtMillis, this.status, this.latestReading, this.saveStatus);
 
   /// When the phone sent it, in milliseconds since 1970 (UTC).
   final int sentAtMillis;
-
-  final WatchHeartRateSource source;
 
   final WatchHeartRateStatus status;
 
   /// The latest reading, or null before the first one.
   final WatchHeartRateReading? latestReading;
+
+  /// Whether the phone is saving readings.
+  final WatchReadingsSaveStatus saveStatus;
 }
 
 /// What became of a snapshot handed to WatchConnectivity.
