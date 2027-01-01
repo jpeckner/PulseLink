@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:pulselink/data/reading_recorder.dart';
 import 'package:pulselink/data/reading_store.dart';
 import 'package:pulselink/domain/heart_rate_history.dart';
+import 'package:pulselink/domain/heart_rate_sample.dart';
 import 'package:pulselink/domain/stored_reading.dart';
 
 import 'recording_tracker_service.dart';
@@ -50,6 +51,10 @@ class RecordingReadingStore implements ReadingStore {
   /// Whether queries for connection events answer `failed`, even if
   /// [failsQueries] is false.
   bool failsEventQueries = false;
+
+  /// Whether [lastHeartRateBefore] and [firstHeartRateFrom] answer `failed`,
+  /// even if [failsQueries] is false.
+  bool failsEdgeQueries = false;
 
   /// If set, each query waits for it before answering.
   Completer<void>? queryGate;
@@ -159,6 +164,26 @@ class RecordingReadingStore implements ReadingStore {
       }).toList(),
     );
   }
+
+  @override
+  Future<ReadingStoreQuery<DateTime>> lastHeartRateBefore(DateTime time) =>
+      _answer(
+        () => [?_heartRateTimes.where((at) => at.isBefore(time)).lastOrNull],
+        fails: failsEdgeQueries,
+      );
+
+  @override
+  Future<ReadingStoreQuery<DateTime>> firstHeartRateFrom(DateTime time) =>
+      _answer(
+        () => [?_heartRateTimes.where((at) => !at.isBefore(time)).firstOrNull],
+        fails: failsEdgeQueries,
+      );
+
+  /// When each of [readings] with a heart rate was measured, in order.
+  Iterable<DateTime> get _heartRateTimes => readings
+      .map((reading) => reading.sample)
+      .whereType<MeasuredHeartRateSample>()
+      .map((sample) => sample.timestamp);
 
   @override
   Future<ReadingStoreQuery<ConnectionEvent>> connectionEventsBetween({

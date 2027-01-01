@@ -55,7 +55,7 @@ enum HeartRateGapReason {
 }
 
 /// A stretch of more than [readingGapThreshold] with no heart rate, between
-/// two readings.
+/// two readings, which may be outside the range a history covers.
 @freezed
 abstract class HeartRateGap with _$HeartRateGap {
   const factory({
@@ -86,39 +86,56 @@ abstract class HeartRateHistory with _$HeartRateHistory {
     /// Stretches with no gap in them, oldest first. None is empty.
     required List<List<HeartRateSpan>> runs,
 
-    /// The gaps between [runs], oldest first: one fewer than there are runs.
+    /// The gaps between [runs], and at either end of them, oldest first.
+    /// Empty if [runs] is.
     required List<HeartRateGap> gaps,
   }) = _HeartRateHistory;
 
   /// Splits [spans] at each gap, and finds each gap's reason in [events].
-  /// Both must be oldest first, and cover the same range.
+  /// Both must be oldest first.
+  ///
+  /// [before] and [after] are when the nearest readings on either side of
+  /// the range were measured, or null if there are none. A gap that crosses
+  /// the edge of the range runs from or to one of them, so [events] must
+  /// reach that far too.
   factory between({
+    required DateTime? before,
     required List<HeartRateSpan> spans,
+    required DateTime? after,
     required List<ConnectionEvent> events,
   }) {
+    HeartRateGap? gapBetween(DateTime? start, DateTime end) =>
+        start != null && end.difference(start) > readingGapThreshold
+        ? HeartRateGap(
+            start: start,
+            end: end,
+            reason: _reason(start, end, events),
+          )
+        : null;
+
     final runs = <List<HeartRateSpan>>[];
     final gaps = <HeartRateGap>[];
     var run = <HeartRateSpan>[];
+    var previousAt = before;
     for (final span in spans) {
-      if (run.lastOrNull case final previous?) {
-        final start = previous.lastAt;
-        final end = span.firstAt;
-        if (end.difference(start) > readingGapThreshold) {
+      if (gapBetween(previousAt, span.firstAt) case final gap?) {
+        gaps.add(gap);
+        // Empty if the gap is before the first span.
+        if (run.isNotEmpty) {
           runs.add(run);
-          gaps.add(
-            HeartRateGap(
-              start: start,
-              end: end,
-              reason: _reason(start, end, events),
-            ),
-          );
           run = [];
         }
       }
       run.add(span);
+      previousAt = span.lastAt;
     }
     if (run.isNotEmpty) {
       runs.add(run);
+      if (after != null) {
+        if (gapBetween(previousAt, after) case final gap?) {
+          gaps.add(gap);
+        }
+      }
     }
     return HeartRateHistory._(runs: runs, gaps: gaps);
   }

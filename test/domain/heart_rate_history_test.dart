@@ -49,6 +49,8 @@ void main() {
   group('HeartRateHistory.between', () {
     test('has no runs or gaps without readings, whatever happened', () {
       final history = HeartRateHistory.between(
+        before: null,
+        after: null,
         spans: [],
         events: [_event(0, ConnectionEventKind.lost)],
       );
@@ -60,7 +62,12 @@ void main() {
     test('keeps readings up to 10 seconds apart in one run', () {
       final spans = [_span(0), _span(10), _span(11, 50), _span(60)];
 
-      final history = HeartRateHistory.between(spans: spans, events: []);
+      final history = HeartRateHistory.between(
+        before: null,
+        after: null,
+        spans: spans,
+        events: [],
+      );
 
       expect(history.runs, [spans]);
       expect(history.gaps, isEmpty);
@@ -69,6 +76,8 @@ void main() {
     test('splits where readings are more than 10 seconds apart, measuring '
         "from a span's last reading", () {
       final history = HeartRateHistory.between(
+        before: null,
+        after: null,
         spans: [_span(0, 40), _span(51), _span(52)],
         events: [],
       );
@@ -122,6 +131,8 @@ void main() {
     ]) {
       test("a gap's reason is $what", () {
         final history = HeartRateHistory.between(
+          before: null,
+          after: null,
           spans: [_span(10), _span(60)],
           events: events,
         );
@@ -132,6 +143,8 @@ void main() {
 
     test('gives each gap its own reason', () {
       final history = HeartRateHistory.between(
+        before: null,
+        after: null,
         spans: [_span(0), _span(60), _span(120)],
         events: [
           _event(1, ConnectionEventKind.stopped),
@@ -144,6 +157,73 @@ void main() {
         [for (final gap in history.gaps) gap.reason],
         [HeartRateGapReason.stopped, HeartRateGapReason.connectionLost],
       );
+    });
+
+    test('has a gap at each edge, back to the reading before and on to the '
+        'one after, with why', () {
+      final history = HeartRateHistory.between(
+        before: _at(0),
+        spans: [_span(60), _span(61)],
+        after: _at(120),
+        events: [
+          _event(1, ConnectionEventKind.stopped),
+          _event(59, ConnectionEventKind.receiving),
+          _event(62, ConnectionEventKind.lost),
+        ],
+      );
+
+      expect(history.runs, [
+        [_span(60), _span(61)],
+      ]);
+      expect(history.gaps, [
+        HeartRateGap(
+          start: _at(0),
+          end: _at(60),
+          reason: HeartRateGapReason.stopped,
+        ),
+        HeartRateGap(
+          start: _at(61),
+          end: _at(120),
+          reason: HeartRateGapReason.connectionLost,
+        ),
+      ]);
+    });
+
+    test('has no gap at an edge where readings are up to 10 seconds '
+        'apart', () {
+      final history = HeartRateHistory.between(
+        before: _at(0),
+        spans: [_span(10)],
+        after: _at(20),
+        events: [],
+      );
+
+      expect(history.gaps, isEmpty);
+    });
+
+    test('has no gap at the left edge when a span starts before it', () {
+      // A minute's span that was read earlier, and has since reached the
+      // edge: the reading before the edge is inside it.
+      final history = HeartRateHistory.between(
+        before: _at(30),
+        spans: [_span(0, 59)],
+        after: null,
+        events: [],
+      );
+
+      expect(history.gaps, isEmpty);
+    });
+
+    test('has no gaps without readings, even between two', () {
+      final history = HeartRateHistory.between(
+        before: _at(0),
+        spans: [],
+        after: _at(7200),
+        events: [],
+      );
+
+      expect(history.runs, isEmpty);
+      expect(history.gaps, isEmpty);
     });
   });
 }
